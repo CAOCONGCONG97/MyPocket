@@ -99,7 +99,7 @@ export class VaultController {
       return
     }
     this.mainWindow = new BrowserWindow({
-      width: 760,
+      width: 920,
       height: 680,
       minWidth: 560,
       minHeight: 480,

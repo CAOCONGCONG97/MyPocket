@@ -1,6 +1,7 @@
 import './style.css'
 import '../shared/pocket.css'
 import '../shared/embed.css'
+import '../shared/toolbar.css'
 import { bindEmbedBar, embedBarHtml } from '../shared/embed'
 
 type PublicClip = { kind: 'text'; preview: string } | { kind: 'image'; thumb: string }
@@ -31,7 +32,9 @@ function render(): void {
         <h1>剪贴板</h1>
         <p class="sub">最近 ${items.length} 条 · 只存在本机 · 点击写回剪贴板</p>
       </div>
-      <button type="button" class="danger" id="clear-history" ${items.length ? '' : 'disabled'}>清空</button>
+      <div class="toolbar">
+        <button type="button" class="danger" id="clear-history" ${items.length ? '' : 'disabled'}>清空</button>
+      </div>
     </header>
     <main>
       ${

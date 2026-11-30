@@ -91,7 +91,8 @@ export class SettingsWindowController {
     const saved = readBounds()
     const placed = saved && boundsOnScreen(saved) ? saved : null
     this.window = new BrowserWindow({
-      width: saved?.width ?? 520,
+      // 窄于顶栏一行时拉开，标题在左、操作在右；用户再缩小后仍记住新宽度
+      width: saved && saved.width >= 720 ? saved.width : 920,
       height: saved?.height ?? 680,
       x: placed?.x,
       y: placed?.y,

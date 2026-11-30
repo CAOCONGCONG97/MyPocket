@@ -7,6 +7,7 @@
     <link rel="stylesheet" href="../shared/ui.css" />
     <link rel="stylesheet" href="./style.css" />
     <link rel="stylesheet" href="../shared/pocket.css" />
+    <link rel="stylesheet" href="../shared/toolbar.css" />
   </head>
   <body>
     <main class="page">
@@ -45,32 +46,38 @@
             <strong>设置提醒</strong>
           </button>
         </div>
+        <div class="home-actions">
+          <button type="button" id="openBackup">备份</button>
+        </div>
+      </section>
 
-        <section class="cloud-card">
-          <p class="section-title">备份</p>
+      <section id="backupView" hidden>
+        <header class="hero">
+          <button type="button" class="back-link" id="backHomeFromBackup">返回</button>
+          <h1>备份</h1>
           <p class="hint">
             手动备份和恢复各做一次。内容是休息与关机设置、认证器、密码库、备忘录。备份密码和紧急密码不是同一个，忘记备份密码后无法解开。不会自动同步。服务器只保存密文。
           </p>
-          <div class="field">
-            <label for="cloudServer">服务器地址（HTTPS）</label>
-            <input id="cloudServer" type="url" placeholder="https://backup.example.com" autocomplete="off" />
-          </div>
-          <div class="field">
-            <label for="cloudToken">访问令牌（留空不修改）</label>
-            <input id="cloudToken" type="password" autocomplete="new-password" />
-          </div>
-          <div class="field">
-            <label for="cloudBackupPassword">备份密码（留空不修改）</label>
-            <input id="cloudBackupPassword" type="password" autocomplete="new-password" />
-          </div>
-          <p id="cloudState" class="hint"></p>
-          <p id="cloudMessage" class="error"></p>
-          <div class="cloud-actions">
-            <button type="button" id="saveCloud">保存连接</button>
-            <button type="button" class="primary" id="backupNow">立即备份</button>
-            <button type="button" id="restoreCloud">从云端恢复</button>
-          </div>
-        </section>
+        </header>
+        <div class="field">
+          <label for="cloudServer">服务器地址（HTTPS）</label>
+          <input id="cloudServer" type="url" placeholder="https://backup.example.com" autocomplete="off" />
+        </div>
+        <div class="field">
+          <label for="cloudToken">访问令牌（留空不修改）</label>
+          <input id="cloudToken" type="password" autocomplete="new-password" />
+        </div>
+        <div class="field">
+          <label for="cloudBackupPassword">备份密码（留空不修改）</label>
+          <input id="cloudBackupPassword" type="password" autocomplete="new-password" />
+        </div>
+        <p id="cloudState" class="hint"></p>
+        <p id="cloudMessage" class="error"></p>
+        <div class="cloud-actions">
+          <button type="button" id="saveCloud">保存连接</button>
+          <button type="button" class="primary" id="backupNow">立即备份</button>
+          <button type="button" id="restoreCloud">从云端恢复</button>
+        </div>
       </section>
 
       <section id="settingsView" hidden>

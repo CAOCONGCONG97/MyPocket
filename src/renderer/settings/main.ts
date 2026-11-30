@@ -17,15 +17,24 @@ const errorEl = document.getElementById('error') as HTMLElement
 const okEl = document.getElementById('ok') as HTMLElement
 const homeView = document.getElementById('homeView') as HTMLElement
 const settingsView = document.getElementById('settingsView') as HTMLElement
+const backupView = document.getElementById('backupView') as HTMLElement
 
 function showHome(): void {
   homeView.hidden = false
   settingsView.hidden = true
+  backupView.hidden = true
 }
 
 function showRestSettings(): void {
   homeView.hidden = true
   settingsView.hidden = false
+  backupView.hidden = true
+}
+
+function showBackup(): void {
+  homeView.hidden = true
+  settingsView.hidden = true
+  backupView.hidden = false
 }
 
 function selectedTriggerMode(): 'fixed' | 'cumulative' {
@@ -106,6 +115,14 @@ document.getElementById('openRestSettings')?.addEventListener('click', () => {
 })
 
 document.getElementById('backHome')?.addEventListener('click', () => {
+  showHome()
+})
+
+document.getElementById('openBackup')?.addEventListener('click', () => {
+  showBackup()
+})
+
+document.getElementById('backHomeFromBackup')?.addEventListener('click', () => {
   showHome()
 })
 

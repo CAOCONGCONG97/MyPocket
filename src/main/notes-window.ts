@@ -35,7 +35,7 @@ export class NotesController {
       return
     }
     this.mainWindow = new BrowserWindow({
-      width: 720,
+      width: 920,
       height: 640,
       minWidth: 520,
       minHeight: 420,

@@ -1,6 +1,7 @@
 import './style.css'
 import '../shared/pocket.css'
 import '../shared/embed.css'
+import '../shared/toolbar.css'
 import { bindEmbedBar, embedBarHtml } from '../shared/embed'
 
 /** 渲染层本地类型（避免把 Node crypto 的 shared/totp 拉进 web 类型检查） */

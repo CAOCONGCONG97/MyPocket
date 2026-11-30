@@ -1,6 +1,7 @@
 import './style.css'
 import '../shared/pocket.css'
 import '../shared/embed.css'
+import '../shared/toolbar.css'
 import { bindEmbedBar, embedBarHtml } from '../shared/embed'
 import { filterVaultEntries, findDuplicateLogin, VAULT_FILTER_ALL } from '../../shared/vault-entries'
 import type { VaultEntry, VaultStatus } from '../../shared/vault-types'

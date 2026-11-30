@@ -53,7 +53,7 @@ export class AuthenticatorController {
       return
     }
     this.mainWindow = new BrowserWindow({
-      width: 720,
+      width: 920,
       height: 640,
       minWidth: 560,
       minHeight: 480,
