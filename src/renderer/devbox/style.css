@@ -70,6 +70,9 @@ textarea { width: 100%; border: 0; padding: 8px; }
 .j-number { color: #9a5b00; }
 .j-boolean { color: #1d4e89; }
 .j-null { color: #9b3b32; }
+.mark > .path, .node.mark > .path { background: #fff3bf; }
+.mark.current > .path, .node.mark.current > .path { background: #ffd166; }
+mark { background: #fff3bf; color: inherit; }
 @media (max-width: 800px) { .split { grid-template-columns: 1fr; } }
 label.inline { font-size: 12px; color: #526273; }
 input[type='text'], input[type='number'], select { height: 28px; border: 1px solid #d5dde6; border-radius: 999px; padding: 0 10px; background: #fff; }
