@@ -3,7 +3,7 @@ import '../shared/pocket.css'
 import '../shared/embed.css'
 import '../shared/toolbar.css'
 import { bindEmbedBar, embedBarHtml } from '../shared/embed'
-import { analyzeJson, confirmUnwrap, escapeJsonLayer, formatJson, minifyJson, searchJsonHits, sortJson, type JsonNode } from '../../shared/devbox/json-view'
+import { analyzeJson, confirmUnwrap, containerPaths, escapeJsonLayer, formatJson, minifyJson, openMatchedPaths, renderJsonDocument, sortJson } from '../../shared/devbox/json-view'
 import { json5ToStandard } from '../../shared/devbox/json5'
 import { jsonToJava } from '../../shared/devbox/java-entity'
 import { inspectJwt } from '../../shared/devbox/jwt'
@@ -29,6 +29,9 @@ import { limitMessage } from '../../shared/devbox/limits'
 import type { DevboxDrafts, DevboxPrefs, DevboxTab, JsonTool } from '../../shared/devbox/session'
 
 type State = { drafts: DevboxDrafts; prefs: DevboxPrefs; diffCursor: number; searchCursor: number }
+let keepEscapes = false
+let searchQuery = ''
+const collapsed = new Set<string>()
 const root = document.getElementById('app') as HTMLElement
 let state: State | null = null
 
@@ -37,8 +40,8 @@ function lines(text: string): string {
   return Array.from({ length: count }, (_item, index) => String(index + 1)).join('\n')
 }
 
-function editor(id: string, value: string): string {
-  return `<div class="editor"><pre class="gutter">${lines(value)}</pre><textarea id="${id}" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off">${escapeHtml(value)}</textarea></div>`
+function editor(id: string, value: string, extra = ''): string {
+  return `<div class="editor ${extra}"><pre class="gutter">${lines(value)}</pre><textarea id="${id}" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off">${escapeHtml(value)}</textarea></div>`
 }
 
 function escapeHtml(text: string): string {
@@ -59,28 +62,36 @@ function render(): void {
     </div>
     ${subtabs(drafts)}
     <section class="panel ${drafts.tab === 'json' ? 'active' : ''}" id="panel-json">
-      <div class="split">
-        <div>${editor('json-input', drafts.jsonInput)}</div>
-        <div class="tree" id="json-tree"></div>
-      </div>
-      <div class="actions">
-        <button type="button" id="json-format-2">格式化</button>
-        <button type="button" id="json-minify">压缩</button>
-        <button type="button" id="json-escape">转义</button>
-        <button type="button" id="json-unwrap">解开</button>
-        <button type="button" id="json-sort">排序</button>
-        <button type="button" id="json-json5">JSON5</button>
-        <button type="button" id="json-java">生成 Java</button>
-        <button type="button" id="json-clear">清空</button>
-      </div>
-      <div class="row">
-        <input id="json-search" type="text" placeholder="搜索字段名或值" />
-        <button type="button" id="search-prev">上一个</button>
-        <button type="button" id="search-next">下一个</button>
-        <span id="search-count" class="inline"></span>
+      <div class="split json-split">
+        <div class="json-col">${editor('json-input', drafts.jsonInput, 'json-editor')}</div>
+        <div class="json-col">
+          <div class="json-bar">
+            <button type="button" class="icon" id="json-format-2" title="格式化">{}</button>
+            <button type="button" class="icon" id="json-minify" title="压缩">压</button>
+            <button type="button" class="icon" id="json-expand" title="展开全部">⊞</button>
+            <button type="button" class="icon" id="json-collapse" title="折叠全部">⊟</button>
+            <button type="button" class="icon" id="json-copy" title="复制">⧉</button>
+            <button type="button" class="icon" id="json-clear" title="清空">×</button>
+            <button type="button" class="icon" id="json-escape" title="转义">\\</button>
+            <button type="button" class="icon" id="json-unwrap" title="解开">{ }</button>
+            <button type="button" class="icon" id="json-sort" title="排序">Az</button>
+            <button type="button" class="icon" id="json-json5" title="JSON5 转标准">J5</button>
+            <button type="button" class="icon" id="json-java" title="生成 Java">Java</button>
+            <label class="inline keep"><input id="keep-escape" type="checkbox" ${keepEscapes ? 'checked' : ''} />保留转义</label>
+            <input id="json-search" type="text" placeholder="搜索" value="${escapeHtml(searchQuery)}" />
+            <button type="button" class="icon" id="search-prev" title="上一个">↑</button>
+            <button type="button" class="icon" id="search-next" title="下一个">↓</button>
+            <span id="search-count" class="inline"></span>
+            <button type="button" class="icon full" id="json-full" title="全屏">⛶</button>
+          </div>
+          <div class="tree" id="json-tree"></div>
+        </div>
       </div>
       <p class="issue" id="json-issue"></p>
-      <div class="result" id="json-extra"></div>
+      <div id="json-menu" class="json-menu" hidden>
+        <button type="button" data-menu="value">复制值</button>
+        <button type="button" data-menu="path">复制路径</button>
+      </div>
     </section>
     <section class="panel ${drafts.tab === 'jwt' ? 'active' : ''}" id="panel-jwt">
       ${editor('jwt-input', drafts.jwtInput)}
@@ -351,17 +362,93 @@ function bind(): void {
     if (input) input.value = output
     void patch({ codecInput: output }).then(() => focusEditor('codec-input'))
   })
-  document.getElementById('json-search')?.addEventListener('input', () => {
+  document.getElementById('json-search')?.addEventListener('input', (event) => {
+    searchQuery = (event.target as HTMLInputElement).value
     if (state) state.searchCursor = 0
     paintJson()
   })
   document.getElementById('search-next')?.addEventListener('click', () => jumpSearch(1))
   document.getElementById('search-prev')?.addEventListener('click', () => jumpSearch(-1))
+  document.getElementById('keep-escape')?.addEventListener('change', (event) => {
+    keepEscapes = (event.target as HTMLInputElement).checked
+    paintJson()
+  })
+  document.getElementById('json-expand')?.addEventListener('click', () => {
+    collapsed.clear()
+    paintJson()
+  })
+  document.getElementById('json-collapse')?.addEventListener('click', () => {
+    const parsed = analyzeJson(readJsonInput())
+    collapsed.clear()
+    if (parsed.tree) {
+      for (const path of containerPaths(parsed.tree)) collapsed.add(path)
+    }
+    paintJson()
+  })
+  document.getElementById('json-copy')?.addEventListener('click', () => {
+    const parsed = analyzeJson(readJsonInput())
+    if (!parsed.tree) return setIssue('先输入合法 JSON')
+    void navigator.clipboard.writeText(formatJson(parsed.tree, 2, keepEscapes)).then(() => setIssue('已复制格式化结果', 'ok'))
+  })
+  document.getElementById('json-full')?.addEventListener('click', () => {
+    const panel = document.getElementById('panel-json')
+    if (!panel) return
+    if (document.fullscreenElement) void document.exitFullscreen()
+    else void panel.requestFullscreen()
+  })
   document.getElementById('json-java')?.addEventListener('click', () => {
     const parsed = analyzeJson(readJsonInput())
-    const extra = document.getElementById('json-extra')
-    if (!extra) return
-    extra.textContent = parsed.tree ? jsonToJava(parsed.tree) : '先输入合法 JSON'
+    if (!parsed.tree) return setIssue('先输入合法 JSON')
+    void navigator.clipboard.writeText(jsonToJava(parsed.tree)).then(() => setIssue('已复制 Java 实体', 'ok'))
+  })
+  const jsonArea = document.getElementById('json-input') as HTMLTextAreaElement | null
+  const jsonGutter = jsonArea?.parentElement?.querySelector('.gutter') ?? null
+  jsonArea?.addEventListener('input', () => {
+    if (jsonGutter) jsonGutter.textContent = lines(jsonArea.value)
+  })
+  jsonArea?.addEventListener('scroll', () => {
+    if (jsonGutter instanceof HTMLElement) jsonGutter.scrollTop = jsonArea.scrollTop
+  })
+  const tree = document.getElementById('json-tree')
+  tree?.addEventListener('click', (event) => {
+    const target = event.target
+    if (!(target instanceof HTMLElement)) return
+    const toggle = target.closest<HTMLButtonElement>('[data-toggle]')
+    if (toggle) {
+      const path = toggle.dataset.toggle ?? '$'
+      if (collapsed.has(path)) collapsed.delete(path)
+      else collapsed.add(path)
+      paintJson()
+      return
+    }
+  })
+  tree?.addEventListener('contextmenu', (event) => {
+    const target = event.target
+    if (!(target instanceof HTMLElement)) return
+    const token = target.closest<HTMLElement>('.tok')
+    const menu = document.getElementById('json-menu')
+    if (!token || !menu) return
+    event.preventDefault()
+    menu.dataset.path = token.dataset.path ?? ''
+    menu.dataset.copy = token.dataset.copy ?? ''
+    menu.hidden = false
+    menu.style.left = `${event.clientX}px`
+    menu.style.top = `${event.clientY}px`
+  })
+  const menu = document.getElementById('json-menu')
+  menu?.querySelector<HTMLButtonElement>('[data-menu="value"]')?.addEventListener('click', () => {
+    copy(menu.dataset.copy ?? '')
+    menu.hidden = true
+  })
+  menu?.querySelector<HTMLButtonElement>('[data-menu="path"]')?.addEventListener('click', () => {
+    copy(menu.dataset.path ?? '')
+    menu.hidden = true
+  })
+  document.addEventListener('click', (event) => {
+    const current = document.getElementById('json-menu')
+    if (!current || current.hidden) return
+    if (event.target instanceof Node && current.contains(event.target)) return
+    current.hidden = true
   })
   document.getElementById('jwt-decode')?.addEventListener('click', () => {
     const token = (document.getElementById('jwt-input') as HTMLTextAreaElement | null)?.value ?? ''
@@ -464,15 +551,19 @@ function paintJson(): void {
   const issue = document.getElementById('json-issue')
   const tree = document.getElementById('json-tree')
   if (!issue || !tree || !state) return
-  const source = state.drafts.jsonInput
+  const source = readJsonInput()
+  const gutter = document.getElementById('json-input')?.parentElement?.querySelector('.gutter')
+  if (gutter) gutter.textContent = lines(source)
   if (!source.trim()) {
     issue.textContent = ''
+    issue.classList.remove('ok')
     tree.textContent = ''
     setSearchCount(0, 0)
     return
   }
   const parsed = analyzeJson(source)
   const realIssues = parsed.issues.filter((item) => item.message !== '没有内容')
+  issue.classList.remove('ok')
   issue.textContent = realIssues.map((item) => `第 ${item.line} 行第 ${item.column} 列 ${item.message}`).join('；')
   if (parsed.unwrapPreview) issue.textContent += `${issue.textContent ? '；' : ''}整段是字符串，可点「解开」`
   if (!parsed.tree) {
@@ -480,87 +571,20 @@ function paintJson(): void {
     setSearchCount(0, 0)
     return
   }
-  const query = (document.getElementById('json-search') as HTMLInputElement | null)?.value ?? ''
-  const hits = searchJsonHits(source, query)
-  if (state.searchCursor >= hits.length) state.searchCursor = 0
-  const current = hits[state.searchCursor]
-  tree.innerHTML = renderColorTree(parsed.tree, '', query, !collapsed.has('$'), current?.path ?? '')
-  tree.querySelectorAll<HTMLButtonElement>('[data-toggle]').forEach((button) => {
-    button.addEventListener('click', () => {
-      const path = button.dataset.toggle ?? '$'
-      if (collapsed.has(path)) collapsed.delete(path)
-      else collapsed.add(path)
-      paintJson()
-    })
-  })
-  tree.querySelectorAll<HTMLButtonElement>('[data-locate]').forEach((button) => {
-    button.addEventListener('click', () => locateSource(Number(button.dataset.locate ?? '0'), Number(button.dataset.locateEnd ?? button.dataset.locate ?? '0')))
-  })
-  setSearchCount(hits.length === 0 ? 0 : state.searchCursor + 1, hits.length)
-  const currentNode = tree.querySelector('.mark.current')
-  currentNode?.scrollIntoView({ block: 'nearest' })
+  openMatchedPaths(parsed.tree, searchQuery, collapsed)
+  const probe = renderJsonDocument(parsed.tree, { keepEscapes, query: searchQuery, current: 0, collapsed })
+  if (probe.hits === 0 || state.searchCursor >= probe.hits || state.searchCursor < 0) state.searchCursor = 0
+  const shown = state.searchCursor === 0
+    ? probe
+    : renderJsonDocument(parsed.tree, { keepEscapes, query: searchQuery, current: state.searchCursor, collapsed })
+  tree.innerHTML = shown.html
+  setSearchCount(shown.hits === 0 ? 0 : state.searchCursor + 1, shown.hits)
+  tree.querySelector('mark.current')?.scrollIntoView({ block: 'nearest' })
 }
 
 function setSearchCount(current: number, total: number): void {
   const label = document.getElementById('search-count')
   if (label) label.textContent = total ? `${current} / ${total}` : ''
-}
-
-function locateSource(start: number, end: number): void {
-  const area = document.getElementById('json-input') as HTMLTextAreaElement | null
-  if (!area) return
-  const stop = Math.max(start + 1, end)
-  area.focus()
-  area.setSelectionRange(start, stop)
-}
-
-const collapsed = new Set<string>()
-
-function renderColorTree(node: JsonNode, path: string, query: string, open: boolean, currentPath: string): string {
-  const here = path || '$'
-  const label = node.kind === 'object' || node.kind === 'array' ? here : describe(node)
-  const marked = Boolean(query.trim()) && (here.toLowerCase().includes(query.trim().toLowerCase()) || label.toLowerCase().includes(query.trim().toLowerCase()))
-  const markClass = marked ? (here === currentPath ? 'mark current' : 'mark') : ''
-  const end = node.span.index + (node.kind === 'string' ? node.value.length + 2 : node.kind === 'number' ? node.literal.length : 1)
-  if (node.kind === 'object' || node.kind === 'array') {
-    const children = node.kind === 'object'
-      ? node.entries.map((entry) => renderColorTree(entry.value, joinPath(path, entry.key), query, !collapsed.has(joinPath(path, entry.key)), currentPath))
-      : node.items.map((item, index) => renderColorTree(item, `${path}[${index}]`, query, !collapsed.has(`${path}[${index}]`), currentPath))
-    return `<div class="node ${markClass}"><button type="button" class="tw" data-toggle="${here}">${open ? '▾' : '▸'}</button><button type="button" class="path" data-locate="${node.span.index}" data-locate-end="${end}">${escapeHtml(here)}</button>${open ? children.join('') : ''}</div>`
-  }
-  return `<div class="node ${markClass}"><button type="button" class="path" data-locate="${node.span.index}" data-locate-end="${end}">${escapeHtml(here)}</button> <span class="j-${node.kind}">${highlight(describe(node), query)}</span></div>`
-}
-
-function highlight(text: string, query: string): string {
-  const needle = query.trim()
-  if (!needle) return escapeHtml(text)
-  const lower = text.toLowerCase()
-  const target = needle.toLowerCase()
-  let html = ''
-  let from = 0
-  while (from < text.length) {
-    const at = lower.indexOf(target, from)
-    if (at < 0) {
-      html += escapeHtml(text.slice(from))
-      break
-    }
-    html += `${escapeHtml(text.slice(from, at))}<mark>${escapeHtml(text.slice(at, at + needle.length))}</mark>`
-    from = at + needle.length
-  }
-  return html
-}
-
-function joinPath(path: string, key: string): string {
-  return /^[A-Za-z_][A-Za-z0-9_]*$/.test(key) ? `${path}${path ? '.' : ''}${key}` : `${path}["${key.replace(/"/g, '\\"')}"]`
-}
-
-function describe(node: JsonNode): string {
-  if (node.kind === 'string') return JSON.stringify(node.value)
-  if (node.kind === 'number') return node.literal
-  if (node.kind === 'boolean') return node.value ? 'true' : 'false'
-  if (node.kind === 'null') return 'null'
-  if (node.kind === 'array') return `数组 ${node.items.length}`
-  return `对象 ${node.entries.length}`
 }
 
 function readJsonInput(): string {
@@ -569,18 +593,27 @@ function readJsonInput(): string {
 
 function jumpSearch(step: number): void {
   if (!state) return
-  const hits = searchJsonHits(readJsonInput(), (document.getElementById('json-search') as HTMLInputElement | null)?.value ?? '')
-  if (hits.length === 0) return
-  state.searchCursor = (state.searchCursor + step + hits.length) % hits.length
-  const hit = hits[state.searchCursor]
-  if (hit) locateSource(hit.start, hit.end)
+  const parsed = analyzeJson(readJsonInput())
+  if (!parsed.tree) return
+  openMatchedPaths(parsed.tree, searchQuery, collapsed)
+  const view = renderJsonDocument(parsed.tree, { keepEscapes, query: searchQuery, current: 0, collapsed })
+  if (view.hits === 0) return
+  state.searchCursor = (state.searchCursor + step + view.hits) % view.hits
   paintJson()
+  const current = document.querySelector('#json-tree mark.current')
+  if (!current) return
+  const selection = window.getSelection()
+  if (!selection) return
+  const range = document.createRange()
+  range.selectNodeContents(current)
+  selection.removeAllRanges()
+  selection.addRange(range)
 }
 
 function format(spaces: 2 | 4): void {
   const parsed = analyzeJson(readJsonInput())
   if (!parsed.tree) return
-  void patch({ jsonInput: formatJson(parsed.tree, spaces) })
+  void patch({ jsonInput: formatJson(parsed.tree, spaces, keepEscapes) })
 }
 
 async function send(field: 'diffLeft' | 'diffRight'): Promise<void> {
@@ -740,9 +773,11 @@ function focusVisibleEditor(): void {
   focusEditor(visibleEditorId())
 }
 
-function setIssue(message: string): void {
+function setIssue(message: string, tone: 'error' | 'ok' = 'error'): void {
   const issue = document.getElementById('json-issue')
-  if (issue) issue.textContent = message
+  if (!issue) return
+  issue.textContent = message
+  issue.classList.toggle('ok', tone === 'ok')
 }
 
 function copy(text: string): void {
