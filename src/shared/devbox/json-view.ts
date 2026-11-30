@@ -601,3 +601,25 @@ export function confirmUnwrap(text: string): { ok: true; text: string } | { ok: 
   }
   return { ok: true, text: parsed.node.value }
 }
+
+export function sortJson(node: JsonNode): JsonNode {
+  if (node.kind === 'array') {
+    return { ...node, items: node.items.map(sortJson) }
+  }
+  if (node.kind === 'object') {
+    const entries = [...node.entries]
+      .sort((left, right) => (left.key < right.key ? -1 : left.key > right.key ? 1 : 0))
+      .map((entry) => ({ ...entry, value: sortJson(entry.value) }))
+    return { ...node, entries }
+  }
+  return node
+}
+
+export function escapeJsonLayer(text: string): { ok: true; text: string } | { ok: false; message: string } {
+  const parsed = parseJson(text)
+  const issue = parsed.issues[0]
+  if (!parsed.node) {
+    return { ok: false, message: issue ? `第 ${issue.line} 行第 ${issue.column} 列 ${issue.message}` : '不是合法 JSON' }
+  }
+  return { ok: true, text: JSON.stringify(minifyJson(parsed.node)) }
+}
