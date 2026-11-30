@@ -10,6 +10,33 @@ import { diffYaml } from '../src/shared/devbox/yaml-diff'
 import { DEVBOX_MAX_BYTES } from '../src/shared/devbox/limits'
 
 describe('J01', () => {
+  it('对象里的换行字符串和被转义的对象字符串按字符串保留，并立刻能格式化', () => {
+    const sample = '{"data":{"result":[{"name":"plain","script":"line1\\nline2","extraData":"{\\"id\\":1}"}]}}'
+    expect(JSON.parse(sample)).toBeTruthy()
+    const parsed = parseJson(sample)
+    expect(parsed.issues).toEqual([])
+    expect(parsed.node?.kind).toBe('object')
+    if (parsed.node?.kind !== 'object') return
+    const data = parsed.node.entries.find((entry) => entry.key === 'data')?.value
+    expect(data?.kind).toBe('object')
+    if (data?.kind !== 'object') return
+    const result = data.entries.find((entry) => entry.key === 'result')?.value
+    expect(result?.kind).toBe('array')
+    if (result?.kind !== 'array') return
+    const row = result.items[0]
+    expect(row?.kind).toBe('object')
+    if (row?.kind !== 'object') return
+    const script = row.entries.find((entry) => entry.key === 'script')?.value
+    const extra = row.entries.find((entry) => entry.key === 'extraData')?.value
+    expect(script?.kind).toBe('string')
+    if (script?.kind === 'string') expect(script.value).toBe('line1\nline2')
+    expect(extra?.kind).toBe('string')
+    if (extra?.kind === 'string') expect(parseJson(extra.value).node?.kind).toBe('object')
+    expect(formatJson(parsed.node, 2)).toContain('\\n')
+    expect(analyzeJson(sample).unwrapPreview).toBeNull()
+    expect(analyzeJson(sample).tree).not.toBeNull()
+  })
+
   it('预览转义对象后再还原，标量仍可查看', () => {
     const escaped = '"{\\"a\\":1}"'
     const preview = analyzeJson(escaped)

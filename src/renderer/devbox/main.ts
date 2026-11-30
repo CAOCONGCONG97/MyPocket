@@ -34,7 +34,7 @@ function lines(text: string): string {
 }
 
 function editor(id: string, value: string): string {
-  return `<div class="editor"><pre class="gutter">${lines(value)}</pre><textarea id="${id}">${escapeHtml(value)}</textarea></div>`
+  return `<div class="editor"><pre class="gutter">${lines(value)}</pre><textarea id="${id}" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off">${escapeHtml(value)}</textarea></div>`
 }
 
 function escapeHtml(text: string): string {
@@ -68,6 +68,7 @@ function render(): void {
         <input id="json-search" type="text" placeholder="搜索字段或值" />
       </div>
       <p class="issue" id="json-issue"></p>
+      <div class="result" id="json-formatted"></div>
       <div class="tree" id="json-tree"></div>
     </section>
     <section class="panel ${drafts.tab === 'diff' ? 'active' : ''}" id="panel-diff">
@@ -292,15 +293,18 @@ function paint(): void {
 
 function paintJson(): void {
   const issue = document.getElementById('json-issue')
+  const formatted = document.getElementById('json-formatted')
   const tree = document.getElementById('json-tree')
-  if (!issue || !tree || !state) return
+  if (!issue || !formatted || !tree || !state) return
   const parsed = analyzeJson(state.drafts.jsonInput)
   issue.textContent = parsed.issues.map((item) => `第 ${item.line} 行第 ${item.column} 列 ${item.message}`).join('；')
-  if (parsed.unwrapPreview) issue.textContent += `${issue.textContent ? '；' : ''}可解一层转义`
+  if (parsed.unwrapPreview) issue.textContent += `${issue.textContent ? '；' : ''}整段是字符串，可解一层转义`
   if (!parsed.tree) {
+    formatted.textContent = ''
     tree.textContent = parsed.candidates.map((item, index) => `候选 ${index + 1}：${item.preview}`).join('\n')
     return
   }
+  formatted.textContent = formatJson(parsed.tree, 2)
   const query = (document.getElementById('json-search') as HTMLInputElement | null)?.value ?? ''
   tree.textContent = flattenTree(parsed.tree, query).map((row) => `${'  '.repeat(row.depth)}${row.path}  ${row.label}`).join('\n')
   tree.onclick = () => {

@@ -4,7 +4,7 @@ export const DEVBOX_MAX_DEPTH = 128
 export const DEVBOX_MAX_NODES = 100_000
 
 export function byteLength(text: string): number {
-  return Buffer.byteLength(text, 'utf8')
+  return new TextEncoder().encode(text).length
 }
 
 export function limitMessage(text: string): string | null {
