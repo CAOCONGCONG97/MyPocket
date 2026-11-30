@@ -81,7 +81,8 @@ function registerIpc(): void {
       cancelId: 0,
       title: '从云端恢复',
       message: '用备份密码解密云端备份，并覆盖本机数据？',
-      detail: '会覆盖密码箱、认证器、备忘录和休息设置。忘记备份密码则无法恢复。此操作不能撤销。'
+      detail:
+        '只覆盖这份备份里有的类别：休息与关机设置、认证器、密码库、备忘录。备份里缺了的类别会留在本机。忘记备份密码则无法解开。此操作不能撤销。'
     })
     if (confirm.response !== 1) {
       return { ok: false, cancelled: true }
@@ -308,7 +309,13 @@ function currentCloudBundle(): PocketCloudBundle {
     settings: loadSettings(),
     notes: notes?.exportNotes() ?? [],
     authenticator: authenticator?.snapshotAccounts() ?? [],
-    vault: vault?.portableCipher() ?? null
+    vault: vault?.portableCipher() ?? null,
+    present: {
+      settings: true,
+      notes: true,
+      authenticator: true,
+      vault: true
+    }
   }
 }
 
@@ -362,13 +369,21 @@ async function restoreCloudBackup(): Promise<void> {
   } catch {
     throw new Error('备份密码无法解密这份云端备份。忘记备份密码则无法恢复。')
   }
-  authenticator?.replaceAccounts(bundle.authenticator)
-  vault?.installPortableCipher(bundle.vault)
-  notes?.replaceNotes(bundle.notes)
-  const saved = saveSettings(bundle.settings)
-  setAutoStartEnabled(Boolean(saved.autoStart))
-  engineHost?.applySettings(saved)
-  shutdownScheduler?.applySettings(saved)
+  if (bundle.present.authenticator && bundle.authenticator) {
+    authenticator?.replaceAccounts(bundle.authenticator)
+  }
+  if (bundle.present.vault) {
+    vault?.installPortableCipher(bundle.vault ?? null)
+  }
+  if (bundle.present.notes && bundle.notes) {
+    notes?.replaceNotes(bundle.notes)
+  }
+  if (bundle.present.settings && bundle.settings) {
+    const saved = saveSettings(bundle.settings)
+    setAutoStartEnabled(Boolean(saved.autoStart))
+    engineHost?.applySettings(saved)
+    shutdownScheduler?.applySettings(saved)
+  }
 }
 
 function confirmExtend(minutes: number): void {

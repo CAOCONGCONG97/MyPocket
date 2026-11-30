@@ -19,6 +19,17 @@ exports.default = async function afterPack(context) {
     throw new Error(`afterPack: 图标不存在 ${iconPath}`)
   }
   const rcedit = require('rcedit')
-  await rcedit(exePath, { icon: iconPath })
-  console.log(`[afterPack] embedded icon into ${exePath}`)
+  const version = context.packager.appInfo.version
+  await rcedit(exePath, {
+    icon: iconPath,
+    'file-version': version,
+    'product-version': version,
+    'version-string': {
+      FileDescription: '私人口袋',
+      ProductName: '私人口袋',
+      InternalName: '私人口袋',
+      OriginalFilename: '私人口袋.exe'
+    }
+  })
+  console.log(`[afterPack] embedded icon and display name into ${exePath}`)
 }

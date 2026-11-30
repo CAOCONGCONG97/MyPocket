@@ -245,7 +245,7 @@ export class AuthenticatorController {
         return { cancelled: true }
       }
       const payload = this.requireStore().exportAccounts(ids ?? undefined)
-      const defaultName = `remind-authenticator-export-${new Date().toISOString().slice(0, 10)}.json`
+      const defaultName = `私人口袋-认证器-${new Date().toISOString().slice(0, 10)}.json`
       const parent = host()
       const saveOptions: Electron.SaveDialogOptions = {
         title: '保存导出文件',

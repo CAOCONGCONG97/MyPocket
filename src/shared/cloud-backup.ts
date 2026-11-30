@@ -29,10 +29,17 @@ export type CloudCipher = {
 export type PocketCloudBundle = {
   app: 'remind-pocket'
   format: 1
-  settings: AppSettings
-  notes: NoteRecord[]
-  authenticator: AccountRecord[]
-  vault: VaultCipher | null
+  settings?: AppSettings
+  notes?: NoteRecord[]
+  authenticator?: AccountRecord[]
+  vault?: VaultCipher | null
+  /** 某一类在备份里不存在时，恢复不能把本机这一类清掉。 */
+  present: {
+    settings: boolean
+    notes: boolean
+    authenticator: boolean
+    vault: boolean
+  }
 }
 
 export function backupEndpoint(serverUrl: string): string {
@@ -138,18 +145,31 @@ function parsePocketBundle(value: unknown): PocketCloudBundle {
   if (record.app !== 'remind-pocket' || record.format !== 1) {
     throw new VaultFormatError('云端备份内容无效')
   }
-  if (!record.settings || typeof record.settings !== 'object' || !Array.isArray(record.notes)) {
-    throw new VaultFormatError('云端备份内容无效')
+  const hasSettings = Object.prototype.hasOwnProperty.call(record, 'settings')
+  const hasNotes = Object.prototype.hasOwnProperty.call(record, 'notes')
+  const hasAuthenticator = Object.prototype.hasOwnProperty.call(record, 'authenticator')
+  const hasVault = Object.prototype.hasOwnProperty.call(record, 'vault')
+  if (hasSettings && (!record.settings || typeof record.settings !== 'object')) {
+    throw new VaultFormatError('云端备份里的休息设置无效')
   }
-  if (!Array.isArray(record.authenticator)) {
-    throw new VaultFormatError('云端备份内容无效')
+  if (hasNotes && !Array.isArray(record.notes)) {
+    throw new VaultFormatError('云端备份里的备忘录无效')
+  }
+  if (hasAuthenticator && !Array.isArray(record.authenticator)) {
+    throw new VaultFormatError('云端备份里的认证器无效')
   }
   return {
     app: 'remind-pocket',
     format: 1,
-    settings: record.settings as AppSettings,
-    notes: record.notes as NoteRecord[],
-    authenticator: record.authenticator as AccountRecord[],
-    vault: record.vault == null ? null : readVaultCipher(record.vault)
+    settings: hasSettings ? (record.settings as AppSettings) : undefined,
+    notes: hasNotes ? (record.notes as NoteRecord[]) : undefined,
+    authenticator: hasAuthenticator ? (record.authenticator as AccountRecord[]) : undefined,
+    vault: !hasVault || record.vault == null ? null : readVaultCipher(record.vault),
+    present: {
+      settings: hasSettings,
+      notes: hasNotes,
+      authenticator: hasAuthenticator,
+      vault: hasVault
+    }
   }
 }

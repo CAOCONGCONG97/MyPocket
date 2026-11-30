@@ -137,7 +137,7 @@ async function refreshHome(): Promise<void> {
     restStatus.textContent = summary.restLabel
   }
   if (vaultStatus) {
-    vaultStatus.textContent = summary.vaultUnlocked ? '已解锁' : '已锁定'
+    vaultStatus.textContent = summary.vaultUnlocked ? '密码库已解锁' : '密码库已锁定'
   }
 }
 
@@ -168,9 +168,10 @@ document.getElementById('saveCloud')?.addEventListener('click', () => {
       cloudToken.value = ''
       cloudBackupPassword.value = ''
       showCloudState(view)
-      cloudMessage.textContent = ''
-      okEl.textContent = '云端设置已保存'
+      cloudMessage.className = 'ok'
+      cloudMessage.textContent = '连接已保存'
     } catch (error) {
+      cloudMessage.className = 'error'
       cloudMessage.textContent = error instanceof Error ? error.message : '保存失败'
     }
   })()
@@ -181,8 +182,10 @@ document.getElementById('backupNow')?.addEventListener('click', () => {
     cloudMessage.textContent = ''
     try {
       await window.remind.cloudBackup()
-      okEl.textContent = '已上传加密备份'
+      cloudMessage.className = 'ok'
+      cloudMessage.textContent = '已上传加密备份'
     } catch (error) {
+      cloudMessage.className = 'error'
       cloudMessage.textContent = error instanceof Error ? error.message : '备份失败'
     }
   })()
@@ -196,9 +199,11 @@ document.getElementById('restoreCloud')?.addEventListener('click', () => {
       if (result.cancelled) {
         return
       }
-      okEl.textContent = '已从云端恢复并覆盖本机'
+      cloudMessage.className = 'ok'
+      cloudMessage.textContent = '已从云端恢复。备份里没有的类别仍留在本机。'
       await load()
     } catch (error) {
+      cloudMessage.className = 'error'
       cloudMessage.textContent = error instanceof Error ? error.message : '恢复失败'
     }
   })()

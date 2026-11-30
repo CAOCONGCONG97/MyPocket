@@ -20,7 +20,13 @@ const bundle: PocketCloudBundle = {
       updatedAt: 1
     }
   ],
-  vault: null
+  vault: null,
+  present: {
+    settings: true,
+    notes: true,
+    authenticator: true,
+    vault: true
+  }
 }
 
 describe('cloud backup', () => {
@@ -31,8 +37,38 @@ describe('cloud backup', () => {
     expect(serialized.includes('PLAINTEXTSECRET')).toBe(false)
     expect(serialized.includes('backup-pass')).toBe(false)
     const opened = openCloudBundle(cipher, 'backup-pass-与紧急密码不同')
-    expect(opened.settings.workMinutes).toBe(45)
-    expect(opened.authenticator[0]?.secret).toBe('PLAINTEXTSECRET')
+    expect(opened.settings?.workMinutes).toBe(45)
+    expect(opened.authenticator?.[0]?.secret).toBe('PLAINTEXTSECRET')
+    expect(opened.present).toEqual({
+      settings: true,
+      notes: true,
+      authenticator: true,
+      vault: true
+    })
+  })
+
+  it('marks a missing category so restore can leave that local data alone', () => {
+    const cipher = sealCloudBundle(
+      {
+        ...bundle,
+        notes: undefined,
+        vault: undefined,
+        present: {
+          settings: true,
+          notes: false,
+          authenticator: true,
+          vault: false
+        }
+      },
+      'backup-pass'
+    )
+    const opened = openCloudBundle(cipher, 'backup-pass')
+    expect(opened.present.notes).toBe(false)
+    expect(opened.present.vault).toBe(false)
+    expect(opened.present.settings).toBe(true)
+    expect(opened.present.authenticator).toBe(true)
+    expect(opened.notes).toBeUndefined()
+    expect(opened.settings?.workMinutes).toBe(45)
   })
 
   it('rejects a wrong backup password', () => {

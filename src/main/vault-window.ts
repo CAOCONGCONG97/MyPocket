@@ -388,7 +388,7 @@ export class VaultController {
         return { ok: false, cancelled: true, status: this.currentStatus() }
       }
       const cipher = store.exportCipher()
-      const defaultName = `remind-vault-backup-${localDateStamp()}.json`
+      const defaultName = `私人口袋-密码库-${localDateStamp()}.json`
       const saveOptions: Electron.SaveDialogOptions = {
         title: '保存加密备份',
         defaultPath: join(app.getPath('desktop'), defaultName),

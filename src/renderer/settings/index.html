@@ -14,36 +14,69 @@
         <header class="hero">
           <div class="badge">本地 · 离线</div>
           <h1>私人口袋</h1>
-          <p class="hint">休息、认证器、密码和备忘录都在这台电脑上。</p>
+          <div class="status-lines">
+            <p class="status-line" id="restStatus">正在读取休息时间…</p>
+            <p class="status-line" id="vaultStatus">正在读取密码库…</p>
+          </div>
         </header>
         <div class="home-grid">
-          <button type="button" class="entry-card" id="openRestSettings">
-            <strong>休息设置</strong>
-            <span id="restStatus">正在读取休息时间…</span>
-          </button>
           <button type="button" class="entry-card" id="openAuthenticator">
+            <span class="entry-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M12 3 19 6v6c0 4.2-2.8 7.2-7 8.5C7.8 19.2 5 16.2 5 12V6l7-3z"/><path d="m9.2 12.1 1.8 1.8 3.8-4.2"/></svg>
+            </span>
             <strong>认证器</strong>
-            <span>本机动态验证码</span>
           </button>
           <button type="button" class="entry-card" id="openVault">
+            <span class="entry-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><rect x="6" y="10" width="12" height="9" rx="1.6"/><path d="M9 10V8a3 3 0 0 1 6 0v2"/></svg>
+            </span>
             <strong>密码工具箱</strong>
-            <span id="vaultStatus">正在读取锁态…</span>
           </button>
           <button type="button" class="entry-card" id="openNotes">
+            <span class="entry-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M7 4h7l4 4v11a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z"/><path d="M14 4v4h4M9 13h6M9 17h4"/></svg>
+            </span>
             <strong>备忘录</strong>
-            <span>待办和笔记，分组与密码箱共用</span>
           </button>
-          <button type="button" class="entry-card" id="openClipboard">
-            <strong>剪贴板</strong>
-            <span>最近复制的文字，只存在本机</span>
+          <button type="button" class="entry-card" id="openRestSettings">
+            <span class="entry-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M6.2 16.2V11a5.8 5.8 0 0 1 11.6 0v5.2l1.2 1.6H5l1.2-1.6z"/><path d="M10 18.6a2 2 0 0 0 4 0M12 3.4V5"/></svg>
+            </span>
+            <strong>设置提醒</strong>
           </button>
         </div>
+
+        <section class="cloud-card">
+          <p class="section-title">备份</p>
+          <p class="hint">
+            手动备份和恢复各做一次。内容是休息与关机设置、认证器、密码库、备忘录。备份密码和紧急密码不是同一个，忘记备份密码后无法解开。不会自动同步。服务器只保存密文。
+          </p>
+          <div class="field">
+            <label for="cloudServer">服务器地址（HTTPS）</label>
+            <input id="cloudServer" type="url" placeholder="https://backup.example.com" autocomplete="off" />
+          </div>
+          <div class="field">
+            <label for="cloudToken">访问令牌（留空不修改）</label>
+            <input id="cloudToken" type="password" autocomplete="new-password" />
+          </div>
+          <div class="field">
+            <label for="cloudBackupPassword">备份密码（留空不修改）</label>
+            <input id="cloudBackupPassword" type="password" autocomplete="new-password" />
+          </div>
+          <p id="cloudState" class="hint"></p>
+          <p id="cloudMessage" class="error"></p>
+          <div class="cloud-actions">
+            <button type="button" id="saveCloud">保存连接</button>
+            <button type="button" class="primary" id="backupNow">立即备份</button>
+            <button type="button" id="restoreCloud">从云端恢复</button>
+          </div>
+        </section>
       </section>
 
       <section id="settingsView" hidden>
         <header class="hero">
           <button type="button" class="back-link" id="backHome">返回</button>
-          <h1>休息设置</h1>
+          <h1>设置提醒</h1>
           <p class="hint">改动保存后作用于下一轮计时；进行中的休息不会被回溯缩短。</p>
         </header>
 
@@ -130,32 +163,6 @@
           <p id="ok" class="ok"></p>
           <button type="submit" class="primary">保存设置</button>
         </form>
-
-        <section class="cloud-card">
-          <p class="section-title">云端备份</p>
-          <p class="hint">
-            备份密码和紧急密码不是同一个。忘记备份密码后，云端这份备份无法恢复。不会自动同步。服务器只保存密文，不会收到明文或备份密码。
-          </p>
-          <div class="field">
-            <label for="cloudServer">服务器地址（HTTPS）</label>
-            <input id="cloudServer" type="url" placeholder="https://backup.example.com" autocomplete="off" />
-          </div>
-          <div class="field">
-            <label for="cloudToken">访问令牌（留空不修改）</label>
-            <input id="cloudToken" type="password" autocomplete="new-password" />
-          </div>
-          <div class="field">
-            <label for="cloudBackupPassword">备份密码（留空不修改）</label>
-            <input id="cloudBackupPassword" type="password" autocomplete="new-password" />
-          </div>
-          <p id="cloudState" class="hint"></p>
-          <p id="cloudMessage" class="error"></p>
-          <div class="cloud-actions">
-            <button type="button" class="primary" id="saveCloud">保存云端设置</button>
-            <button type="button" id="backupNow">立即备份</button>
-            <button type="button" id="restoreCloud">从云端恢复</button>
-          </div>
-        </section>
 
         <p class="hint limits">
           Win11 限制：遮罩无法盖住 UAC / 安全桌面；部分独占全屏游戏也可能压过遮罩。紧急密码仅本地校验。认证器密钥仅本机加密存储。

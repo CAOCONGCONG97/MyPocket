@@ -70,39 +70,70 @@ form {
   margin-top: 14px;
 }
 
+.status-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 10px;
+}
+
+.status-line {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--muted);
+}
+
 .home-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 14px;
-  margin-top: 8px;
+  gap: 12px;
+  margin-top: 16px;
 }
 
 button.entry-card {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 8px;
-  min-height: 118px;
+  justify-content: space-between;
+  gap: 12px;
+  height: 108px;
   margin: 0;
-  padding: 18px 16px;
+  padding: 14px;
   text-align: left;
   background: var(--card);
   border: 1px solid var(--border);
-  border-radius: 16px;
+  border-radius: 14px;
   box-shadow: var(--shadow);
 }
 
-button.entry-card strong {
-  font-size: 16px;
-  font-weight: 700;
-  color: var(--text-dark);
+.entry-icon {
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border: 1px solid #d5dee8;
+  border-radius: 10px;
+  background: #f4f7fa;
+  color: #3e5c76;
 }
 
-button.entry-card span {
-  font-size: 12px;
-  line-height: 1.45;
-  font-weight: 500;
-  color: var(--muted);
+.entry-icon svg {
+  width: 20px;
+  height: 20px;
+  display: block;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+button.entry-card strong {
+  font-size: 15px;
+  font-weight: 650;
+  line-height: 1.2;
+  color: var(--text-dark);
 }
 
 button.entry-card:hover {
