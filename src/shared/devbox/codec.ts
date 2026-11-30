@@ -29,13 +29,23 @@ export function encodeForm(text: string): string {
   return encodeURIComponent(text).replace(/%20/g, '+')
 }
 
+function utf8Bytes(text: string): Uint8Array {
+  return new TextEncoder().encode(text)
+}
+
+function bytesToBase64(bytes: Uint8Array): string {
+  let binary = ''
+  for (const byte of bytes) binary += String.fromCharCode(byte)
+  return btoa(binary)
+}
+
 export function encodeBase64(text: string, alphabet: 'standard' | 'url', padding: boolean): string {
-  const encoded = Buffer.from(text, 'utf8').toString('base64')
+  const encoded = bytesToBase64(utf8Bytes(text))
   const body = alphabet === 'url' ? encoded.replace(/\+/g, '-').replace(/\//g, '_') : encoded
   return padding ? body : body.replace(/=+$/, '')
 }
 
-export function decodeBase64(text: string, alphabet: 'standard' | 'url'): { ok: true; bytes: Buffer; text: string | null; hex: string } | { ok: false; error: CodecError } {
+export function decodeBase64(text: string, alphabet: 'standard' | 'url'): { ok: true; bytes: Uint8Array; text: string | null; hex: string } | { ok: false; error: CodecError } {
   const compact = text.replace(/\s+/g, '')
   const standard = alphabet === 'url' ? compact.replace(/-/g, '+').replace(/_/g, '/') : compact
   if (alphabet === 'url' && /[+/]/.test(compact)) return { ok: false, error: fail('URL 安全字母表不含 + 或 /', compact.search(/[+/]/)) }
@@ -46,11 +56,13 @@ export function decodeBase64(text: string, alphabet: 'standard' | 'url'): { ok: 
   if ((compact.includes('=') && !/=*$/.test(compact)) || (compact.endsWith('=') && padded !== standard && standard.includes('='))) {
     return { ok: false, error: fail('padding 位置不正确', compact.indexOf('=')) }
   }
-  const bytes = Buffer.from(padded, 'base64')
-  const asText = bytes.toString('utf8')
-  const roundTrip = Buffer.from(asText, 'utf8')
-  const textOk = roundTrip.equals(bytes)
-  return { ok: true, bytes, text: textOk ? asText : null, hex: bytes.toString('hex') }
+  const binary = atob(padded)
+  const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0))
+  const asText = new TextDecoder().decode(bytes)
+  const roundTrip = utf8Bytes(asText)
+  const textOk = roundTrip.length === bytes.length && roundTrip.every((byte, index) => byte === bytes[index])
+  const hex = [...bytes].map((byte) => byte.toString(16).padStart(2, '0')).join('')
+  return { ok: true, bytes, text: textOk ? asText : null, hex }
 }
 
 export function encodeJsonString(text: string, quotes: boolean): string {

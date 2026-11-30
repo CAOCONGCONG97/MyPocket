@@ -133,31 +133,30 @@ function render(): void {
     </section>
     <section class="panel ${drafts.tab === 'codec' ? 'active' : ''}" id="panel-codec">
       ${editor('codec-input', drafts.codecInput)}
-      <div class="row">
-        <select id="codec-kind">
-          <option value="url">URL 组件</option>
-          <option value="form">表单</option>
-          <option value="base64">Base64</option>
-          <option value="json">JSON 字符串</option>
-          <option value="java">Java 字符串</option>
-        </select>
-        <button type="button" id="codec-encode">编码</button>
-        <button type="button" id="codec-decode">解码</button>
-        <button type="button" id="codec-swap">交换</button>
-        <button type="button" id="codec-copy">复制结果</button>
-      </div>
       <div class="actions">
-        <button type="button" id="do-base32-enc">Base32 编码</button>
-        <button type="button" id="do-base32-dec">Base32 解码</button>
-        <button type="button" id="do-md5">MD5</button>
-        <button type="button" id="do-unicode">中文转 Unicode</button>
-        <button type="button" id="do-unicode-back">Unicode 转中文</button>
-        <button type="button" id="do-camel">下划线转驼峰</button>
-        <button type="button" id="do-snake">驼峰转下划线</button>
-        <button type="button" id="do-morse">转摩斯</button>
-        <button type="button" id="do-morse-back">摩斯转回</button>
-        <button type="button" id="do-uuid">UUID</button>
-        <button type="button" id="do-guid">GUID</button>
+        <button type="button" data-codec="url-enc">URL 编码</button>
+        <button type="button" data-codec="url-dec">URL 解码</button>
+        <button type="button" data-codec="form-enc">表单编码</button>
+        <button type="button" data-codec="form-dec">表单解码</button>
+        <button type="button" data-codec="b64-enc">Base64 编码</button>
+        <button type="button" data-codec="b64-dec">Base64 解码</button>
+        <button type="button" data-codec="json-enc">JSON 字符串编码</button>
+        <button type="button" data-codec="json-dec">JSON 字符串解码</button>
+        <button type="button" data-codec="java-enc">Java 字符串编码</button>
+        <button type="button" data-codec="java-dec">Java 字符串解码</button>
+        <button type="button" data-codec="b32-enc">Base32 编码</button>
+        <button type="button" data-codec="b32-dec">Base32 解码</button>
+        <button type="button" data-codec="md5">MD5</button>
+        <button type="button" data-codec="unicode">中文转 Unicode</button>
+        <button type="button" data-codec="unicode-back">Unicode 转中文</button>
+        <button type="button" data-codec="camel">转驼峰</button>
+        <button type="button" data-codec="snake">转下划线</button>
+        <button type="button" data-codec="morse">转摩斯</button>
+        <button type="button" data-codec="morse-back">摩斯转回</button>
+        <button type="button" data-codec="uuid">UUID</button>
+        <button type="button" data-codec="guid">GUID</button>
+        <button type="button" id="codec-copy">复制结果</button>
+        <button type="button" id="codec-swap">结果填回输入</button>
       </div>
       <div class="result" id="codec-result"></div>
     </section>
@@ -247,10 +246,13 @@ function bind(): void {
   bindText('stack-input', 'stackInput')
   bindText('codec-input', 'codecInput')
   document.getElementById('clear-all')?.addEventListener('click', () => {
-    if (window.confirm('清空全部草稿？此操作会丢掉这次运行里的输入和结果。')) void window.devbox.clearAll().then(applyDrafts)
+    if (!window.confirm('清空全部草稿？此操作会丢掉这次运行里的输入和结果。')) return
+    void window.devbox.clearAll().then((drafts) => replaceDrafts(drafts))
   })
   document.getElementById('undo')?.addEventListener('click', () => void window.devbox.undo().then(applyDrafts))
-  document.getElementById('json-clear')?.addEventListener('click', () => void window.devbox.clearField('jsonInput').then(applyDrafts))
+  document.getElementById('json-clear')?.addEventListener('click', () => {
+    void window.devbox.clearField('jsonInput').then((drafts) => replaceDrafts(drafts, 'json-input'))
+  })
   document.getElementById('json-format-2')?.addEventListener('click', () => format(2))
   document.getElementById('json-format-4')?.addEventListener('click', () => format(4))
   document.getElementById('json-minify')?.addEventListener('click', () => {
@@ -301,27 +303,7 @@ function bind(): void {
   })
   document.getElementById('copy-diff')?.addEventListener('click', () => copy(document.getElementById('diff-result')?.innerText ?? ''))
   document.getElementById('copy-summary')?.addEventListener('click', () => copy(document.getElementById('stack-result')?.innerText ?? ''))
-  document.getElementById('codec-copy')?.addEventListener('click', () => copy(document.getElementById('codec-result')?.innerText ?? ''))
-  const showCodec = (text: string): void => {
-    const host = document.getElementById('codec-result')
-    if (host) host.textContent = text
-  }
-  document.getElementById('do-base32-enc')?.addEventListener('click', () => showCodec(encodeBase32(state?.drafts.codecInput ?? '')))
-  document.getElementById('do-base32-dec')?.addEventListener('click', () => {
-    const decoded = decodeBase32(state?.drafts.codecInput ?? '')
-    showCodec(decoded.ok ? decoded.text : decoded.message)
-  })
-  document.getElementById('do-md5')?.addEventListener('click', () => {
-    void window.devbox.md5(state?.drafts.codecInput ?? '').then(showCodec)
-  })
-  document.getElementById('do-unicode')?.addEventListener('click', () => showCodec(toUnicodeEscapes(state?.drafts.codecInput ?? '')))
-  document.getElementById('do-unicode-back')?.addEventListener('click', () => showCodec(fromUnicodeEscapes(state?.drafts.codecInput ?? '')))
-  document.getElementById('do-camel')?.addEventListener('click', () => showCodec(snakeToCamel(state?.drafts.codecInput ?? '')))
-  document.getElementById('do-snake')?.addEventListener('click', () => showCodec(camelToSnake(state?.drafts.codecInput ?? '')))
-  document.getElementById('do-morse')?.addEventListener('click', () => showCodec(toMorse(state?.drafts.codecInput ?? '')))
-  document.getElementById('do-morse-back')?.addEventListener('click', () => showCodec(fromMorse(state?.drafts.codecInput ?? '')))
-  document.getElementById('do-uuid')?.addEventListener('click', () => showCodec(newUuid()))
-  document.getElementById('do-guid')?.addEventListener('click', () => showCodec(newGuid()))
+  document.getElementById('codec-copy')?.addEventListener('click', () => copy(document.getElementById('codec-result')?.textContent ?? ''))
   const showSecret = (text: string): void => {
     const host = document.getElementById('secret-result')
     if (host) host.textContent = text
@@ -368,12 +350,14 @@ function bind(): void {
   })
   document.getElementById('time-input')?.addEventListener('change', (event) => void patch({ timeInput: (event.target as HTMLInputElement).value }))
   document.getElementById('time-unit')?.addEventListener('change', (event) => void patch({ timeUnit: (event.target as HTMLSelectElement).value as DevboxDrafts['timeUnit'] }))
-  document.getElementById('codec-kind')?.addEventListener('change', (event) => void patch({ codecKind: (event.target as HTMLSelectElement).value as DevboxDrafts['codecKind'] }))
-  document.getElementById('codec-encode')?.addEventListener('click', () => runCodec('encode'))
-  document.getElementById('codec-decode')?.addEventListener('click', () => runCodec('decode'))
+  root.querySelectorAll<HTMLButtonElement>('[data-codec]').forEach((button) => {
+    button.addEventListener('click', () => runCodecAction(button.dataset.codec ?? ''))
+  })
   document.getElementById('codec-swap')?.addEventListener('click', () => {
-    const output = document.getElementById('codec-result')?.innerText ?? ''
-    void patch({ codecInput: output })
+    const output = document.getElementById('codec-result')?.textContent ?? ''
+    const input = document.getElementById('codec-input') as HTMLTextAreaElement | null
+    if (input) input.value = output
+    void patch({ codecInput: output }).then(() => focusEditor('codec-input'))
   })
   document.getElementById('json-search')?.addEventListener('input', paint)
   document.getElementById('prev-diff')?.addEventListener('click', () => moveDiff(-1))
@@ -391,7 +375,10 @@ function bind(): void {
     })
   })
   root.querySelectorAll<HTMLButtonElement>('[data-clear]').forEach((button) => {
-    button.addEventListener('click', () => void window.devbox.clearField(button.dataset.clear as keyof DevboxDrafts).then(applyDrafts))
+    button.addEventListener('click', () => {
+      const field = button.dataset.clear as keyof DevboxDrafts
+      void window.devbox.clearField(field).then((drafts) => replaceDrafts(drafts, field === 'diffRight' ? 'diff-right' : 'diff-left'))
+    })
   })
   const left = document.getElementById('diff-left') as HTMLTextAreaElement | null
   const right = document.getElementById('diff-right') as HTMLTextAreaElement | null
@@ -427,6 +414,23 @@ function applyDrafts(drafts: DevboxDrafts): void {
   state.drafts = drafts
   if (!sameView) render()
   else paint()
+}
+
+function replaceDrafts(drafts: DevboxDrafts, focusId?: string): void {
+  if (!state) return
+  state.drafts = drafts
+  render()
+  focusEditor(focusId ?? visibleEditorId())
+}
+
+function visibleEditorId(): string {
+  const tab = state?.drafts.tab
+  if (tab === 'json') return state?.drafts.jsonTool === 'jwt' ? 'jwt-input' : 'json-input'
+  if (tab === 'diff') return 'diff-left'
+  if (tab === 'codec') return 'codec-input'
+  if (tab === 'secret') return 'secret-input'
+  if (tab === 'stack') return 'stack-input'
+  return 'time-input'
 }
 
 function paint(): void {
@@ -609,42 +613,76 @@ function paintTime(): void {
   host.textContent = 'error' in converted ? converted.error : `单位 ${converted.unit}\nUTC ${converted.utc}\n北京 ${converted.beijing}\n${converted.selectedZone} ${converted.selected} ${converted.offset}\n整数秒 ${converted.integerSeconds}，舍弃毫秒 ${converted.discardedMs}`
 }
 
-function runCodec(direction: 'encode' | 'decode'): void {
-  const input = state?.drafts.codecInput ?? ''
-  const kind = state?.drafts.codecKind ?? 'url'
+function codecSource(): string {
+  return (document.getElementById('codec-input') as HTMLTextAreaElement | null)?.value ?? ''
+}
+
+function showCodec(text: string): void {
   const host = document.getElementById('codec-result')
-  if (!host) return
+  if (host) host.textContent = text
+}
+
+function runCodecAction(action: string): void {
+  const input = codecSource()
   const limited = limitMessage(input)
-  if (limited) {
-    host.textContent = limited
+  if (limited && action !== 'uuid' && action !== 'guid') {
+    showCodec(limited)
     return
   }
-  if (kind === 'url') {
-    const result = direction === 'encode' ? { ok: true as const, text: encodeUrlComponent(input) } : decodeUrlComponent(input)
-    host.textContent = result.ok ? result.text : `第 ${result.error.index} 位：${result.error.message}`
-    return
+  if (state) state.drafts.codecInput = input
+  if (action === 'url-enc') return showCodec(encodeUrlComponent(input))
+  if (action === 'url-dec') {
+    const result = decodeUrlComponent(input)
+    return showCodec(result.ok ? result.text : `第 ${result.error.index} 位：${result.error.message}`)
   }
-  if (kind === 'form') {
-    const result = direction === 'encode' ? { ok: true as const, text: encodeForm(input) } : decodeForm(input)
-    host.textContent = result.ok ? result.text : `第 ${result.error.index} 位：${result.error.message}`
-    return
+  if (action === 'form-enc') return showCodec(encodeForm(input))
+  if (action === 'form-dec') {
+    const result = decodeForm(input)
+    return showCodec(result.ok ? result.text : `第 ${result.error.index} 位：${result.error.message}`)
   }
-  if (kind === 'base64') {
-    if (direction === 'encode') {
-      host.textContent = encodeBase64(input, 'standard', true)
-      return
-    }
+  if (action === 'b64-enc') return showCodec(encodeBase64(input, 'standard', true))
+  if (action === 'b64-dec') {
     const decoded = decodeBase64(input, 'standard')
-    host.textContent = decoded.ok ? (decoded.text ?? `二进制十六进制：${decoded.hex}`) : decoded.error.message
+    return showCodec(decoded.ok ? (decoded.text ?? `二进制十六进制：${decoded.hex}`) : decoded.error.message)
+  }
+  if (action === 'json-enc') return showCodec(encodeJsonString(input, true))
+  if (action === 'json-dec') {
+    const result = decodeJsonString(input, 'full')
+    return showCodec(result.ok ? result.text : result.error.message)
+  }
+  if (action === 'java-enc') return showCodec(encodeJavaString(input))
+  if (action === 'java-dec') {
+    const result = decodeJavaString(input)
+    return showCodec(result.ok ? result.text : result.error.message)
+  }
+  if (action === 'b32-enc') return showCodec(encodeBase32(input))
+  if (action === 'b32-dec') {
+    const decoded = decodeBase32(input)
+    return showCodec(decoded.ok ? decoded.text : decoded.message)
+  }
+  if (action === 'md5') {
+    void window.devbox.md5(input).then(showCodec)
     return
   }
-  if (kind === 'json') {
-    const result = direction === 'encode' ? { ok: true as const, text: encodeJsonString(input, true) } : decodeJsonString(input, 'full')
-    host.textContent = result.ok ? result.text : result.error.message
-    return
-  }
-  const result = direction === 'encode' ? { ok: true as const, text: encodeJavaString(input) } : decodeJavaString(input)
-  host.textContent = result.ok ? result.text : result.error.message
+  if (action === 'unicode') return showCodec(toUnicodeEscapes(input))
+  if (action === 'unicode-back') return showCodec(fromUnicodeEscapes(input))
+  if (action === 'camel') return showCodec(snakeToCamel(input))
+  if (action === 'snake') return showCodec(camelToSnake(input))
+  if (action === 'morse') return showCodec(toMorse(input))
+  if (action === 'morse-back') return showCodec(fromMorse(input))
+  if (action === 'uuid') return showCodec(newUuid())
+  if (action === 'guid') return showCodec(newGuid())
+}
+
+function focusEditor(id: string): void {
+  window.setTimeout(() => {
+    const area = document.getElementById(id) as HTMLTextAreaElement | null
+    area?.focus()
+  }, 0)
+}
+
+function focusVisibleEditor(): void {
+  focusEditor(visibleEditorId())
 }
 
 function setIssue(message: string): void {
