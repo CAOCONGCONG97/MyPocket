@@ -1,4 +1,4 @@
-export type DevboxTab = 'json' | 'diff' | 'stack' | 'time' | 'codec' | 'secret'
+export type DevboxTab = 'json' | 'jwt' | 'diff' | 'stack' | 'time' | 'codec' | 'secret'
 export type JsonTool = 'parse' | 'escape' | 'edit' | 'sort' | 'json5' | 'view' | 'java' | 'jwt'
 
 export type DevboxDrafts = {

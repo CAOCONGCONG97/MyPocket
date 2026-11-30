@@ -327,6 +327,52 @@ function parseArray(cursor: Cursor, issues: JsonIssue[]): JsonNode | null {
   return null
 }
 
+export type JsonHit = { path: string; start: number; end: number }
+
+/** 在原文里找关键词，供高亮和上一个/下一个跳转。空关键词没有命中。 */
+export function searchJsonHits(text: string, query: string): JsonHit[] {
+  const needle = query.trim().toLowerCase()
+  if (!needle) return []
+  const parsed = parseJson(text)
+  const hits: JsonHit[] = []
+  const lower = text.toLowerCase()
+  let from = 0
+  while (from < lower.length) {
+    const at = lower.indexOf(needle, from)
+    if (at < 0) break
+    hits.push({ path: pathCovering(parsed.node, at), start: at, end: at + needle.length })
+    from = at + needle.length
+  }
+  return hits
+}
+
+function pathCovering(node: JsonNode | null, index: number): string {
+  if (!node) return '$'
+  let bestPath = '$'
+  let bestStart = -1
+  const visit = (current: JsonNode, path: string): void => {
+    if (current.span.index <= index && current.span.index >= bestStart) {
+      bestStart = current.span.index
+      bestPath = path || '$'
+    }
+    if (current.kind === 'object') {
+      for (const entry of current.entries) {
+        const child = `${path}${pathKey(entry.key)}`.replace(/^\./, '')
+        if (entry.keySpan.index <= index && entry.keySpan.index >= bestStart) {
+          bestStart = entry.keySpan.index
+          bestPath = child
+        }
+        visit(entry.value, child)
+      }
+    }
+    if (current.kind === 'array') {
+      current.items.forEach((item, itemIndex) => visit(item, `${path}[${itemIndex}]`))
+    }
+  }
+  visit(node, '')
+  return bestPath
+}
+
 export function parseJson(text: string): ParseResult {
   const limited = limitMessage(text)
   if (limited) {
