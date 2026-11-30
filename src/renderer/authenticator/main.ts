@@ -118,7 +118,7 @@ function render(): void {
     <header>
       <div>
         <h1>认证器</h1>
-        <p class="sub">与强制休息同进程 · 本地 TOTP · 无网络</p>
+        <p class="sub">私人口袋 · 本地 TOTP · 无网络</p>
       </div>
       <div class="toolbar">
         <button class="primary" id="btn-add">添加账号</button>

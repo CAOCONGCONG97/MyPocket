@@ -8,7 +8,7 @@ const execFileAsync = promisify(execFile)
  * Windows：shutdown /s /t 0
  * 其它平台：仅打日志（避免误关开发机）。
  */
-export async function shutdownNow(reason = '强制休息提醒：到达设定关机时刻'): Promise<void> {
+export async function shutdownNow(reason = '私人口袋：到达设定关机时刻'): Promise<void> {
   if (process.platform !== 'win32') {
     console.warn('[power] shutdown skipped on non-win32:', reason)
     return

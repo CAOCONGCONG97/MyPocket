@@ -1,6 +1,7 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import type { AppSettings, CancelShutdownScope, EngineSnapshot } from '../core/types'
 import type { AccountPublic, AddAccountInput, TotpLiveCode } from '../shared/authenticator-types'
+import type { NoteFilter, NoteInput, NoteRecord, NoteStatus } from '../shared/notes'
 import type { VaultCopyField, VaultEntry, VaultEntryInput, VaultGroup, VaultGroupInput, VaultStatus } from '../shared/vault-types'
 
 export type PublicSettings = Omit<AppSettings, 'passwordHash'> & {
@@ -111,9 +112,27 @@ const vaultApi = {
   }
 }
 
+const notesApi = {
+  list: (filter: NoteFilter): Promise<{ notes: NoteRecord[]; loadError: string | null }> =>
+    ipcRenderer.invoke('notes:list', filter),
+  save: (
+    input: NoteInput
+  ): Promise<{ note: NoteRecord; notes: NoteRecord[]; loadError: string | null }> =>
+    ipcRenderer.invoke('notes:save', input),
+  setPinned: (id: string, pinned: boolean): Promise<{ ok: boolean }> =>
+    ipcRenderer.invoke('notes:pin', { id, pinned }),
+  setStatus: (id: string, status: NoteStatus): Promise<{ ok: boolean }> =>
+    ipcRenderer.invoke('notes:status', { id, status }),
+  remove: (
+    id: string
+  ): Promise<{ ok: boolean; cancelled?: boolean; message?: string; notes: NoteRecord[]; loadError: string | null }> =>
+    ipcRenderer.invoke('notes:remove', id)
+}
+
 const api = {
   openAuthenticator: (): Promise<void> => ipcRenderer.invoke('authenticator:open'),
   openVault: (): Promise<void> => ipcRenderer.invoke('vault:open'),
+  openNotes: (): Promise<void> => ipcRenderer.invoke('notes:open'),
   getSettings: (): Promise<PublicSettings> => ipcRenderer.invoke('settings:get'),
   saveSettings: (patch: Partial<AppSettings> & { password?: string; passwordConfirm?: string }): Promise<PublicSettings> =>
     ipcRenderer.invoke('settings:save', patch),
@@ -168,15 +187,18 @@ const api = {
 contextBridge.exposeInMainWorld('remind', api)
 contextBridge.exposeInMainWorld('authenticator', authenticatorApi)
 contextBridge.exposeInMainWorld('vault', vaultApi)
+contextBridge.exposeInMainWorld('notes', notesApi)
 
 export type RemindApi = typeof api
 export type AuthenticatorApi = typeof authenticatorApi
 export type VaultApi = typeof vaultApi
+export type NotesApi = typeof notesApi
 
 declare global {
   interface Window {
     remind: RemindApi
     authenticator: AuthenticatorApi
     vault: VaultApi
+    notes: NotesApi
   }
 }

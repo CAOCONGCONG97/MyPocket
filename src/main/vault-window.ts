@@ -76,7 +76,7 @@ export class VaultController {
       minWidth: 560,
       minHeight: 480,
       show: false,
-      title: '强制休息 — 密码工具箱',
+      title: '私人口袋 — 密码工具箱',
       autoHideMenuBar: true,
       backgroundColor: '#f4f6f8',
       webPreferences: {

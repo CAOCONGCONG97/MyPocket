@@ -12,6 +12,7 @@ import { ShutdownScheduler } from './shutdown-scheduler'
 import { ShutdownToastController } from './shutdown-toast'
 import { AuthenticatorController } from './authenticator-window'
 import { VaultController } from './vault-window'
+import { NotesController } from './notes-window'
 import { aboutMessage, AppTrayController } from './tray'
 import { hasPasswordConfigured, loadSettings, saveSettings, updateSettings } from './settings-store'
 
@@ -25,6 +26,7 @@ let shutdownToast: ShutdownToastController | null = null
 let preRestToast: PreRestToastController | null = null
 let authenticator: AuthenticatorController | null = null
 let vault: VaultController | null = null
+let notes: NotesController | null = null
 let tray: AppTrayController | null = null
 let quitting = false
 
@@ -299,6 +301,7 @@ function startRuntime(settings: AppSettings): void {
       openSettings: () => settingsWindow?.open(),
       openAuthenticator: () => authenticator?.open(),
       openVault: () => vault?.open(),
+      openNotes: () => notes?.open(),
       startRestNow: () => engineHost?.startRestNow(),
       extendWork: (minutes) => confirmExtend(minutes),
       showAbout: () => {
@@ -307,7 +310,7 @@ function startRuntime(settings: AppSettings): void {
           title: '关于',
           message: aboutMessage(),
           detail:
-            '限制说明：无法覆盖 UAC/安全桌面，部分独占全屏游戏也可能压过遮罩。紧急密码仅本地校验，防一时手痒，非防破解。认证器密钥仅本机加密存储，勿导出到不可信位置。密码工具箱用同一套紧急密码解锁，忘记密码无法恢复条目。'
+            '限制说明：无法覆盖 UAC/安全桌面，部分独占全屏游戏也可能压过遮罩。紧急密码仅本地校验，防一时手痒，非防破解。认证器密钥仅本机加密存储，勿导出到不可信位置。密码工具箱用同一套紧急密码解锁，忘记密码无法恢复条目。备忘录只存在本机，不会上传。'
         })
       },
       quit: () => {
@@ -361,6 +364,12 @@ async function bootstrap(): Promise<void> {
   vault.init()
   ipcMain.handle('vault:open', () => {
     vault?.open()
+  })
+
+  notes = new NotesController(preloadPath)
+  notes.init()
+  ipcMain.handle('notes:open', () => {
+    notes?.open()
   })
 
   if (process.platform === 'darwin') {

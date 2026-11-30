@@ -58,7 +58,7 @@ export class AuthenticatorController {
       minWidth: 560,
       minHeight: 480,
       show: false,
-      title: '强制休息 — 认证器',
+      title: '私人口袋 — 认证器',
       autoHideMenuBar: true,
       backgroundColor: '#f4f6f8',
       webPreferences: {

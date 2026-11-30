@@ -45,7 +45,7 @@ export class OnboardingWindowController {
         minimizable: false,
         maximizable: false,
         closable: false,
-        title: '快速开始',
+        title: '私人口袋 — 快速开始',
         show: false,
         backgroundColor: '#f8fafc',
         icon: windowIconPath(),

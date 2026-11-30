@@ -35,7 +35,8 @@ export default defineConfig({
           onboarding: resolve(__dirname, 'src/renderer/onboarding/index.html'),
           authenticator: resolve(__dirname, 'src/renderer/authenticator/index.html'),
           'auth-capture': resolve(__dirname, 'src/renderer/auth-capture/index.html'),
-          vault: resolve(__dirname, 'src/renderer/vault/index.html')
+          vault: resolve(__dirname, 'src/renderer/vault/index.html'),
+          notes: resolve(__dirname, 'src/renderer/notes/index.html')
         }
       }
     }

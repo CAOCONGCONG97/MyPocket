@@ -5,7 +5,7 @@ import { isEphemeralTempPath, resolveAutoStartTarget, type AutoStartTarget } fro
 
 /** 稳定的 Run 值名，避免落到 electron.app.Electron */
 export const AUTOSTART_RUN_VALUE = 'RemindForcedRest'
-/** 历史错误键（便携 Temp / 默认 AUMID） */
+/** 历史 Run 值名。强制休息提醒是改名前的产品名，只用于删掉旧启动项。 */
 const LEGACY_RUN_VALUES = ['electron.app.Electron', 'electron.app.remind', '强制休息提醒']
 
 export type AutoStartResult = {
@@ -119,7 +119,7 @@ export function setAutoStartEnabled(enabled: boolean): AutoStartResult {
         enabled: false,
         path: target.path,
         message:
-          '写入启动项后读取仍为关闭。请到「Windows 设置 → 应用 → 启动」中允许「强制休息提醒 / RemindForcedRest」。'
+          '写入启动项后读取仍为关闭。请到「Windows 设置 → 应用 → 启动」中允许「私人口袋 / RemindForcedRest」。'
       }
     }
 

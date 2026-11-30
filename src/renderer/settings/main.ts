@@ -97,4 +97,8 @@ document.getElementById('openVault')?.addEventListener('click', () => {
   void window.remind.openVault()
 })
 
+document.getElementById('openNotes')?.addEventListener('click', () => {
+  void window.remind.openNotes()
+})
+
 void load()
