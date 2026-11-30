@@ -1,7 +1,7 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import type { AppSettings, CancelShutdownScope, EngineSnapshot } from '../core/types'
 import type { AccountPublic, AddAccountInput, TotpLiveCode } from '../shared/authenticator-types'
-import type { VaultCopyField, VaultEntry, VaultEntryInput, VaultStatus } from '../shared/vault-types'
+import type { VaultCopyField, VaultEntry, VaultEntryInput, VaultGroup, VaultGroupInput, VaultStatus } from '../shared/vault-types'
 
 export type PublicSettings = Omit<AppSettings, 'passwordHash'> & {
   hasPassword: boolean
@@ -65,6 +65,12 @@ const vaultApi = {
   lock: (): Promise<VaultStatus> => ipcRenderer.invoke('vault:lock'),
   saveEntry: (input: VaultEntryInput): Promise<{ entry: VaultEntry; status: VaultStatus }> =>
     ipcRenderer.invoke('vault:save', input),
+  saveGroup: (input: VaultGroupInput): Promise<{ group: VaultGroup; status: VaultStatus }> =>
+    ipcRenderer.invoke('vault:save-group', input),
+  removeGroup: (
+    id: string
+  ): Promise<{ ok: boolean; cancelled?: boolean; message?: string; detached?: number; status?: VaultStatus }> =>
+    ipcRenderer.invoke('vault:remove-group', id),
   removeEntry: (
     id: string
   ): Promise<{ ok: boolean; cancelled?: boolean; message?: string; status?: VaultStatus }> =>
@@ -85,6 +91,8 @@ const vaultApi = {
     message?: string
     added?: number
     updated?: number
+    groupsAdded?: number
+    groupsUpdated?: number
     status?: VaultStatus
   }> => ipcRenderer.invoke('vault:import'),
   setIdleMinutes: (minutes: number): Promise<{ idleLockMinutes: number; status: VaultStatus }> =>

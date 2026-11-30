@@ -3,7 +3,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { parseVaultBackup } from '../shared/vault-crypto'
 import { shouldAutoLock } from '../shared/vault-entries'
-import type { VaultCopyField, VaultEntryInput, VaultStatus } from '../shared/vault-types'
+import type { VaultCopyField, VaultEntryInput, VaultGroupInput, VaultStatus } from '../shared/vault-types'
 import { hasPasswordConfigured, loadSettings } from './settings-store'
 import { verifyPassword } from '../core/password'
 import { bindSessionHooks } from './platform'
@@ -203,6 +203,38 @@ export class VaultController {
       return { entry, status }
     })
 
+    ipcMain.handle('vault:save-group', (_event, input: VaultGroupInput) => {
+      const group = this.requireStore().saveGroup(input)
+      const status = this.currentStatus()
+      this.publish()
+      return { group, status }
+    })
+
+    ipcMain.handle('vault:remove-group', async (_event, id: string) => {
+      const store = this.requireStore()
+      const statusNow = store.status(hasPasswordConfigured(loadSettings()))
+      const group = statusNow.groups.find((item) => item.id === id)
+      if (!group) {
+        return { ok: false, message: '分组不存在', status: statusNow }
+      }
+      const result = await ask({
+        type: 'warning',
+        buttons: ['取消', '删除分组'],
+        defaultId: 0,
+        cancelId: 0,
+        title: '确认删除分组',
+        message: `确定删除分组「${group.name}」？`,
+        detail: '分组里的密码会改为未分组，不会被删除。'
+      })
+      if (result.response !== 1) {
+        return { ok: false, cancelled: true, status: this.currentStatus() }
+      }
+      const detached = store.removeGroup(id)
+      const status = this.currentStatus()
+      this.publish()
+      return { ok: true, detached, status }
+    })
+
     ipcMain.handle('vault:remove', async (_event, id: string) => {
       const store = this.requireStore()
       const statusNow = store.status(hasPasswordConfigured(loadSettings()))
@@ -305,7 +337,7 @@ export class VaultController {
         cancelId: 0,
         title: '导入确认',
         message: `用当前紧急密码解密并合并「${basename(filePath)}」？`,
-        detail: '相同条目会按备份覆盖。密码不对时不会改动本机保险库。'
+        detail: '相同条目和同 id 分组会按备份覆盖。分组会一并合并。密码不对时不会改动本机保险库。'
       })
       if (confirm.response !== 1) {
         return { ok: false, cancelled: true, status: this.currentStatus() }
@@ -313,7 +345,14 @@ export class VaultController {
       const merged = this.requireStore().importCipher(cipher)
       const status = this.currentStatus()
       this.publish()
-      return { ok: true, added: merged.added, updated: merged.updated, status }
+      return {
+        ok: true,
+        added: merged.added,
+        updated: merged.updated,
+        groupsAdded: merged.groupsAdded,
+        groupsUpdated: merged.groupsUpdated,
+        status
+      }
     })
 
     ipcMain.handle('vault:idle', (_event, minutes: number) => {

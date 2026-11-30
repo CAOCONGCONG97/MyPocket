@@ -1,9 +1,10 @@
 import './style.css'
-import { filterVaultEntries } from '../../shared/vault-entries'
+import { filterVaultEntries, VAULT_FILTER_ALL } from '../../shared/vault-entries'
 import type { VaultEntry, VaultStatus } from '../../shared/vault-types'
 
 type UiState = VaultStatus & {
   query: string
+  groupFilter: string
   toast: string
   toastError: boolean
   revealed: Set<string>
@@ -20,9 +21,11 @@ const state: UiState = {
   idleLockMinutes: 5,
   entryCount: 0,
   entries: [],
+  groups: [],
   storagePath: '',
   loadError: null,
   query: '',
+  groupFilter: VAULT_FILTER_ALL,
   toast: '',
   toastError: false,
   revealed: new Set<string>()
@@ -30,6 +33,7 @@ const state: UiState = {
 
 let shellMode: 'locked' | 'unlocked' | '' = ''
 let editingId: string | null = null
+let renamingGroupId: string | null = null
 
 function escapeHtml(value: string): string {
   return value
@@ -53,13 +57,22 @@ function applyStatus(status: VaultStatus, keepToast = true): void {
   state.idleLockMinutes = status.idleLockMinutes
   state.entryCount = status.entryCount
   state.entries = status.entries
+  state.groups = status.groups
   state.storagePath = status.storagePath
   state.loadError = status.loadError
   if (!stayUnlocked) {
     state.revealed = new Set()
     if (!status.unlocked) {
       state.query = ''
+      state.groupFilter = VAULT_FILTER_ALL
     }
+  }
+  const filterStillExists =
+    state.groupFilter === VAULT_FILTER_ALL ||
+    state.groupFilter === '' ||
+    status.groups.some((group) => group.id === state.groupFilter)
+  if (!filterStillExists) {
+    state.groupFilter = VAULT_FILTER_ALL
   }
   if (!keepToast && !status.unlocked) {
     state.toast = ''
@@ -80,7 +93,14 @@ function setToast(message: string, isError = false): void {
 }
 
 function visibleEntries(): VaultEntry[] {
-  return filterVaultEntries(state.entries, state.query)
+  return filterVaultEntries(state.entries, state.query, state.groupFilter)
+}
+
+function groupName(groupId: string): string {
+  if (!groupId) {
+    return '未分组'
+  }
+  return state.groups.find((group) => group.id === groupId)?.name ?? '未分组'
 }
 
 function renderRow(entry: VaultEntry): string {
@@ -88,7 +108,10 @@ function renderRow(entry: VaultEntry): string {
   const secretText = open ? entry.password || '（未填写）' : maskPassword(entry.password)
   return `
     <article class="row">
-      <div class="title">${escapeHtml(entry.siteName)}</div>
+      <div class="title-line">
+        <div class="title">${escapeHtml(entry.siteName)}</div>
+        <span class="group-tag">${escapeHtml(groupName(entry.groupId))}</span>
+      </div>
       ${entry.url ? `<div class="url">${escapeHtml(entry.url)}</div>` : ''}
       ${entry.account ? `<div class="account">账号 ${escapeHtml(entry.account)}</div>` : ''}
       ${entry.note ? `<div class="note-text">${escapeHtml(entry.note)}</div>` : ''}
@@ -115,7 +138,10 @@ function paintList(): void {
     return
   }
   if (visible.length === 0) {
-    host.innerHTML = '<div class="empty">没有匹配的条目。搜索范围是网站名、网址、说明和账号。</div>'
+    const scoped = state.groupFilter !== VAULT_FILTER_ALL
+    host.innerHTML = scoped
+      ? '<div class="empty">这个分组里没有匹配的条目。</div>'
+      : '<div class="empty">没有匹配的条目。搜索范围是网站名、网址、说明和账号。</div>'
     return
   }
   host.innerHTML = `<div class="list">${visible.map((entry) => renderRow(entry)).join('')}</div>`
@@ -217,6 +243,138 @@ function renderLocked(): void {
   ;(document.getElementById('emergency-password') as HTMLInputElement | null)?.focus()
 }
 
+function paintFilters(): void {
+  const host = document.getElementById('group-filters')
+  if (!host) {
+    return
+  }
+  const chips = [
+    { id: VAULT_FILTER_ALL, label: '全部' },
+    { id: '', label: '未分组' },
+    ...state.groups.map((group) => ({ id: group.id, label: group.name }))
+  ]
+  host.innerHTML = chips
+    .map((chip) => {
+      const active = state.groupFilter === chip.id ? ' active' : ''
+      return `<button type="button" class="chip${active}" data-filter="${escapeHtml(chip.id)}">${escapeHtml(chip.label)}</button>`
+    })
+    .join('')
+  host.querySelectorAll('button[data-filter]').forEach((node) => {
+    node.addEventListener('click', () => {
+      state.groupFilter = (node as HTMLButtonElement).dataset.filter ?? VAULT_FILTER_ALL
+      paintFilters()
+      paintList()
+    })
+  })
+}
+
+function fillGroupSelect(selectedId: string): void {
+  const select = document.getElementById('site-group') as HTMLSelectElement | null
+  if (!select) {
+    return
+  }
+  const options = [{ id: '', label: '未分组' }, ...state.groups.map((group) => ({ id: group.id, label: group.name }))]
+  select.innerHTML = options
+    .map((option) => `<option value="${escapeHtml(option.id)}">${escapeHtml(option.label)}</option>`)
+    .join('')
+  select.value = options.some((option) => option.id === selectedId) ? selectedId : ''
+}
+
+function syncGroupSubmitLabel(): void {
+  const button = document.getElementById('group-submit')
+  if (button) {
+    button.textContent = renamingGroupId ? '保存改名' : '新建'
+  }
+}
+
+function paintGroupDialog(): void {
+  const list = document.getElementById('group-list')
+  if (!list) {
+    return
+  }
+  if (state.groups.length === 0) {
+    list.innerHTML = '<p class="dialog-hint">还没有分组。</p>'
+    return
+  }
+  list.innerHTML = `<div class="group-list">${state.groups
+    .map(
+      (group) => `
+      <div class="group-row">
+        <span>${escapeHtml(group.name)}</span>
+        <button type="button" data-group-action="rename" data-id="${group.id}">改名</button>
+        <button type="button" class="danger" data-group-action="delete" data-id="${group.id}">删除</button>
+      </div>`
+    )
+    .join('')}</div>`
+  list.querySelectorAll('button[data-group-action]').forEach((node) => {
+    node.addEventListener('click', () => {
+      const button = node as HTMLButtonElement
+      const id = button.dataset.id ?? ''
+      if (button.dataset.groupAction === 'rename') {
+        const group = state.groups.find((item) => item.id === id)
+        renamingGroupId = id
+        const nameInput = document.getElementById('group-name') as HTMLInputElement
+        nameInput.value = group?.name ?? ''
+        syncGroupSubmitLabel()
+        nameInput.focus()
+        return
+      }
+      void removeGroup(id)
+    })
+  })
+}
+
+async function submitGroup(): Promise<void> {
+  const nameInput = document.getElementById('group-name') as HTMLInputElement
+  const groupError = document.getElementById('group-error')
+  try {
+    const result = await window.vault.saveGroup({
+      id: renamingGroupId ?? undefined,
+      name: nameInput.value
+    })
+    renamingGroupId = null
+    nameInput.value = ''
+    syncGroupSubmitLabel()
+    if (groupError) {
+      groupError.textContent = ''
+    }
+    state.toast = '分组已保存'
+    state.toastError = false
+    applyStatus(result.status)
+  } catch (error) {
+    if (groupError) {
+      groupError.textContent = error instanceof Error ? error.message : '保存分组失败'
+    }
+  }
+}
+
+async function removeGroup(id: string): Promise<void> {
+  const result = await window.vault.removeGroup(id)
+  if (result.cancelled) {
+    return
+  }
+  if (!result.ok) {
+    const groupError = document.getElementById('group-error')
+    if (groupError) {
+      groupError.textContent = result.message ?? '删除分组失败'
+    }
+    return
+  }
+  if (renamingGroupId === id) {
+    renamingGroupId = null
+    const nameInput = document.getElementById('group-name') as HTMLInputElement | null
+    if (nameInput) {
+      nameInput.value = ''
+    }
+    syncGroupSubmitLabel()
+  }
+  state.toast = `已删除分组，${result.detached ?? 0} 条密码改为未分组`
+  state.toastError = false
+  if (result.status) {
+    applyStatus(result.status)
+  }
+}
+
 function renderUnlocked(): void {
   const storageHint = state.encryptionAvailable
     ? '条目用紧急密码加密后，再以本机安全存储落盘'
@@ -233,6 +391,7 @@ function renderUnlocked(): void {
             <span>空闲锁定（分钟）</span>
             <input id="idle-minutes" type="number" min="1" max="240" value="${state.idleLockMinutes}" />
           </label>
+          <button type="button" id="manage-groups">分组</button>
           <button type="button" class="primary" id="add-entry">添加</button>
           <button type="button" id="export-vault" ${state.entryCount ? '' : 'disabled'}>导出备份</button>
           <button type="button" id="import-vault">导入备份</button>
@@ -240,6 +399,7 @@ function renderUnlocked(): void {
         </div>
       </header>
       ${warningHtml()}
+      <div class="filters" id="group-filters"></div>
       <div class="search-bar">
         <input id="search" type="text" placeholder="搜索网站名、网址、说明或账号" value="${escapeHtml(state.query)}" />
       </div>
@@ -249,6 +409,10 @@ function renderUnlocked(): void {
       <dialog id="editor">
         <form class="dialog-body" id="editor-form">
           <h2 id="editor-title">添加</h2>
+          <div class="field">
+            <label for="site-group">分组</label>
+            <select id="site-group"></select>
+          </div>
           <div class="field">
             <label for="site-name">网站名</label>
             <input id="site-name" type="text" maxlength="200" required />
@@ -279,9 +443,47 @@ function renderUnlocked(): void {
           </div>
         </form>
       </dialog>
+      <dialog id="groups-dialog">
+        <div class="dialog-body">
+          <h2>分组</h2>
+          <p class="dialog-hint">例如工作、个人。删除分组后，里面的密码会变成未分组。</p>
+          <form id="group-form" class="group-form">
+            <input id="group-name" type="text" maxlength="40" placeholder="分组名称" />
+            <button type="submit" class="primary" id="group-submit">新建</button>
+          </form>
+          <p class="toast error" id="group-error"></p>
+          <div id="group-list"></div>
+          <div class="dialog-actions">
+            <button type="button" id="groups-close">关闭</button>
+          </div>
+        </div>
+      </dialog>
     </div>
   `
+  paintFilters()
+  paintGroupDialog()
   paintList()
+  document.getElementById('manage-groups')?.addEventListener('click', () => {
+    renamingGroupId = null
+    const nameInput = document.getElementById('group-name') as HTMLInputElement
+    nameInput.value = ''
+    syncGroupSubmitLabel()
+    const groupError = document.getElementById('group-error')
+    if (groupError) {
+      groupError.textContent = ''
+    }
+    paintGroupDialog()
+    ;(document.getElementById('groups-dialog') as HTMLDialogElement).showModal()
+    nameInput.focus()
+  })
+  document.getElementById('groups-close')?.addEventListener('click', () => {
+    renamingGroupId = null
+    ;(document.getElementById('groups-dialog') as HTMLDialogElement).close()
+  })
+  document.getElementById('group-form')?.addEventListener('submit', (event) => {
+    event.preventDefault()
+    void submitGroup()
+  })
   document.getElementById('ack-warning')?.addEventListener('click', () => {
     void acknowledgeWarning()
   })
@@ -332,6 +534,8 @@ function render(): void {
       if (exportButton) {
         exportButton.disabled = state.entryCount <= 0
       }
+      paintFilters()
+      paintGroupDialog()
       paintList()
       setToast(state.toast, state.toastError)
     }
@@ -412,6 +616,7 @@ function openEditor(id: string | null): void {
   password.type = 'password'
   ;(document.getElementById('toggle-editor-password') as HTMLButtonElement).textContent = '显示'
   ;(document.getElementById('site-note') as HTMLTextAreaElement).value = entry?.note ?? ''
+  fillGroupSelect(entry?.groupId ?? '')
   const editorError = document.getElementById('editor-error')
   if (editorError) {
     editorError.textContent = ''
@@ -434,7 +639,8 @@ async function saveEditor(): Promise<void> {
       url: (document.getElementById('site-url') as HTMLInputElement).value,
       account: (document.getElementById('site-account') as HTMLInputElement).value,
       password: (document.getElementById('site-password') as HTMLInputElement).value,
-      note: (document.getElementById('site-note') as HTMLTextAreaElement).value
+      note: (document.getElementById('site-note') as HTMLTextAreaElement).value,
+      groupId: (document.getElementById('site-group') as HTMLSelectElement).value
     })
     closeEditor()
     state.toast = '已保存'
@@ -511,7 +717,11 @@ async function importVault(): Promise<void> {
       setToast(result.message ?? '导入失败', true)
       return
     }
-    state.toast = `已导入：新增 ${result.added ?? 0}，更新 ${result.updated ?? 0}`
+    const groupNote =
+      (result.groupsAdded ?? 0) + (result.groupsUpdated ?? 0) > 0
+        ? `，分组新增 ${result.groupsAdded ?? 0}、更新 ${result.groupsUpdated ?? 0}`
+        : ''
+    state.toast = `已导入：新增 ${result.added ?? 0}，更新 ${result.updated ?? 0}${groupNote}`
     state.toastError = false
     if (result.status) {
       applyStatus(result.status)

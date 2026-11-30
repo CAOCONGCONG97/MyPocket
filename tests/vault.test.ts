@@ -2,10 +2,12 @@ import { describe, expect, it } from 'vitest'
 import { openVault, parseVaultBackup, sealVault } from '../src/shared/vault-crypto'
 import {
   clampIdleLockMinutes,
-  deserializeVaultEntries,
+  deserializeVaultPayload,
   filterVaultEntries,
   mergeVaultEntries,
-  serializeVaultEntries,
+  mergeVaultGroups,
+  releaseEntriesFromGroup,
+  serializeVaultPayload,
   shouldAutoLock
 } from '../src/shared/vault-entries'
 import { VaultDecryptError, type VaultEntry } from '../src/shared/vault-types'
@@ -18,6 +20,7 @@ function sample(id: string, password = 'super-secret-密码'): VaultEntry {
     account: 'user@example.com',
     password,
     note: '备用说明',
+    groupId: '',
     createdAt: 1,
     updatedAt: 2
   }
@@ -26,14 +29,17 @@ function sample(id: string, password = 'super-secret-密码'): VaultEntry {
 describe('vault crypto', () => {
   it('roundtrips entries and keeps the password out of the backup file', () => {
     const entries = [sample('a')]
-    const cipher = sealVault(serializeVaultEntries(entries), '紧急口令-测试')
+    const groups = [{ id: 'work', name: '机密分组', createdAt: 1, updatedAt: 2 }]
+    const cipher = sealVault(serializeVaultPayload({ entries, groups }), '紧急口令-测试')
     const serialized = JSON.stringify(cipher)
     expect(serialized.includes('super-secret')).toBe(false)
     expect(serialized.includes('紧急口令')).toBe(false)
+    expect(serialized.includes('机密分组')).toBe(false)
     expect(cipher.app).toBe('remind-vault')
     expect(cipher.format).toBe(1)
-    const opened = deserializeVaultEntries(openVault(cipher, '紧急口令-测试'))
-    expect(opened).toEqual(entries)
+    const opened = deserializeVaultPayload(openVault(cipher, '紧急口令-测试'))
+    expect(opened.entries).toEqual(entries)
+    expect(opened.groups).toEqual(groups)
   })
 
   it('rejects a wrong password', () => {
@@ -110,5 +116,55 @@ describe('vault search and idle lock', () => {
     expect(merged.entries.find((entry) => entry.id === 'a')?.password).toBe('new')
     expect(merged.entries.find((entry) => entry.id === 'keep')?.password).toBe('stay')
     expect(merged.entries.find((entry) => entry.id === 'added')?.password).toBe('fresh')
+  })
+
+  it('filters by group and keeps ungrouped entries when the group is removed', () => {
+    const work = { ...sample('work-item'), groupId: 'work' }
+    const home = { ...sample('home-item'), groupId: 'home' }
+    const loose = sample('loose')
+    expect(filterVaultEntries([work, home, loose], '', 'work').map((entry) => entry.id)).toEqual(['work-item'])
+    expect(filterVaultEntries([work, home, loose], '', '').map((entry) => entry.id)).toEqual(['loose'])
+    expect(filterVaultEntries([work, home, loose], '示例', 'all')).toHaveLength(3)
+    const released = releaseEntriesFromGroup([work, home, loose], 'work')
+    expect(released).toHaveLength(3)
+    expect(released.find((entry) => entry.id === 'work-item')?.groupId).toBe('')
+    expect(released.find((entry) => entry.id === 'work-item')?.password).toBe(work.password)
+    expect(released.find((entry) => entry.id === 'home-item')?.groupId).toBe('home')
+  })
+
+  it('reads old backups without groups and merges group lists', () => {
+    const legacy = deserializeVaultPayload(
+      JSON.stringify({
+        entries: [
+          {
+            id: 'old',
+            siteName: '旧站点',
+            url: '',
+            account: 'a',
+            password: 'legacy-secret',
+            note: '',
+            createdAt: 1,
+            updatedAt: 2
+          }
+        ]
+      })
+    )
+    expect(legacy.groups).toEqual([])
+    expect(legacy.entries[0]?.groupId).toBe('')
+    const dangling = deserializeVaultPayload(
+      JSON.stringify({
+        groups: [],
+        entries: [{ ...sample('dangling'), groupId: 'missing' }]
+      })
+    )
+    expect(dangling.entries[0]?.groupId).toBe('')
+    const merged = mergeVaultGroups(
+      [{ id: 'work', name: '工作', createdAt: 1, updatedAt: 1 }],
+      [{ id: 'work', name: '公司', createdAt: 1, updatedAt: 3 }, { id: 'home', name: '个人', createdAt: 2, updatedAt: 2 }]
+    )
+    expect(merged.added).toBe(1)
+    expect(merged.updated).toBe(1)
+    expect(merged.groups.find((group) => group.id === 'work')?.name).toBe('公司')
+    expect(merged.groups.find((group) => group.id === 'home')?.name).toBe('个人')
   })
 })

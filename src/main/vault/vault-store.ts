@@ -5,11 +5,14 @@ import { randomUUID } from 'node:crypto'
 import { openVault, readVaultCipher, sealVault, type VaultCipher } from '../../shared/vault-crypto'
 import {
   clampIdleLockMinutes,
+  clearDanglingGroupIds,
   DEFAULT_IDLE_LOCK_MINUTES,
-  deserializeVaultEntries,
+  deserializeVaultPayload,
   isVaultCopyField,
   mergeVaultEntries,
-  serializeVaultEntries
+  mergeVaultGroups,
+  releaseEntriesFromGroup,
+  serializeVaultPayload
 } from '../../shared/vault-entries'
 import {
   VaultDecryptError,
@@ -17,6 +20,8 @@ import {
   type VaultCopyField,
   type VaultEntry,
   type VaultEntryInput,
+  type VaultGroup,
+  type VaultGroupInput,
   type VaultStatus
 } from '../../shared/vault-types'
 
@@ -38,6 +43,7 @@ type VaultDiskFile = {
  */
 export class VaultStore {
   private entries: VaultEntry[] = []
+  private groups: VaultGroup[] = []
   private sealed: VaultCipher | null = null
   private sessionPassword: string | null = null
   private unlocked = false
@@ -83,6 +89,7 @@ export class VaultStore {
       idleLockMinutes: this.idleLockMinutes,
       entryCount: this.unlocked ? this.entries.length : this.entryCount,
       entries: this.unlocked ? this.sortedEntries() : [],
+      groups: this.unlocked ? this.sortedGroups() : [],
       storagePath: this.filePath,
       loadError: this.loadError
     }
@@ -98,10 +105,13 @@ export class VaultStore {
     }
     if (this.sealed) {
       const plainJson = openVault(this.sealed, password)
-      this.entries = deserializeVaultEntries(plainJson)
+      const payload = deserializeVaultPayload(plainJson)
+      this.entries = payload.entries
+      this.groups = payload.groups
       this.entryCount = this.entries.length
     } else {
       this.entries = []
+      this.groups = []
     }
     this.sessionPassword = password
     this.unlocked = true
@@ -112,6 +122,7 @@ export class VaultStore {
       this.entryCount = this.entries.length
     }
     this.entries = []
+    this.groups = []
     this.sessionPassword = null
     this.unlocked = false
   }
@@ -141,6 +152,7 @@ export class VaultStore {
     if (note.length > 4000) {
       throw new Error('说明过长')
     }
+    const groupId = this.resolveGroupId(input.groupId)
     const now = Date.now()
     if (input.id) {
       const index = this.entries.findIndex((entry) => entry.id === input.id)
@@ -155,6 +167,7 @@ export class VaultStore {
         account,
         password,
         note,
+        groupId,
         updatedAt: now
       }
       this.entries[index] = updated
@@ -168,6 +181,7 @@ export class VaultStore {
       account,
       password,
       note,
+      groupId,
       createdAt: now,
       updatedAt: now
     }
@@ -184,6 +198,55 @@ export class VaultStore {
       throw new Error('条目不存在')
     }
     this.commit()
+  }
+
+  saveGroup(input: VaultGroupInput): VaultGroup {
+    this.assertWritable()
+    const name = input.name?.trim() ?? ''
+    if (!name) {
+      throw new Error('请填写分组名称')
+    }
+    if (name.length > 40) {
+      throw new Error('分组名称过长')
+    }
+    const duplicate = this.groups.find((group) => group.name === name && group.id !== input.id)
+    if (duplicate) {
+      throw new Error('已有同名分组')
+    }
+    const now = Date.now()
+    if (input.id) {
+      const index = this.groups.findIndex((group) => group.id === input.id)
+      if (index < 0) {
+        throw new Error('分组不存在')
+      }
+      const updated: VaultGroup = { ...this.groups[index], name, updatedAt: now }
+      this.groups[index] = updated
+      this.commit()
+      return updated
+    }
+    const created: VaultGroup = {
+      id: randomUUID(),
+      name,
+      createdAt: now,
+      updatedAt: now
+    }
+    this.groups.push(created)
+    this.commit()
+    return created
+  }
+
+  /** 只去掉分组，条目保留并改为未分组。 */
+  removeGroup(id: string): number {
+    this.assertWritable()
+    const before = this.groups.length
+    this.groups = this.groups.filter((group) => group.id !== id)
+    if (this.groups.length === before) {
+      throw new Error('分组不存在')
+    }
+    const detached = this.entries.filter((entry) => entry.groupId === id).length
+    this.entries = releaseEntriesFromGroup(this.entries, id)
+    this.commit()
+    return detached
   }
 
   copyText(id: string, field: VaultCopyField): string {
@@ -211,7 +274,12 @@ export class VaultStore {
     return this.sealed
   }
 
-  importCipher(cipher: VaultCipher): { added: number; updated: number } {
+  importCipher(cipher: VaultCipher): {
+    added: number
+    updated: number
+    groupsAdded: number
+    groupsUpdated: number
+  } {
     this.assertWritable()
     if (!this.sessionPassword) {
       throw new Error('请先解锁')
@@ -225,11 +293,18 @@ export class VaultStore {
       }
       throw new VaultDecryptError()
     }
-    const incoming = deserializeVaultEntries(plainJson)
-    const merged = mergeVaultEntries(this.entries, incoming)
-    this.entries = merged.entries
+    const incoming = deserializeVaultPayload(plainJson)
+    const mergedGroups = mergeVaultGroups(this.groups, incoming.groups)
+    const mergedEntries = mergeVaultEntries(this.entries, incoming.entries)
+    this.groups = mergedGroups.groups
+    this.entries = clearDanglingGroupIds(mergedEntries.entries, this.groups)
     this.commit()
-    return { added: merged.added, updated: merged.updated }
+    return {
+      added: mergedEntries.added,
+      updated: mergedEntries.updated,
+      groupsAdded: mergedGroups.added,
+      groupsUpdated: mergedGroups.updated
+    }
   }
 
   setIdleLockMinutes(value: unknown): number {
@@ -252,6 +327,7 @@ export class VaultStore {
   /** 忘记紧急密码时的唯一出口：删掉本地密文，休息密码才可以重设。数据不可恢复。 */
   abandon(): void {
     this.entries = []
+    this.groups = []
     this.sealed = null
     this.sessionPassword = null
     this.unlocked = false
@@ -286,7 +362,7 @@ export class VaultStore {
     const previousPassword = this.sessionPassword
     const previousSealed = this.sealed
     this.sessionPassword = password
-    this.sealed = sealVault(serializeVaultEntries(this.entries), password)
+    this.sealed = sealVault(serializeVaultPayload({ entries: this.entries, groups: this.groups }), password)
     try {
       this.persist()
     } catch (error) {
@@ -315,6 +391,7 @@ export class VaultStore {
     this.unlocked = false
     this.sessionPassword = null
     this.entries = []
+    this.groups = []
     this.sealed = null
     this.loadError = null
     this.load()
@@ -338,9 +415,26 @@ export class VaultStore {
     if (!this.sessionPassword) {
       throw new Error('请先解锁')
     }
-    this.sealed = sealVault(serializeVaultEntries(this.entries), this.sessionPassword)
+    this.sealed = sealVault(serializeVaultPayload({ entries: this.entries, groups: this.groups }), this.sessionPassword)
     this.entryCount = this.entries.length
     this.persist()
+  }
+
+  private resolveGroupId(groupId: string | undefined): string {
+    const normalized = groupId?.trim() ?? ''
+    if (!normalized) {
+      return ''
+    }
+    if (!this.groups.some((group) => group.id === normalized)) {
+      throw new Error('分组不存在')
+    }
+    return normalized
+  }
+
+  private sortedGroups(): VaultGroup[] {
+    return this.groups
+      .map((group) => ({ ...group }))
+      .sort((left, right) => left.name.localeCompare(right.name, 'zh-CN'))
   }
 
   private sortedEntries(): VaultEntry[] {
@@ -357,6 +451,7 @@ export class VaultStore {
   private load(): void {
     this.sealed = null
     this.entries = []
+    this.groups = []
     this.unlocked = false
     this.sessionPassword = null
     this.loadError = null
