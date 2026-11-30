@@ -1,6 +1,6 @@
 {
   "name": "remind",
-  "version": "0.1.16",
+  "version": "0.1.17",
   "description": "私人口袋：Win11 离线休息提醒、认证器、密码工具箱与备忘录",
   "main": "./out/main/index.js",
   "author": "CAOCONGCONG97",
@@ -70,7 +70,7 @@
           ]
         }
       ],
-      "artifactName": "remind-${version}-${arch}.${ext}"
+      "artifactName": "私人口袋-${version}-${arch}.${ext}"
     },
     "nsis": {
       "oneClick": false,
@@ -80,10 +80,10 @@
       "createStartMenuShortcut": true,
       "shortcutName": "私人口袋",
       "uninstallDisplayName": "私人口袋",
-      "artifactName": "remind-${version}-setup.${ext}"
+      "artifactName": "私人口袋-${version}-setup.${ext}"
     },
     "portable": {
-      "artifactName": "remind-${version}-portable.${ext}"
+      "artifactName": "私人口袋-${version}-portable.${ext}"
     }
   }
 }
