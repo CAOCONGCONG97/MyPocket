@@ -201,6 +201,7 @@ describe('C01', () => {
 
 describe('C02', () => {
   it('Base64 区分文本和二进制，JSON 与 Java 字符串可往返', () => {
+    expect(encodeBase64('222', 'standard', true)).toBe('MjIy')
     const text = encodeBase64('你好', 'standard', true)
     const decoded = decodeBase64(text, 'standard')
     expect(decoded.ok && decoded.text).toBe('你好')

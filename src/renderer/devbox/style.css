@@ -23,15 +23,42 @@ html, body, #app { margin: 0; min-height: 100%; background: #eef2f6; }
 .tabs button.active, button.primary { background: #3e5c76; border-color: #3e5c76; color: #fff; }
 .panel { display: none; padding: 0 14px 16px; }
 .panel.active { display: block; }
-.editor { display: grid; grid-template-columns: 42px 1fr; border: 1px solid #d5dde6; border-radius: 12px; background: #fff; overflow: hidden; }
+.editor {
+  display: grid;
+  grid-template-columns: 42px 1fr;
+  grid-template-rows: 240px;
+  height: 240px;
+  border: 1px solid #d5dde6;
+  border-radius: 12px;
+  background: #fff;
+  overflow: hidden;
+}
 .gutter, textarea, .result, .tree {
   font-family: Consolas, "Cascadia Mono", monospace;
   font-size: var(--devbox-font, 13px);
   line-height: 1.45;
 }
+.editor .gutter,
+.editor textarea {
+  height: 240px;
+  min-height: 240px;
+  max-height: 240px;
+  overflow: auto;
+  resize: none;
+}
 .gutter { margin: 0; padding: 8px 4px; text-align: right; color: #8aa; background: #f4f7fa; white-space: pre; }
-textarea { width: 100%; min-height: 140px; border: 0; resize: vertical; padding: 8px; }
-.result, .tree { white-space: pre-wrap; background: #fff; border: 1px solid #d5dde6; border-radius: 12px; padding: 8px 10px; margin-top: 8px; }
+textarea { width: 100%; border: 0; padding: 8px; }
+.result, .tree {
+  white-space: pre-wrap;
+  background: #fff;
+  border: 1px solid #d5dde6;
+  border-radius: 12px;
+  padding: 8px 10px;
+  margin-top: 8px;
+  height: 220px;
+  min-height: 220px;
+  overflow: auto;
+}
 .add { background: #e5f6ea; }
 .remove { background: #fde8e6; }
 .change, .modify, .type { background: #fff6db; }
