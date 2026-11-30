@@ -1,6 +1,6 @@
 {
   "name": "remind",
-  "version": "0.1.12",
+  "version": "0.1.14",
   "description": "私人口袋：Win11 离线休息提醒、认证器、密码工具箱与备忘录",
   "main": "./out/main/index.js",
   "author": "CAOCONGCONG97",

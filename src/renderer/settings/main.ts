@@ -141,7 +141,71 @@ async function refreshHome(): Promise<void> {
   }
 }
 
+const cloudServer = document.getElementById('cloudServer') as HTMLInputElement
+const cloudToken = document.getElementById('cloudToken') as HTMLInputElement
+const cloudBackupPassword = document.getElementById('cloudBackupPassword') as HTMLInputElement
+const cloudState = document.getElementById('cloudState') as HTMLElement
+const cloudMessage = document.getElementById('cloudMessage') as HTMLElement
+
+function showCloudState(view: { serverUrl: string; hasToken: boolean; hasBackupPassword: boolean }): void {
+  cloudServer.value = view.serverUrl
+  cloudState.textContent = `令牌${view.hasToken ? '已保存' : '未设置'} · 备份密码${view.hasBackupPassword ? '已保存' : '未设置'}`
+}
+
+async function loadCloud(): Promise<void> {
+  showCloudState(await window.remind.cloudGet())
+}
+
+document.getElementById('saveCloud')?.addEventListener('click', () => {
+  void (async () => {
+    cloudMessage.textContent = ''
+    try {
+      const view = await window.remind.cloudSave({
+        serverUrl: cloudServer.value,
+        accessToken: cloudToken.value,
+        backupPassword: cloudBackupPassword.value
+      })
+      cloudToken.value = ''
+      cloudBackupPassword.value = ''
+      showCloudState(view)
+      cloudMessage.textContent = ''
+      okEl.textContent = '云端设置已保存'
+    } catch (error) {
+      cloudMessage.textContent = error instanceof Error ? error.message : '保存失败'
+    }
+  })()
+})
+
+document.getElementById('backupNow')?.addEventListener('click', () => {
+  void (async () => {
+    cloudMessage.textContent = ''
+    try {
+      await window.remind.cloudBackup()
+      okEl.textContent = '已上传加密备份'
+    } catch (error) {
+      cloudMessage.textContent = error instanceof Error ? error.message : '备份失败'
+    }
+  })()
+})
+
+document.getElementById('restoreCloud')?.addEventListener('click', () => {
+  void (async () => {
+    cloudMessage.textContent = ''
+    try {
+      const result = await window.remind.cloudRestore()
+      if (result.cancelled) {
+        return
+      }
+      okEl.textContent = '已从云端恢复并覆盖本机'
+      await load()
+    } catch (error) {
+      cloudMessage.textContent = error instanceof Error ? error.message : '恢复失败'
+    }
+  })()
+})
+
 void load()
+void loadCloud()
 void refreshHome()
 window.setInterval(() => {
   void refreshHome()

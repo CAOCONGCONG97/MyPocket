@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { rememberClipboardText } from '../src/shared/clipboard-history'
+import { rememberClipboardItem, rememberClipboardText } from '../src/shared/clipboard-history'
 import { restHomeLabel } from '../src/core/types'
 
 describe('clipboard history', () => {
@@ -14,6 +14,13 @@ describe('clipboard history', () => {
     expect(capped).toHaveLength(50)
     expect(capped[0]).toBe('文本50')
     expect(capped.includes('文本0')).toBe(false)
+    const withImage = rememberClipboardItem(
+      [{ kind: 'text', text: '甲' }],
+      { kind: 'image', id: 'img-1', pngBase64: 'aaaa' }
+    )
+    expect(withImage[0]).toEqual({ kind: 'image', id: 'img-1', pngBase64: 'aaaa' })
+    const sameImage = rememberClipboardItem(withImage, { kind: 'image', id: 'img-1', pngBase64: 'aaaa' })
+    expect(sameImage.filter((entry) => entry.kind === 'image')).toHaveLength(1)
   })
 })
 

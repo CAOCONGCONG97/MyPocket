@@ -65,8 +65,8 @@ npm run pack:win
 
 | 文件 | 说明 |
 |------|------|
-| `remind-0.1.12-setup.exe` | **NSIS 安装程序**（可双击安装，可选目录、桌面/开始菜单快捷方式） |
-| `remind-0.1.12-portable.exe` | 便携版（解压即用，不写安装向导） |
+| `remind-0.1.14-setup.exe` | **NSIS 安装程序**（可双击安装，可选目录、桌面/开始菜单快捷方式） |
+| `remind-0.1.14-portable.exe` | 便携版（解压即用，不写安装向导） |
 
 国内若下载 electron-builder 二进制慢，可先设：
 
@@ -123,6 +123,70 @@ npm run pack:win
 - 关机调用 `shutdown /s /t 0 /f`；取消须在真正执行前完成（本应用在到点前用密码取消）。
 - 开机自启写入 `HKCU\...\Run`（值名 `RemindForcedRest`）并调用 `app.setLoginItemSettings`；**请使用 setup 安装版**。便携版解压在 Temp，旧逻辑会把自启指到临时目录，重启后失效。
 - Win11 若仍不自启：打开「设置 → 应用 → 启动」，确认「私人口袋 / RemindForcedRest」为开。
+
+## 云端备份接口
+
+客户端在「休息设置 → 云端备份」里填写 **HTTPS** 服务器地址、访问令牌和备份密码。点「立即备份」时，本机把密码箱内层密文、认证器密钥、备忘录和休息设置打成一个包，用备份密码做 AES-256-GCM 后再上传。不会自动同步。服务器只保存这一份密文，不要尝试解密，也不要记录请求体。
+
+备份密码和紧急密码不是同一个。忘记备份密码则无法恢复。
+
+地址只写源站，例如 `https://backup.example.com`。客户端固定请求：
+
+`https://<你的主机>/pocket/backup`
+
+| 动作 | 方法 | 头 | 正文 |
+|------|------|----|------|
+| 上传（覆盖这一份） | `PUT` | `Authorization: Bearer <访问令牌>`、`Content-Type: application/json` | 密文 JSON（`app` 为 `remind-pocket-cloud`） |
+| 下载 | `GET` | `Authorization: Bearer <访问令牌>` | 无。成功时返回同一份密文 JSON |
+| 还没有备份 | `GET` | 同上 | 响应 `404` |
+
+令牌不匹配时返回 `401`。不要把令牌、备份密码或真实域名写进仓库。
+
+最小示例（令牌来自环境变量 `POCKET_TOKEN`，密文只落一个文件）：
+
+```js
+const http = require('http')
+const fs = require('fs')
+const file = process.env.POCKET_FILE || './pocket-backup.json'
+const token = process.env.POCKET_TOKEN || ''
+http.createServer((req, res) => {
+  const header = req.headers.authorization || ''
+  if (header !== `Bearer ${token}` || !token) {
+    res.writeHead(401)
+    res.end()
+    return
+  }
+  if (req.url !== '/pocket/backup') {
+    res.writeHead(404)
+    res.end()
+    return
+  }
+  if (req.method === 'PUT') {
+    const chunks = []
+    req.on('data', (chunk) => chunks.push(chunk))
+    req.on('end', () => {
+      fs.writeFileSync(file, Buffer.concat(chunks))
+      res.writeHead(204)
+      res.end()
+    })
+    return
+  }
+  if (req.method === 'GET') {
+    if (!fs.existsSync(file)) {
+      res.writeHead(404)
+      res.end()
+      return
+    }
+    res.writeHead(200, { 'Content-Type': 'application/json' })
+    fs.createReadStream(file).pipe(res)
+    return
+  }
+  res.writeHead(405)
+  res.end()
+}).listen(8787)
+```
+
+Nginx 也可以只做 TLS 和令牌校验，再用 `proxy_pass` 转到上面这种只存一个文件的进程。不要在访问日志里记录请求体。
 
 ## 许可
 

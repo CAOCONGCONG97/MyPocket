@@ -1,4 +1,5 @@
 import './style.css'
+import '../shared/pocket.css'
 import '../shared/embed.css'
 import { bindEmbedBar, embedBarHtml } from '../shared/embed'
 import { filterNotes, type NoteFilter, type NoteRecord } from '../../shared/notes'

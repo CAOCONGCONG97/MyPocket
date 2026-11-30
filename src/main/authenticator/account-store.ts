@@ -139,6 +139,15 @@ export class AccountStore {
     return removed
   }
 
+  snapshotAccounts(): AccountRecord[] {
+    return this.accounts.map((account) => ({ ...account }))
+  }
+
+  replaceAccounts(records: AccountRecord[]): void {
+    this.accounts = records.map((account) => ({ ...account }))
+    this.save()
+  }
+
   revealSecret(id: string): string {
     const account = this.getById(id)
     if (!account) {

@@ -274,6 +274,21 @@ export class VaultStore {
     return value
   }
 
+  /** 给云端包用的内层密文。不含 DPAPI，恢复后会在本机重新套上。不要求已解锁。 */
+  portableCipher(): VaultCipher | null {
+    return this.sealed ? { ...this.sealed } : null
+  }
+
+  installPortableCipher(cipher: VaultCipher | null): void {
+    this.lock()
+    this.sealed = cipher
+    this.groups = []
+    this.entries = []
+    this.entryCount = 0
+    this.loadError = null
+    this.persist()
+  }
+
   exportCipher(): VaultCipher {
     this.assertWritable()
     this.commit()

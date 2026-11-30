@@ -6,6 +6,7 @@
     <title>私人口袋</title>
     <link rel="stylesheet" href="../shared/ui.css" />
     <link rel="stylesheet" href="./style.css" />
+    <link rel="stylesheet" href="../shared/pocket.css" />
   </head>
   <body>
     <main class="page">
@@ -129,6 +130,32 @@
           <p id="ok" class="ok"></p>
           <button type="submit" class="primary">保存设置</button>
         </form>
+
+        <section class="cloud-card">
+          <p class="section-title">云端备份</p>
+          <p class="hint">
+            备份密码和紧急密码不是同一个。忘记备份密码后，云端这份备份无法恢复。不会自动同步。服务器只保存密文，不会收到明文或备份密码。
+          </p>
+          <div class="field">
+            <label for="cloudServer">服务器地址（HTTPS）</label>
+            <input id="cloudServer" type="url" placeholder="https://backup.example.com" autocomplete="off" />
+          </div>
+          <div class="field">
+            <label for="cloudToken">访问令牌（留空不修改）</label>
+            <input id="cloudToken" type="password" autocomplete="new-password" />
+          </div>
+          <div class="field">
+            <label for="cloudBackupPassword">备份密码（留空不修改）</label>
+            <input id="cloudBackupPassword" type="password" autocomplete="new-password" />
+          </div>
+          <p id="cloudState" class="hint"></p>
+          <p id="cloudMessage" class="error"></p>
+          <div class="cloud-actions">
+            <button type="button" class="primary" id="saveCloud">保存云端设置</button>
+            <button type="button" id="backupNow">立即备份</button>
+            <button type="button" id="restoreCloud">从云端恢复</button>
+          </div>
+        </section>
 
         <p class="hint limits">
           Win11 限制：遮罩无法盖住 UAC / 安全桌面；部分独占全屏游戏也可能压过遮罩。紧急密码仅本地校验。认证器密钥仅本机加密存储。

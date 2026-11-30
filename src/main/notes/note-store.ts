@@ -79,6 +79,16 @@ export class NoteStore {
     return this.patch(id, { status })
   }
 
+  exportNotes(): NoteRecord[] {
+    return this.notes.map((note) => ({ ...note }))
+  }
+
+  replaceNotes(notes: NoteRecord[]): void {
+    this.notes = notes.map((note) => readNoteRecord(note))
+    this.loadError = null
+    this.persist()
+  }
+
   remove(id: string): void {
     this.assertWritable()
     const before = this.notes.length

@@ -118,13 +118,15 @@ const vaultApi = {
   }
 }
 
+type PublicClip = { kind: 'text'; preview: string } | { kind: 'image'; thumb: string }
+
 const clipboardHistoryApi = {
-  list: (): Promise<{ items: string[] }> => ipcRenderer.invoke('clipboard:list'),
-  copy: (index: number): Promise<{ ok: boolean; message?: string; items?: string[] }> =>
+  list: (): Promise<{ items: PublicClip[] }> => ipcRenderer.invoke('clipboard:list'),
+  copy: (index: number): Promise<{ ok: boolean; message?: string; items?: PublicClip[] }> =>
     ipcRenderer.invoke('clipboard:copy', index),
-  clear: (): Promise<{ ok: boolean; cancelled?: boolean; items: string[] }> => ipcRenderer.invoke('clipboard:clear'),
-  onChanged: (handler: (payload: { items: string[] }) => void): (() => void) => {
-    const listener = (_event: Electron.IpcRendererEvent, payload: { items: string[] }): void => handler(payload)
+  clear: (): Promise<{ ok: boolean; cancelled?: boolean; items: PublicClip[] }> => ipcRenderer.invoke('clipboard:clear'),
+  onChanged: (handler: (payload: { items: PublicClip[] }) => void): (() => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, payload: { items: PublicClip[] }): void => handler(payload)
     ipcRenderer.on('clipboard:changed', listener)
     return () => ipcRenderer.removeListener('clipboard:changed', listener)
   }
@@ -153,6 +155,16 @@ const api = {
   openNotes: (): Promise<void> => ipcRenderer.invoke('notes:open'),
   openClipboard: (): Promise<void> => ipcRenderer.invoke('clipboard:open'),
   pocketSummary: (): Promise<{ restLabel: string; vaultUnlocked: boolean }> => ipcRenderer.invoke('pocket:summary'),
+  cloudGet: (): Promise<{ serverUrl: string; hasToken: boolean; hasBackupPassword: boolean }> =>
+    ipcRenderer.invoke('cloud:get'),
+  cloudSave: (input: {
+    serverUrl: string
+    accessToken: string
+    backupPassword: string
+  }): Promise<{ serverUrl: string; hasToken: boolean; hasBackupPassword: boolean }> =>
+    ipcRenderer.invoke('cloud:save', input),
+  cloudBackup: (): Promise<{ ok: boolean }> => ipcRenderer.invoke('cloud:backup'),
+  cloudRestore: (): Promise<{ ok: boolean; cancelled?: boolean }> => ipcRenderer.invoke('cloud:restore'),
   getSettings: (): Promise<PublicSettings> => ipcRenderer.invoke('settings:get'),
   saveSettings: (patch: Partial<AppSettings> & { password?: string; passwordConfirm?: string }): Promise<PublicSettings> =>
     ipcRenderer.invoke('settings:save', patch),

@@ -17,6 +17,14 @@ import { NotesController } from './notes-window'
 import { ClipboardHistoryController } from './clipboard-history'
 import { aboutMessage, AppTrayController } from './tray'
 import { hasPasswordConfigured, loadSettings, saveSettings, updateSettings } from './settings-store'
+import { CloudConfigStore } from './cloud/cloud-config-store'
+import {
+  backupEndpoint,
+  openCloudBundle,
+  parseCloudCipher,
+  sealCloudBundle,
+  type PocketCloudBundle
+} from '../shared/cloud-backup'
 
 let engineHost: EngineHost | null = null
 let shutdownScheduler: ShutdownScheduler | null = null
@@ -30,6 +38,7 @@ let authenticator: AuthenticatorController | null = null
 let vault: VaultController | null = null
 let notes: NotesController | null = null
 let clipboardHistory: ClipboardHistoryController | null = null
+let cloudConfig: CloudConfigStore | null = null
 let tray: AppTrayController | null = null
 let quitting = false
 
@@ -44,6 +53,43 @@ function toPublicSettings(settings: AppSettings) {
 }
 
 function registerIpc(): void {
+  ipcMain.handle('cloud:get', () => {
+    return cloudConfig?.view() ?? { serverUrl: '', hasToken: false, hasBackupPassword: false }
+  })
+
+  ipcMain.handle(
+    'cloud:save',
+    (_event, input: { serverUrl: string; accessToken: string; backupPassword: string }) => {
+      if (!cloudConfig) {
+        throw new Error('云端设置尚未初始化')
+      }
+      backupEndpoint(input.serverUrl)
+      return cloudConfig.save(input)
+    }
+  )
+
+  ipcMain.handle('cloud:backup', async () => {
+    await uploadCloudBackup()
+    return { ok: true }
+  })
+
+  ipcMain.handle('cloud:restore', async () => {
+    const confirm = await dialog.showMessageBox({
+      type: 'warning',
+      buttons: ['取消', '覆盖本机'],
+      defaultId: 0,
+      cancelId: 0,
+      title: '从云端恢复',
+      message: '用备份密码解密云端备份，并覆盖本机数据？',
+      detail: '会覆盖密码箱、认证器、备忘录和休息设置。忘记备份密码则无法恢复。此操作不能撤销。'
+    })
+    if (confirm.response !== 1) {
+      return { ok: false, cancelled: true }
+    }
+    await restoreCloudBackup()
+    return { ok: true }
+  })
+
   ipcMain.handle('pocket:summary', () => ({
     restLabel: restHomeLabel(engineHost?.getSnapshot() ?? null),
     vaultUnlocked: vault?.isUnlocked() ?? false
@@ -255,6 +301,76 @@ function registerIpc(): void {
   })
 }
 
+function currentCloudBundle(): PocketCloudBundle {
+  return {
+    app: 'remind-pocket',
+    format: 1,
+    settings: loadSettings(),
+    notes: notes?.exportNotes() ?? [],
+    authenticator: authenticator?.snapshotAccounts() ?? [],
+    vault: vault?.portableCipher() ?? null
+  }
+}
+
+async function uploadCloudBackup(): Promise<void> {
+  const config = cloudConfig?.requireForTransfer()
+  if (!config) {
+    throw new Error('云端设置尚未初始化')
+  }
+  const endpoint = backupEndpoint(config.serverUrl)
+  const cipher = sealCloudBundle(currentCloudBundle(), config.backupPassword)
+  const response = await fetch(endpoint, {
+    method: 'PUT',
+    headers: {
+      Authorization: `Bearer ${config.accessToken}`,
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify(cipher)
+  })
+  if (!response.ok) {
+    throw new Error(`云端备份失败（${response.status}）`)
+  }
+}
+
+async function restoreCloudBackup(): Promise<void> {
+  const config = cloudConfig?.requireForTransfer()
+  if (!config) {
+    throw new Error('云端设置尚未初始化')
+  }
+  const endpoint = backupEndpoint(config.serverUrl)
+  const response = await fetch(endpoint, {
+    method: 'GET',
+    headers: {
+      Authorization: `Bearer ${config.accessToken}`
+    }
+  })
+  if (response.status === 404) {
+    throw new Error('云端还没有备份')
+  }
+  if (!response.ok) {
+    throw new Error(`下载云端备份失败（${response.status}）`)
+  }
+  let body: unknown
+  try {
+    body = await response.json()
+  } catch {
+    throw new Error('云端响应无法解析')
+  }
+  let bundle: PocketCloudBundle
+  try {
+    bundle = openCloudBundle(parseCloudCipher(body), config.backupPassword)
+  } catch {
+    throw new Error('备份密码无法解密这份云端备份。忘记备份密码则无法恢复。')
+  }
+  authenticator?.replaceAccounts(bundle.authenticator)
+  vault?.installPortableCipher(bundle.vault)
+  notes?.replaceNotes(bundle.notes)
+  const saved = saveSettings(bundle.settings)
+  setAutoStartEnabled(Boolean(saved.autoStart))
+  engineHost?.applySettings(saved)
+  shutdownScheduler?.applySettings(saved)
+}
+
 function confirmExtend(minutes: number): void {
   const result = dialog.showMessageBoxSync({
     type: 'question',
@@ -360,6 +476,7 @@ async function bootstrap(): Promise<void> {
   })
 
   await app.whenReady()
+  cloudConfig = new CloudConfigStore()
   registerIpc()
 
   // 认证器 IPC 尽早挂上，首次设密引导阶段也可从托盘外调用（托盘在 startRuntime 后才有）

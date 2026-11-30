@@ -16,7 +16,7 @@ import {
   scanImageBufferForOtpAuth,
   scanRegionForOtpAuth
 } from './authenticator/screen-scan'
-import type { AddAccountInput } from '../shared/authenticator-types'
+import type { AccountRecord, AddAccountInput } from '../shared/authenticator-types'
 
 function pageUrl(name: string): string {
   if (process.env.ELECTRON_RENDERER_URL) {
@@ -78,6 +78,14 @@ export class AuthenticatorController {
   openAddScan(): void {
     this.open()
     this.mainWindow?.webContents.send('ui:open-add-scan')
+  }
+
+  snapshotAccounts(): AccountRecord[] {
+    return this.requireStore().snapshotAccounts()
+  }
+
+  replaceAccounts(records: AccountRecord[]): void {
+    this.requireStore().replaceAccounts(records)
   }
 
   private requireStore(): AccountStore {

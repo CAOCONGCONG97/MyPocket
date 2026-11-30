@@ -55,4 +55,12 @@ main { flex: 1; padding: 12px 18px 18px; overflow: auto; }
   word-break: break-word;
 }
 
-.item:hover { border-color: #9dcfbd; }
+.item:hover { border-color: #9aafc2; }
+.item-image { padding: 8px; }
+.item-image img {
+  display: block;
+  max-width: 100%;
+  max-height: 140px;
+  border-radius: 8px;
+  background: #eef2f6;
+}

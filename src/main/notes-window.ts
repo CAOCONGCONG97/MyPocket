@@ -1,7 +1,7 @@
 import { BrowserWindow, dialog, ipcMain } from 'electron'
 import { join } from 'node:path'
 import { APP_DISPLAY_NAME } from '../shared/app-name'
-import type { NoteFilter, NoteInput, NoteStatus } from '../shared/notes'
+import type { NoteFilter, NoteInput, NoteRecord, NoteStatus } from '../shared/notes'
 import { isNoteStatus } from '../shared/notes'
 import { NoteStore } from './notes/note-store'
 
@@ -55,6 +55,14 @@ export class NotesController {
       this.mainWindow = null
     })
     void this.mainWindow.loadURL(pageUrl('notes'))
+  }
+
+  exportNotes(): NoteRecord[] {
+    return this.requireStore().exportNotes()
+  }
+
+  replaceNotes(notes: NoteRecord[]): void {
+    this.requireStore().replaceNotes(notes)
   }
 
   private requireStore(): NoteStore {

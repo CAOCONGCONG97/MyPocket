@@ -1,7 +1,7 @@
 import { app, BrowserWindow, clipboard, dialog, ipcMain, powerMonitor, shell } from 'electron'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
-import { parseVaultBackup } from '../shared/vault-crypto'
+import { parseVaultBackup, type VaultCipher } from '../shared/vault-crypto'
 import { shouldAutoLock, shouldClearOwnedClipboard, toBrowserUrl } from '../shared/vault-entries'
 import { generateVaultPassword } from '../shared/vault-password'
 import type { VaultCopyField, VaultEntryInput, VaultGroupInput, VaultStatus } from '../shared/vault-types'
@@ -48,6 +48,15 @@ export class VaultController {
   /** 刚由密码箱写入剪贴板的密码，历史记录不要保存。 */
   ownsClipboardText(text: string): boolean {
     return this.ownedClipboard !== null && this.ownedClipboard === text
+  }
+
+  portableCipher(): VaultCipher | null {
+    return this.store?.portableCipher() ?? null
+  }
+
+  installPortableCipher(cipher: VaultCipher | null): void {
+    this.requireStore().installPortableCipher(cipher)
+    this.publish()
   }
 
   groupChoices(): { unlocked: boolean; groups: Array<{ id: string; name: string }> } {
