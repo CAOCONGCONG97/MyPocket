@@ -1,6 +1,8 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import type { AppSettings, CancelShutdownScope, EngineSnapshot } from '../core/types'
 import type { AccountPublic, AddAccountInput, TotpLiveCode } from '../shared/authenticator-types'
+import type { NoteFilter, NoteInput, NoteRecord, NoteStatus } from '../shared/notes'
+import type { VaultCopyField, VaultEntry, VaultEntryInput, VaultGroup, VaultGroupInput, VaultStatus } from '../shared/vault-types'
 
 export type PublicSettings = Omit<AppSettings, 'passwordHash'> & {
   hasPassword: boolean
@@ -55,8 +57,116 @@ const authenticatorApi = {
   }
 }
 
+const vaultApi = {
+  status: (): Promise<VaultStatus> => ipcRenderer.invoke('vault:status'),
+  unlock: (
+    password: string
+  ): Promise<{ ok: boolean; message?: string; needsSetup?: boolean; status?: VaultStatus }> =>
+    ipcRenderer.invoke('vault:unlock', password),
+  lock: (): Promise<VaultStatus> => ipcRenderer.invoke('vault:lock'),
+  saveEntry: (input: VaultEntryInput): Promise<{ entry: VaultEntry; status: VaultStatus }> =>
+    ipcRenderer.invoke('vault:save', input),
+  saveGroup: (input: VaultGroupInput): Promise<{ group: VaultGroup; status: VaultStatus }> =>
+    ipcRenderer.invoke('vault:save-group', input),
+  groups: (): Promise<{ unlocked: boolean; groups: Array<{ id: string; name: string }> }> =>
+    ipcRenderer.invoke('vault:groups'),
+  createGroup: (
+    name: string
+  ): Promise<{ unlocked: boolean; groups: Array<{ id: string; name: string }>; group: { id: string; name: string } }> =>
+    ipcRenderer.invoke('vault:create-group', name),
+  removeGroup: (
+    id: string
+  ): Promise<{ ok: boolean; cancelled?: boolean; message?: string; detached?: number; status?: VaultStatus }> =>
+    ipcRenderer.invoke('vault:remove-group', id),
+  removeEntry: (
+    id: string
+  ): Promise<{ ok: boolean; cancelled?: boolean; message?: string; status?: VaultStatus }> =>
+    ipcRenderer.invoke('vault:remove', id),
+  copyField: (id: string, field: VaultCopyField): Promise<{ ok: boolean; clipboardClears?: boolean }> =>
+    ipcRenderer.invoke('vault:copy', { id, field }),
+  openUrl: (id: string): Promise<{ ok: boolean; message?: string }> => ipcRenderer.invoke('vault:open-url', id),
+  generatePassword: (length: number, includeSymbols: boolean): Promise<{ password: string }> =>
+    ipcRenderer.invoke('vault:generate-password', { length, includeSymbols }),
+  exportBackup: (): Promise<{
+    ok: boolean
+    cancelled?: boolean
+    message?: string
+    path?: string
+    count?: number
+    status?: VaultStatus
+  }> => ipcRenderer.invoke('vault:export'),
+  importBackup: (): Promise<{
+    ok: boolean
+    cancelled?: boolean
+    message?: string
+    added?: number
+    updated?: number
+    groupsAdded?: number
+    groupsUpdated?: number
+    status?: VaultStatus
+  }> => ipcRenderer.invoke('vault:import'),
+  setIdleMinutes: (minutes: number): Promise<{ idleLockMinutes: number; status: VaultStatus }> =>
+    ipcRenderer.invoke('vault:idle', minutes),
+  acknowledgeWarning: (): Promise<VaultStatus> => ipcRenderer.invoke('vault:ack-warning'),
+  abandon: (): Promise<{ ok: boolean; cancelled?: boolean; status?: VaultStatus }> =>
+    ipcRenderer.invoke('vault:abandon'),
+  showItemInFolder: (filePath: string): Promise<void> => ipcRenderer.invoke('vault:show-item', filePath),
+  onState: (handler: (status: VaultStatus) => void): (() => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, status: VaultStatus): void => handler(status)
+    ipcRenderer.on('vault:state', listener)
+    return () => ipcRenderer.removeListener('vault:state', listener)
+  }
+}
+
+type PublicClip = { kind: 'text'; preview: string } | { kind: 'image'; thumb: string }
+
+const clipboardHistoryApi = {
+  list: (): Promise<{ items: PublicClip[] }> => ipcRenderer.invoke('clipboard:list'),
+  copy: (index: number): Promise<{ ok: boolean; message?: string; items?: PublicClip[] }> =>
+    ipcRenderer.invoke('clipboard:copy', index),
+  clear: (): Promise<{ ok: boolean; cancelled?: boolean; items: PublicClip[] }> => ipcRenderer.invoke('clipboard:clear'),
+  onChanged: (handler: (payload: { items: PublicClip[] }) => void): (() => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, payload: { items: PublicClip[] }): void => handler(payload)
+    ipcRenderer.on('clipboard:changed', listener)
+    return () => ipcRenderer.removeListener('clipboard:changed', listener)
+  }
+}
+
+const notesApi = {
+  list: (filter: NoteFilter): Promise<{ notes: NoteRecord[]; loadError: string | null }> =>
+    ipcRenderer.invoke('notes:list', filter),
+  save: (
+    input: NoteInput
+  ): Promise<{ note: NoteRecord; notes: NoteRecord[]; loadError: string | null }> =>
+    ipcRenderer.invoke('notes:save', input),
+  setPinned: (id: string, pinned: boolean): Promise<{ ok: boolean }> =>
+    ipcRenderer.invoke('notes:pin', { id, pinned }),
+  setStatus: (id: string, status: NoteStatus): Promise<{ ok: boolean }> =>
+    ipcRenderer.invoke('notes:status', { id, status }),
+  remove: (
+    id: string
+  ): Promise<{ ok: boolean; cancelled?: boolean; message?: string; notes: NoteRecord[]; loadError: string | null }> =>
+    ipcRenderer.invoke('notes:remove', id)
+}
+
 const api = {
   openAuthenticator: (): Promise<void> => ipcRenderer.invoke('authenticator:open'),
+  openVault: (): Promise<void> => ipcRenderer.invoke('vault:open'),
+  openNotes: (): Promise<void> => ipcRenderer.invoke('notes:open'),
+  openClipboard: (): Promise<void> => ipcRenderer.invoke('clipboard:open'),
+  openDevbox: (): Promise<void> => ipcRenderer.invoke('devbox:open'),
+  openRestSettings: (): Promise<void> => ipcRenderer.invoke('settings:open-rest'),
+  pocketSummary: (): Promise<{ restLabel: string; vaultUnlocked: boolean }> => ipcRenderer.invoke('pocket:summary'),
+  cloudGet: (): Promise<{ serverUrl: string; hasToken: boolean; hasBackupPassword: boolean }> =>
+    ipcRenderer.invoke('cloud:get'),
+  cloudSave: (input: {
+    serverUrl: string
+    accessToken: string
+    backupPassword: string
+  }): Promise<{ serverUrl: string; hasToken: boolean; hasBackupPassword: boolean }> =>
+    ipcRenderer.invoke('cloud:save', input),
+  cloudBackup: (): Promise<{ ok: boolean }> => ipcRenderer.invoke('cloud:backup'),
+  cloudRestore: (): Promise<{ ok: boolean; cancelled?: boolean }> => ipcRenderer.invoke('cloud:restore'),
   getSettings: (): Promise<PublicSettings> => ipcRenderer.invoke('settings:get'),
   saveSettings: (patch: Partial<AppSettings> & { password?: string; passwordConfirm?: string }): Promise<PublicSettings> =>
     ipcRenderer.invoke('settings:save', patch),
@@ -108,15 +218,42 @@ const api = {
   }
 }
 
+const devboxApi = {
+  get: (): Promise<{ drafts: import('../shared/devbox/session').DevboxDrafts; prefs: import('../shared/devbox/session').DevboxPrefs }> =>
+    ipcRenderer.invoke('devbox:get'),
+  patch: (patch: Partial<import('../shared/devbox/session').DevboxDrafts>) => ipcRenderer.invoke('devbox:patch', patch),
+  clearField: (field: keyof import('../shared/devbox/session').DevboxDrafts) => ipcRenderer.invoke('devbox:clear-field', field),
+  undo: () => ipcRenderer.invoke('devbox:undo'),
+  clearAll: () => ipcRenderer.invoke('devbox:clear-all'),
+  savePrefs: (prefs: import('../shared/devbox/session').DevboxPrefs) => ipcRenderer.invoke('devbox:prefs', prefs),
+  openFile: (encoding: 'utf8' | 'latin1') => ipcRenderer.invoke('devbox:open-file', encoding),
+  onState: (handler: (payload: { drafts: import('../shared/devbox/session').DevboxDrafts; prefs: import('../shared/devbox/session').DevboxPrefs }) => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, payload: { drafts: import('../shared/devbox/session').DevboxDrafts; prefs: import('../shared/devbox/session').DevboxPrefs }): void =>
+      handler(payload)
+    ipcRenderer.on('devbox:state', listener)
+    return () => ipcRenderer.removeListener('devbox:state', listener)
+  }
+}
+
 contextBridge.exposeInMainWorld('remind', api)
+contextBridge.exposeInMainWorld('devbox', devboxApi)
 contextBridge.exposeInMainWorld('authenticator', authenticatorApi)
+contextBridge.exposeInMainWorld('vault', vaultApi)
+contextBridge.exposeInMainWorld('notes', notesApi)
+contextBridge.exposeInMainWorld('clipboardHistory', clipboardHistoryApi)
 
 export type RemindApi = typeof api
 export type AuthenticatorApi = typeof authenticatorApi
+export type VaultApi = typeof vaultApi
+export type NotesApi = typeof notesApi
+export type ClipboardHistoryApi = typeof clipboardHistoryApi
 
 declare global {
   interface Window {
     remind: RemindApi
     authenticator: AuthenticatorApi
+    vault: VaultApi
+    notes: NotesApi
+    clipboardHistory: ClipboardHistoryApi
   }
 }

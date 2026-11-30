@@ -1,7 +1,7 @@
 {
   "name": "remind",
-  "version": "0.1.6",
-  "description": "Win11 离线强制休息提醒（托盘常驻，含本机 TOTP 认证器）",
+  "version": "0.1.21",
+  "description": "私人口袋：Win11 离线休息提醒、认证器、密码工具箱与备忘录",
   "main": "./out/main/index.js",
   "author": "CAOCONGCONG97",
   "license": "Apache-2.0",
@@ -33,7 +33,7 @@
   },
   "build": {
     "appId": "com.chaopin.remind",
-    "productName": "强制休息提醒",
+    "productName": "私人口袋",
     "afterPack": "./build/afterPack.cjs",
     "directories": {
       "output": "release"
@@ -70,7 +70,7 @@
           ]
         }
       ],
-      "artifactName": "remind-${version}-${arch}.${ext}"
+      "artifactName": "私人口袋-${version}-${arch}.${ext}"
     },
     "nsis": {
       "oneClick": false,
@@ -78,12 +78,12 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "强制休息提醒",
-      "uninstallDisplayName": "强制休息提醒",
-      "artifactName": "remind-${version}-setup.${ext}"
+      "shortcutName": "私人口袋",
+      "uninstallDisplayName": "私人口袋",
+      "artifactName": "私人口袋-${version}-setup.${ext}"
     },
     "portable": {
-      "artifactName": "remind-${version}-portable.${ext}"
+      "artifactName": "私人口袋-${version}-portable.${ext}"
     }
   }
 }

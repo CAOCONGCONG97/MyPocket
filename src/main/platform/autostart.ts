@@ -3,10 +3,16 @@ import { existsSync } from 'node:fs'
 import { app } from 'electron'
 import { isEphemeralTempPath, resolveAutoStartTarget, type AutoStartTarget } from '../../core/autostart-path'
 
-/** 稳定的 Run 值名，避免落到 electron.app.Electron */
-export const AUTOSTART_RUN_VALUE = 'RemindForcedRest'
-/** 历史错误键（便携 Temp / 默认 AUMID） */
-const LEGACY_RUN_VALUES = ['electron.app.Electron', 'electron.app.remind', '强制休息提醒']
+/** 启动项在 Windows「应用 → 启动」里显示的名字。仓库和 AUMID 仍是 remind。 */
+export const AUTOSTART_RUN_VALUE = '私人口袋'
+/** 改名前的 Run 值。写入新项之前删掉，避免设置里留下两条。 */
+const LEGACY_RUN_VALUES = [
+  'electron.app.Electron',
+  'electron.app.remind',
+  '强制休息提醒',
+  'RemindForcedRest',
+  'remind'
+]
 
 export type AutoStartResult = {
   ok: boolean
@@ -56,9 +62,28 @@ function regDeleteRunValue(valueName: string): void {
   }
 }
 
+function regDeleteStartupApproved(valueName: string): void {
+  try {
+    execFileSync(
+      'reg.exe',
+      [
+        'delete',
+        'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\Run',
+        '/v',
+        valueName,
+        '/f'
+      ],
+      { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] }
+    )
+  } catch {
+    // 没有这条批准记录时忽略
+  }
+}
+
 function cleanupLegacyRunValues(): void {
   for (const valueName of LEGACY_RUN_VALUES) {
     regDeleteRunValue(valueName)
+    regDeleteStartupApproved(valueName)
   }
 }
 
@@ -90,7 +115,7 @@ export function setAutoStartEnabled(enabled: boolean): AutoStartResult {
           enabled: false,
           path: target.path,
           message:
-            '当前运行在临时目录（常见于便携版解压），无法可靠开机自启。请安装 remind-*-setup.exe 后再开启。'
+            '当前运行在临时目录（常见于便携版解压），无法可靠开机自启。请先安装私人口袋后再开启。'
         }
       }
     }
@@ -119,7 +144,7 @@ export function setAutoStartEnabled(enabled: boolean): AutoStartResult {
         enabled: false,
         path: target.path,
         message:
-          '写入启动项后读取仍为关闭。请到「Windows 设置 → 应用 → 启动」中允许「强制休息提醒 / RemindForcedRest」。'
+          '写入启动项后读取仍为关闭。请到「Windows 设置 → 应用 → 启动」中允许「私人口袋」。'
       }
     }
 
@@ -151,7 +176,7 @@ export function isAutoStartEnabled(): boolean {
       ['query', 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run', '/v', AUTOSTART_RUN_VALUE],
       { windowsHide: true, encoding: 'utf8' }
     )
-    return /RemindForcedRest/i.test(output)
+    return output.includes(AUTOSTART_RUN_VALUE)
   } catch {
     return false
   }

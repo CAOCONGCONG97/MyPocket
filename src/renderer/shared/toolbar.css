@@ -1,0 +1,164 @@
+/* 顶栏操作：同一套小圆角按钮。宽窗口标题在左、按钮在右一行；窄窗口才换行。 */
+header:not(.hero) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  flex-wrap: nowrap;
+  padding: 12px 14px;
+  background: transparent;
+  border-bottom: none;
+  -webkit-app-region: drag;
+}
+
+header:not(.hero) button,
+header:not(.hero) input,
+header:not(.hero) select,
+header:not(.hero) textarea,
+header:not(.hero) a,
+header:not(.hero) label,
+.hero button,
+.hero input,
+.hero a {
+  -webkit-app-region: no-drag;
+}
+
+.hero {
+  background: transparent;
+  -webkit-app-region: drag;
+}
+
+header:not(.hero) > div:first-child {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+header .toolbar,
+.home-actions,
+.cloud-actions {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.embed-bar {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  width: 100%;
+  margin-left: 0;
+  box-sizing: border-box;
+}
+
+header .toolbar button,
+.embed-bar button,
+.home-actions button,
+.cloud-actions button,
+#form > button.primary {
+  appearance: none;
+  height: 28px;
+  min-width: 0;
+  width: auto;
+  margin: 0;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid #d5dde6;
+  background: #fff;
+  color: #243140;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0;
+  box-shadow: none;
+  white-space: nowrap;
+}
+
+header .toolbar button.primary,
+.cloud-actions button.primary,
+#form > button.primary {
+  background: #3e5c76;
+  border-color: #3e5c76;
+  color: #fff;
+}
+
+header .toolbar button.danger {
+  background: #fff;
+  color: #b42318;
+  border-color: #f0b4ae;
+}
+
+header .toolbar button:disabled {
+  opacity: 0.45;
+}
+
+header .toolbar .idle-field {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  height: 28px;
+  margin: 0;
+  padding: 0 8px 0 12px;
+  border: 1px solid #d5dde6;
+  border-radius: 999px;
+  background: #fff;
+}
+
+header .toolbar .idle-field span {
+  font-size: 12px;
+  line-height: 1;
+  color: #243140;
+  white-space: nowrap;
+}
+
+header .toolbar .idle-field input {
+  width: 40px;
+  height: 20px;
+  margin: 0;
+  padding: 0 4px;
+  border: none;
+  border-radius: 8px;
+  background: #f4f7fa;
+  font-size: 12px;
+  text-align: center;
+}
+
+.home-actions {
+  margin-top: 12px;
+  justify-content: flex-end;
+}
+
+.home-actions button {
+  height: 32px;
+  padding: 0 16px;
+  border-radius: 14px;
+  box-shadow: 0 8px 18px rgba(15, 23, 42, 0.06);
+}
+
+.cloud-actions {
+  margin-top: 8px;
+  justify-content: flex-start;
+}
+
+@media (max-width: 700px) {
+  header:not(.hero) {
+    flex-wrap: wrap;
+  }
+
+  header:not(.hero) .toolbar {
+    flex: 1 1 100%;
+  }
+}
+
+@media (max-width: 560px) {
+  header .toolbar,
+  .cloud-actions {
+    flex-wrap: wrap;
+  }
+}

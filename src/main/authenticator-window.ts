@@ -16,7 +16,7 @@ import {
   scanImageBufferForOtpAuth,
   scanRegionForOtpAuth
 } from './authenticator/screen-scan'
-import type { AddAccountInput } from '../shared/authenticator-types'
+import type { AccountRecord, AddAccountInput } from '../shared/authenticator-types'
 
 function pageUrl(name: string): string {
   if (process.env.ELECTRON_RENDERER_URL) {
@@ -53,12 +53,12 @@ export class AuthenticatorController {
       return
     }
     this.mainWindow = new BrowserWindow({
-      width: 720,
+      width: 920,
       height: 640,
       minWidth: 560,
       minHeight: 480,
       show: false,
-      title: '强制休息 — 认证器',
+      title: '私人口袋 — 认证器',
       autoHideMenuBar: true,
       backgroundColor: '#f4f6f8',
       webPreferences: {
@@ -78,6 +78,14 @@ export class AuthenticatorController {
   openAddScan(): void {
     this.open()
     this.mainWindow?.webContents.send('ui:open-add-scan')
+  }
+
+  snapshotAccounts(): AccountRecord[] {
+    return this.requireStore().snapshotAccounts()
+  }
+
+  replaceAccounts(records: AccountRecord[]): void {
+    this.requireStore().replaceAccounts(records)
   }
 
   private requireStore(): AccountStore {
@@ -237,7 +245,7 @@ export class AuthenticatorController {
         return { cancelled: true }
       }
       const payload = this.requireStore().exportAccounts(ids ?? undefined)
-      const defaultName = `remind-authenticator-export-${new Date().toISOString().slice(0, 10)}.json`
+      const defaultName = `私人口袋-认证器-${new Date().toISOString().slice(0, 10)}.json`
       const parent = host()
       const saveOptions: Electron.SaveDialogOptions = {
         title: '保存导出文件',

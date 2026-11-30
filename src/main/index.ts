@@ -1,6 +1,7 @@
 import { app, BrowserWindow, dialog, ipcMain } from 'electron'
 import { join } from 'node:path'
 import { hashPassword, verifyPassword } from '../core/password'
+import { restHomeLabel } from '../core/types'
 import type { AppSettings, CancelShutdownScope } from '../core/types'
 import { EngineHost } from './engine-host'
 import { OnboardingWindowController } from './onboarding-window'
@@ -11,8 +12,20 @@ import { SettingsWindowController, SetupWindowController } from './settings-wind
 import { ShutdownScheduler } from './shutdown-scheduler'
 import { ShutdownToastController } from './shutdown-toast'
 import { AuthenticatorController } from './authenticator-window'
+import { VaultController } from './vault-window'
+import { NotesController } from './notes-window'
+import { ClipboardHistoryController } from './clipboard-history'
+import { DevboxController } from './devbox-window'
 import { aboutMessage, AppTrayController } from './tray'
 import { hasPasswordConfigured, loadSettings, saveSettings, updateSettings } from './settings-store'
+import { CloudConfigStore } from './cloud/cloud-config-store'
+import {
+  backupEndpoint,
+  openCloudBundle,
+  parseCloudCipher,
+  sealCloudBundle,
+  type PocketCloudBundle
+} from '../shared/cloud-backup'
 
 let engineHost: EngineHost | null = null
 let shutdownScheduler: ShutdownScheduler | null = null
@@ -23,6 +36,11 @@ let onboardingWindow: OnboardingWindowController | null = null
 let shutdownToast: ShutdownToastController | null = null
 let preRestToast: PreRestToastController | null = null
 let authenticator: AuthenticatorController | null = null
+let vault: VaultController | null = null
+let notes: NotesController | null = null
+let clipboardHistory: ClipboardHistoryController | null = null
+let devbox: DevboxController | null = null
+let cloudConfig: CloudConfigStore | null = null
 let tray: AppTrayController | null = null
 let quitting = false
 
@@ -37,6 +55,49 @@ function toPublicSettings(settings: AppSettings) {
 }
 
 function registerIpc(): void {
+  ipcMain.handle('cloud:get', () => {
+    return cloudConfig?.view() ?? { serverUrl: '', hasToken: false, hasBackupPassword: false }
+  })
+
+  ipcMain.handle(
+    'cloud:save',
+    (_event, input: { serverUrl: string; accessToken: string; backupPassword: string }) => {
+      if (!cloudConfig) {
+        throw new Error('云端设置尚未初始化')
+      }
+      backupEndpoint(input.serverUrl)
+      return cloudConfig.save(input)
+    }
+  )
+
+  ipcMain.handle('cloud:backup', async () => {
+    await uploadCloudBackup()
+    return { ok: true }
+  })
+
+  ipcMain.handle('cloud:restore', async () => {
+    const confirm = await dialog.showMessageBox({
+      type: 'warning',
+      buttons: ['取消', '覆盖本机'],
+      defaultId: 0,
+      cancelId: 0,
+      title: '从云端恢复',
+      message: '用备份密码解密云端备份，并覆盖本机数据？',
+      detail:
+        '只覆盖这份备份里有的类别：休息与关机设置、认证器、密码库、备忘录。备份里缺了的类别会留在本机。忘记备份密码则无法解开。此操作不能撤销。'
+    })
+    if (confirm.response !== 1) {
+      return { ok: false, cancelled: true }
+    }
+    await restoreCloudBackup()
+    return { ok: true }
+  })
+
+  ipcMain.handle('pocket:summary', () => ({
+    restLabel: restHomeLabel(engineHost?.getSnapshot() ?? null),
+    vaultUnlocked: vault?.isUnlocked() ?? false
+  }))
+
   ipcMain.handle('settings:get', () => {
     const settings = loadSettings()
     // 以系统 Run / loginItem 为准回显开关，避免 JSON 与注册表脱节
@@ -95,6 +156,7 @@ function registerIpc(): void {
 
       const password = patch.password?.trim() ?? ''
       const passwordConfirm = patch.passwordConfirm?.trim() ?? ''
+      let rollbackVault: (() => void) | null = null
       if (password || passwordConfirm) {
         if (!password) {
           throw new Error('新密码不能为空')
@@ -102,10 +164,21 @@ function registerIpc(): void {
         if (password !== passwordConfirm) {
           throw new Error('两次输入的密码不一致')
         }
+        // 先用新口令重封保险库，再写哈希。设置落盘失败则把密文退回。
+        if (!vault) {
+          throw new Error('密码工具箱尚未初始化')
+        }
+        rollbackVault = vault.rekeyWithRollback(password)
         next.passwordHash = hashPassword(password)
       }
 
-      const saved = saveSettings(next)
+      let saved: AppSettings
+      try {
+        saved = saveSettings(next)
+      } catch (error) {
+        rollbackVault?.()
+        throw error
+      }
       engineHost?.applySettings(saved)
       shutdownScheduler?.applySettings(saved)
       return toPublicSettings(saved)
@@ -231,6 +304,90 @@ function registerIpc(): void {
   })
 }
 
+function currentCloudBundle(): PocketCloudBundle {
+  return {
+    app: 'remind-pocket',
+    format: 1,
+    settings: loadSettings(),
+    notes: notes?.exportNotes() ?? [],
+    authenticator: authenticator?.snapshotAccounts() ?? [],
+    vault: vault?.portableCipher() ?? null,
+    present: {
+      settings: true,
+      notes: true,
+      authenticator: true,
+      vault: true
+    }
+  }
+}
+
+async function uploadCloudBackup(): Promise<void> {
+  const config = cloudConfig?.requireForTransfer()
+  if (!config) {
+    throw new Error('云端设置尚未初始化')
+  }
+  const endpoint = backupEndpoint(config.serverUrl)
+  const cipher = sealCloudBundle(currentCloudBundle(), config.backupPassword)
+  const response = await fetch(endpoint, {
+    method: 'PUT',
+    headers: {
+      Authorization: `Bearer ${config.accessToken}`,
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify(cipher)
+  })
+  if (!response.ok) {
+    throw new Error(`云端备份失败（${response.status}）`)
+  }
+}
+
+async function restoreCloudBackup(): Promise<void> {
+  const config = cloudConfig?.requireForTransfer()
+  if (!config) {
+    throw new Error('云端设置尚未初始化')
+  }
+  const endpoint = backupEndpoint(config.serverUrl)
+  const response = await fetch(endpoint, {
+    method: 'GET',
+    headers: {
+      Authorization: `Bearer ${config.accessToken}`
+    }
+  })
+  if (response.status === 404) {
+    throw new Error('云端还没有备份')
+  }
+  if (!response.ok) {
+    throw new Error(`下载云端备份失败（${response.status}）`)
+  }
+  let body: unknown
+  try {
+    body = await response.json()
+  } catch {
+    throw new Error('云端响应无法解析')
+  }
+  let bundle: PocketCloudBundle
+  try {
+    bundle = openCloudBundle(parseCloudCipher(body), config.backupPassword)
+  } catch {
+    throw new Error('备份密码无法解密这份云端备份。忘记备份密码则无法恢复。')
+  }
+  if (bundle.present.authenticator && bundle.authenticator) {
+    authenticator?.replaceAccounts(bundle.authenticator)
+  }
+  if (bundle.present.vault) {
+    vault?.installPortableCipher(bundle.vault ?? null)
+  }
+  if (bundle.present.notes && bundle.notes) {
+    notes?.replaceNotes(bundle.notes)
+  }
+  if (bundle.present.settings && bundle.settings) {
+    const saved = saveSettings(bundle.settings)
+    setAutoStartEnabled(Boolean(saved.autoStart))
+    engineHost?.applySettings(saved)
+    shutdownScheduler?.applySettings(saved)
+  }
+}
+
 function confirmExtend(minutes: number): void {
   const result = dialog.showMessageBoxSync({
     type: 'question',
@@ -284,6 +441,10 @@ function startRuntime(settings: AppSettings): void {
     tray = new AppTrayController({
       openSettings: () => settingsWindow?.open(),
       openAuthenticator: () => authenticator?.open(),
+      openVault: () => vault?.open(),
+      openNotes: () => notes?.open(),
+      openClipboard: () => clipboardHistory?.open(),
+      openDevbox: () => devbox?.open(),
       startRestNow: () => engineHost?.startRestNow(),
       extendWork: (minutes) => confirmExtend(minutes),
       showAbout: () => {
@@ -292,7 +453,7 @@ function startRuntime(settings: AppSettings): void {
           title: '关于',
           message: aboutMessage(),
           detail:
-            '限制说明：无法覆盖 UAC/安全桌面，部分独占全屏游戏也可能压过遮罩。紧急密码仅本地校验，防一时手痒，非防破解。认证器密钥仅本机加密存储，勿导出到不可信位置。'
+            '限制说明：无法覆盖 UAC/安全桌面，部分独占全屏游戏也可能压过遮罩。紧急密码仅本地校验，防一时手痒，非防破解。认证器密钥仅本机加密存储，勿导出到不可信位置。密码工具箱用同一套紧急密码解锁，忘记密码无法恢复条目。备忘录只存在本机，不会上传。'
         })
       },
       quit: () => {
@@ -333,6 +494,7 @@ async function bootstrap(): Promise<void> {
   })
 
   await app.whenReady()
+  cloudConfig = new CloudConfigStore()
   registerIpc()
 
   // 认证器 IPC 尽早挂上，首次设密引导阶段也可从托盘外调用（托盘在 startRuntime 后才有）
@@ -340,6 +502,32 @@ async function bootstrap(): Promise<void> {
   authenticator.init()
   ipcMain.handle('authenticator:open', () => {
     authenticator?.open()
+  })
+
+  vault = new VaultController(preloadPath)
+  vault.init()
+  ipcMain.handle('vault:open', () => {
+    vault?.open()
+  })
+
+  notes = new NotesController(preloadPath)
+  notes.init()
+  ipcMain.handle('notes:open', () => {
+    notes?.open()
+  })
+
+  clipboardHistory = new ClipboardHistoryController(preloadPath, (text) => vault?.ownsClipboardText(text) ?? false)
+  clipboardHistory.init()
+  ipcMain.handle('clipboard:open', () => {
+    clipboardHistory?.open()
+  })
+  devbox = new DevboxController(preloadPath)
+  devbox.init()
+  ipcMain.handle('devbox:open', () => {
+    devbox?.open()
+  })
+  ipcMain.handle('settings:open-rest', () => {
+    settingsWindow?.openRest()
   })
 
   if (process.platform === 'darwin') {
@@ -364,6 +552,9 @@ app.on('window-all-closed', () => {
 
 app.on('before-quit', () => {
   quitting = true
+  devbox?.discard('quit')
+  vault?.dispose()
+  clipboardHistory?.dispose()
   engineHost?.stop()
   shutdownScheduler?.stop()
   overlays?.destroy()

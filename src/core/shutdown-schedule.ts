@@ -101,7 +101,7 @@ export function evaluateDailyShutdown(input: DailyShutdownInput): DailyShutdownD
     }
     return {
       kind: 'shutdown',
-      reason: '强制休息提醒：推迟后的关机时刻已到',
+      reason: '私人口袋：推迟后的关机时刻已到',
       clearDeferred: true
     }
   }

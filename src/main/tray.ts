@@ -1,4 +1,5 @@
 import { Menu, Tray, app, nativeImage } from 'electron'
+import { APP_DISPLAY_NAME } from '../shared/app-name'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { formatDurationZh, type EngineSnapshot, type TriggerMode } from '../core/types'
@@ -6,6 +7,10 @@ import { formatDurationZh, type EngineSnapshot, type TriggerMode } from '../core
 export type TrayActions = {
   openSettings: () => void
   openAuthenticator: () => void
+  openVault: () => void
+  openNotes: () => void
+  openClipboard: () => void
+  openDevbox: () => void
   startRestNow: () => void
   extendWork: (minutes: number) => void
   showAbout: () => void
@@ -65,14 +70,14 @@ export class AppTrayController {
 
   constructor(private readonly actions: TrayActions) {
     this.tray = new Tray(createTrayIcon())
-    this.tray.setToolTip('强制休息提醒')
+    this.tray.setToolTip(APP_DISPLAY_NAME)
     this.rebuildMenu()
     this.tray.on('double-click', () => this.actions.openSettings())
   }
 
   updateStatus(status: TrayStatus): void {
     this.lastStatus = status
-    this.tray.setToolTip(`强制休息提醒\n${statusLabel(status)}`)
+    this.tray.setToolTip(`${APP_DISPLAY_NAME}\n${statusLabel(status)}`)
     // 菜单里的状态行需要重建才刷新
     this.rebuildMenu()
   }
@@ -93,12 +98,28 @@ export class AppTrayController {
         },
         { type: 'separator' },
         {
-          label: '设置…',
+          label: '私人口袋…',
           click: () => this.actions.openSettings()
         },
         {
           label: '认证器…',
           click: () => this.actions.openAuthenticator()
+        },
+        {
+          label: '密码工具箱…',
+          click: () => this.actions.openVault()
+        },
+        {
+          label: '备忘录…',
+          click: () => this.actions.openNotes()
+        },
+        {
+          label: '剪贴板…',
+          click: () => this.actions.openClipboard()
+        },
+        {
+          label: '开发工具箱…',
+          click: () => this.actions.openDevbox()
         },
         {
           label: '立即休息',
@@ -133,5 +154,5 @@ export class AppTrayController {
 }
 
 export function aboutMessage(): string {
-  return `强制休息提醒\n版本 ${app.getVersion()}\n纯本地离线 · Win11\n含本机 TOTP 认证器（托盘「认证器…」）`
+  return `${APP_DISPLAY_NAME}\n版本 ${app.getVersion()}\n纯本地离线 · Win11\n含休息提醒、认证器、密码工具箱与备忘录`
 }
