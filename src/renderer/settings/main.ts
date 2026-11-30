@@ -153,6 +153,10 @@ document.getElementById('openNotes')?.addEventListener('click', () => {
   openInside('notes')
 })
 
+document.getElementById('openDevbox')?.addEventListener('click', () => {
+  openInside('devbox')
+})
+
 document.getElementById('openClipboard')?.addEventListener('click', () => {
   openInside('clipboard')
 })

@@ -10,6 +10,7 @@ export type TrayActions = {
   openVault: () => void
   openNotes: () => void
   openClipboard: () => void
+  openDevbox: () => void
   startRestNow: () => void
   extendWork: (minutes: number) => void
   showAbout: () => void
@@ -115,6 +116,10 @@ export class AppTrayController {
         {
           label: '剪贴板…',
           click: () => this.actions.openClipboard()
+        },
+        {
+          label: '开发工具箱…',
+          click: () => this.actions.openDevbox()
         },
         {
           label: '立即休息',

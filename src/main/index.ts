@@ -15,6 +15,7 @@ import { AuthenticatorController } from './authenticator-window'
 import { VaultController } from './vault-window'
 import { NotesController } from './notes-window'
 import { ClipboardHistoryController } from './clipboard-history'
+import { DevboxController } from './devbox-window'
 import { aboutMessage, AppTrayController } from './tray'
 import { hasPasswordConfigured, loadSettings, saveSettings, updateSettings } from './settings-store'
 import { CloudConfigStore } from './cloud/cloud-config-store'
@@ -38,6 +39,7 @@ let authenticator: AuthenticatorController | null = null
 let vault: VaultController | null = null
 let notes: NotesController | null = null
 let clipboardHistory: ClipboardHistoryController | null = null
+let devbox: DevboxController | null = null
 let cloudConfig: CloudConfigStore | null = null
 let tray: AppTrayController | null = null
 let quitting = false
@@ -442,6 +444,7 @@ function startRuntime(settings: AppSettings): void {
       openVault: () => vault?.open(),
       openNotes: () => notes?.open(),
       openClipboard: () => clipboardHistory?.open(),
+      openDevbox: () => devbox?.open(),
       startRestNow: () => engineHost?.startRestNow(),
       extendWork: (minutes) => confirmExtend(minutes),
       showAbout: () => {
@@ -518,6 +521,11 @@ async function bootstrap(): Promise<void> {
   ipcMain.handle('clipboard:open', () => {
     clipboardHistory?.open()
   })
+  devbox = new DevboxController(preloadPath)
+  devbox.init()
+  ipcMain.handle('devbox:open', () => {
+    devbox?.open()
+  })
   ipcMain.handle('settings:open-rest', () => {
     settingsWindow?.openRest()
   })
@@ -544,6 +552,7 @@ app.on('window-all-closed', () => {
 
 app.on('before-quit', () => {
   quitting = true
+  devbox?.discard('quit')
   vault?.dispose()
   clipboardHistory?.dispose()
   engineHost?.stop()

@@ -154,6 +154,7 @@ const api = {
   openVault: (): Promise<void> => ipcRenderer.invoke('vault:open'),
   openNotes: (): Promise<void> => ipcRenderer.invoke('notes:open'),
   openClipboard: (): Promise<void> => ipcRenderer.invoke('clipboard:open'),
+  openDevbox: (): Promise<void> => ipcRenderer.invoke('devbox:open'),
   openRestSettings: (): Promise<void> => ipcRenderer.invoke('settings:open-rest'),
   pocketSummary: (): Promise<{ restLabel: string; vaultUnlocked: boolean }> => ipcRenderer.invoke('pocket:summary'),
   cloudGet: (): Promise<{ serverUrl: string; hasToken: boolean; hasBackupPassword: boolean }> =>
@@ -217,7 +218,25 @@ const api = {
   }
 }
 
+const devboxApi = {
+  get: (): Promise<{ drafts: import('../shared/devbox/session').DevboxDrafts; prefs: import('../shared/devbox/session').DevboxPrefs }> =>
+    ipcRenderer.invoke('devbox:get'),
+  patch: (patch: Partial<import('../shared/devbox/session').DevboxDrafts>) => ipcRenderer.invoke('devbox:patch', patch),
+  clearField: (field: keyof import('../shared/devbox/session').DevboxDrafts) => ipcRenderer.invoke('devbox:clear-field', field),
+  undo: () => ipcRenderer.invoke('devbox:undo'),
+  clearAll: () => ipcRenderer.invoke('devbox:clear-all'),
+  savePrefs: (prefs: import('../shared/devbox/session').DevboxPrefs) => ipcRenderer.invoke('devbox:prefs', prefs),
+  openFile: (encoding: 'utf8' | 'latin1') => ipcRenderer.invoke('devbox:open-file', encoding),
+  onState: (handler: (payload: { drafts: import('../shared/devbox/session').DevboxDrafts; prefs: import('../shared/devbox/session').DevboxPrefs }) => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, payload: { drafts: import('../shared/devbox/session').DevboxDrafts; prefs: import('../shared/devbox/session').DevboxPrefs }): void =>
+      handler(payload)
+    ipcRenderer.on('devbox:state', listener)
+    return () => ipcRenderer.removeListener('devbox:state', listener)
+  }
+}
+
 contextBridge.exposeInMainWorld('remind', api)
+contextBridge.exposeInMainWorld('devbox', devboxApi)
 contextBridge.exposeInMainWorld('authenticator', authenticatorApi)
 contextBridge.exposeInMainWorld('vault', vaultApi)
 contextBridge.exposeInMainWorld('notes', notesApi)
