@@ -93,4 +93,8 @@ document.getElementById('openAuthenticator')?.addEventListener('click', () => {
   void window.remind.openAuthenticator()
 })
 
+document.getElementById('openVault')?.addEventListener('click', () => {
+  void window.remind.openVault()
+})
+
 void load()

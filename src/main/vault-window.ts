@@ -1,0 +1,359 @@
+import { app, BrowserWindow, clipboard, dialog, ipcMain, powerMonitor, shell } from 'electron'
+import { readFileSync, writeFileSync } from 'node:fs'
+import { basename, join } from 'node:path'
+import { parseVaultBackup } from '../shared/vault-crypto'
+import { shouldAutoLock } from '../shared/vault-entries'
+import type { VaultCopyField, VaultEntryInput, VaultStatus } from '../shared/vault-types'
+import { hasPasswordConfigured, loadSettings } from './settings-store'
+import { verifyPassword } from '../core/password'
+import { bindSessionHooks } from './platform'
+import { VaultStore } from './vault/vault-store'
+
+function pageUrl(name: string): string {
+  if (process.env.ELECTRON_RENDERER_URL) {
+    return `${process.env.ELECTRON_RENDERER_URL}/${name}/index.html`
+  }
+  return join(__dirname, `../renderer/${name}/index.html`)
+}
+
+function localDateStamp(now = new Date()): string {
+  const year = now.getFullYear()
+  const month = String(now.getMonth() + 1).padStart(2, '0')
+  const day = String(now.getDate()).padStart(2, '0')
+  return `${year}-${month}-${day}`
+}
+
+/**
+ * 与认证器同进程的密码工具箱。
+ * 解锁口令就是休息提醒的紧急密码，不另设主密码。
+ * Windows 锁屏/睡眠以及系统空闲（默认 5 分钟）后清掉内存中的明文。
+ */
+export class VaultController {
+  private store: VaultStore | null = null
+  private mainWindow: BrowserWindow | null = null
+  private ipcRegistered = false
+  private idleTimer: NodeJS.Timeout | null = null
+  private unbindSession: (() => void) | null = null
+
+  constructor(private readonly preloadPath: string) {}
+
+  init(): void {
+    if (!this.store) {
+      this.store = new VaultStore()
+    }
+    this.registerIpc()
+    if (!this.unbindSession) {
+      this.unbindSession = bindSessionHooks({
+        onLock: () => this.lockFromSession(),
+        onUnlock: () => {
+          // 系统解锁后不自动打开保险库，必须重新输入紧急密码
+        },
+        onSuspend: () => this.lockFromSession(),
+        onResume: () => {
+          // 从睡眠恢复后保持锁定
+        }
+      })
+    }
+    if (!this.idleTimer) {
+      this.idleTimer = setInterval(() => this.tickIdle(), 15_000)
+    }
+  }
+
+  open(): void {
+    this.init()
+    if (this.mainWindow && !this.mainWindow.isDestroyed()) {
+      this.mainWindow.show()
+      this.mainWindow.focus()
+      return
+    }
+    this.mainWindow = new BrowserWindow({
+      width: 760,
+      height: 680,
+      minWidth: 560,
+      minHeight: 480,
+      show: false,
+      title: '强制休息 — 密码工具箱',
+      autoHideMenuBar: true,
+      backgroundColor: '#f4f6f8',
+      webPreferences: {
+        preload: this.preloadPath,
+        contextIsolation: true,
+        nodeIntegration: false,
+        sandbox: false
+      }
+    })
+    this.mainWindow.once('ready-to-show', () => this.mainWindow?.show())
+    this.mainWindow.on('closed', () => {
+      this.mainWindow = null
+    })
+    void this.mainWindow.loadURL(pageUrl('vault'))
+  }
+
+  /**
+   * 改紧急密码前重封已解锁的保险库。
+   * 返回回滚函数：设置落盘失败时把密文退回并重新锁定。
+   */
+  rekeyWithRollback(newPassword: string): () => void {
+    const store = this.requireStore()
+    const backup = store.captureFile()
+    store.rekeyWithNewPassword(newPassword)
+    return () => {
+      store.restoreFile(backup)
+      this.publish()
+    }
+  }
+
+  dispose(): void {
+    this.store?.lock()
+    if (this.idleTimer) {
+      clearInterval(this.idleTimer)
+      this.idleTimer = null
+    }
+    this.unbindSession?.()
+    this.unbindSession = null
+  }
+
+  private requireStore(): VaultStore {
+    if (!this.store) {
+      throw new Error('密码工具箱尚未初始化')
+    }
+    return this.store
+  }
+
+  private currentStatus(): VaultStatus {
+    const settings = loadSettings()
+    return this.requireStore().status(hasPasswordConfigured(settings))
+  }
+
+  private publish(): void {
+    const win = this.mainWindow
+    if (!win || win.isDestroyed()) {
+      return
+    }
+    win.webContents.send('vault:state', this.currentStatus())
+  }
+
+  private lockFromSession(): void {
+    const store = this.store
+    if (!store?.isUnlocked()) {
+      return
+    }
+    store.lock()
+    this.publish()
+  }
+
+  private tickIdle(): void {
+    const store = this.store
+    if (!store?.isUnlocked()) {
+      return
+    }
+    const idleSeconds = powerMonitor.getSystemIdleTime()
+    if (shouldAutoLock(idleSeconds, store.getIdleLockMinutes())) {
+      store.lock()
+      this.publish()
+    }
+  }
+
+  private registerIpc(): void {
+    if (this.ipcRegistered) {
+      return
+    }
+    this.ipcRegistered = true
+    const host = (): BrowserWindow | undefined =>
+      this.mainWindow && !this.mainWindow.isDestroyed() ? this.mainWindow : undefined
+
+    const ask = async (options: Electron.MessageBoxOptions): Promise<Electron.MessageBoxReturnValue> => {
+      const parent = host()
+      return parent ? dialog.showMessageBox(parent, options) : dialog.showMessageBox(options)
+    }
+
+    ipcMain.handle('vault:status', () => this.currentStatus())
+
+    ipcMain.handle('vault:unlock', (_event, password: string) => {
+      const settings = loadSettings()
+      if (!hasPasswordConfigured(settings)) {
+        return { ok: false, needsSetup: true, message: '请先设置紧急密码', status: this.currentStatus() }
+      }
+      const plain = password?.trim() ?? ''
+      if (!verifyPassword(plain, settings.passwordHash)) {
+        return { ok: false, message: '密码错误', status: this.currentStatus() }
+      }
+      try {
+        this.requireStore().unlock(plain)
+      } catch (error) {
+        const message = error instanceof Error ? error.message : '无法打开保险库'
+        return { ok: false, message, status: this.currentStatus() }
+      }
+      const status = this.currentStatus()
+      this.publish()
+      return { ok: true, status }
+    })
+
+    ipcMain.handle('vault:lock', () => {
+      this.requireStore().lock()
+      const status = this.currentStatus()
+      this.publish()
+      return status
+    })
+
+    ipcMain.handle('vault:save', (_event, input: VaultEntryInput) => {
+      const entry = this.requireStore().saveEntry(input)
+      const status = this.currentStatus()
+      this.publish()
+      return { entry, status }
+    })
+
+    ipcMain.handle('vault:remove', async (_event, id: string) => {
+      const store = this.requireStore()
+      const statusNow = store.status(hasPasswordConfigured(loadSettings()))
+      const entry = statusNow.entries.find((item) => item.id === id)
+      if (!entry) {
+        return { ok: false, cancelled: false, message: '条目不存在', status: statusNow }
+      }
+      const result = await ask({
+        type: 'warning',
+        buttons: ['取消', '删除'],
+        defaultId: 0,
+        cancelId: 0,
+        title: '确认删除',
+        message: `确定删除「${entry.siteName}」？`,
+        detail: '删除后无法恢复。若还需要这份密码，请先导出加密备份。'
+      })
+      if (result.response !== 1) {
+        return { ok: false, cancelled: true, status: this.currentStatus() }
+      }
+      store.remove(id)
+      const status = this.currentStatus()
+      this.publish()
+      return { ok: true, status }
+    })
+
+    ipcMain.handle('vault:copy', (_event, payload: { id: string; field: VaultCopyField }) => {
+      const text = this.requireStore().copyText(payload.id, payload.field)
+      clipboard.writeText(text)
+      return { ok: true }
+    })
+
+    ipcMain.handle('vault:export', async () => {
+      const store = this.requireStore()
+      const count = store.status(hasPasswordConfigured(loadSettings())).entryCount
+      if (count <= 0) {
+        return { ok: false, message: '没有可导出的条目', status: this.currentStatus() }
+      }
+      const confirm = await ask({
+        type: 'warning',
+        buttons: ['取消', '继续导出'],
+        defaultId: 0,
+        cancelId: 0,
+        title: '导出确认',
+        message: `即将导出 ${count} 条加密备份`,
+        detail:
+          '文件用当前紧急密码加密，不含明文密码。没有这套密码就无法导入。请只保存在你信任的位置，不会上传到任何地方。'
+      })
+      if (confirm.response !== 1) {
+        return { ok: false, cancelled: true, status: this.currentStatus() }
+      }
+      const cipher = store.exportCipher()
+      const defaultName = `remind-vault-backup-${localDateStamp()}.json`
+      const saveOptions: Electron.SaveDialogOptions = {
+        title: '保存加密备份',
+        defaultPath: join(app.getPath('desktop'), defaultName),
+        filters: [{ name: '密码工具箱备份', extensions: ['json'] }]
+      }
+      const parent = host()
+      const save = parent ? await dialog.showSaveDialog(parent, saveOptions) : await dialog.showSaveDialog(saveOptions)
+      if (save.canceled || !save.filePath) {
+        return { ok: false, cancelled: true, status: this.currentStatus() }
+      }
+      writeFileSync(
+        save.filePath,
+        JSON.stringify(
+          {
+            ...cipher,
+            exportedAt: new Date().toISOString()
+          },
+          null,
+          2
+        ),
+        'utf8'
+      )
+      const status = this.currentStatus()
+      this.publish()
+      return { ok: true, path: save.filePath, count, status }
+    })
+
+    ipcMain.handle('vault:import', async () => {
+      const openOptions: Electron.OpenDialogOptions = {
+        title: '选择加密备份',
+        filters: [{ name: '密码工具箱备份', extensions: ['json'] }],
+        properties: ['openFile']
+      }
+      const parent = host()
+      const picked = parent
+        ? await dialog.showOpenDialog(parent, openOptions)
+        : await dialog.showOpenDialog(openOptions)
+      if (picked.canceled || !picked.filePaths[0]) {
+        return { ok: false, cancelled: true, status: this.currentStatus() }
+      }
+      const filePath = picked.filePaths[0]
+      const raw = readFileSync(filePath, 'utf8')
+      const cipher = parseVaultBackup(raw)
+      const confirm = await ask({
+        type: 'warning',
+        buttons: ['取消', '继续导入'],
+        defaultId: 0,
+        cancelId: 0,
+        title: '导入确认',
+        message: `用当前紧急密码解密并合并「${basename(filePath)}」？`,
+        detail: '相同条目会按备份覆盖。密码不对时不会改动本机保险库。'
+      })
+      if (confirm.response !== 1) {
+        return { ok: false, cancelled: true, status: this.currentStatus() }
+      }
+      const merged = this.requireStore().importCipher(cipher)
+      const status = this.currentStatus()
+      this.publish()
+      return { ok: true, added: merged.added, updated: merged.updated, status }
+    })
+
+    ipcMain.handle('vault:idle', (_event, minutes: number) => {
+      const idleLockMinutes = this.requireStore().setIdleLockMinutes(minutes)
+      const status = this.currentStatus()
+      this.publish()
+      return { idleLockMinutes, status }
+    })
+
+    ipcMain.handle('vault:ack-warning', () => {
+      this.requireStore().acknowledgeWarning()
+      const status = this.currentStatus()
+      this.publish()
+      return status
+    })
+
+    ipcMain.handle('vault:abandon', async () => {
+      const confirm = await ask({
+        type: 'warning',
+        buttons: ['取消', '永久删除'],
+        defaultId: 0,
+        cancelId: 0,
+        title: '放弃保险库',
+        message: '将永久删除本机全部已存密码',
+        detail:
+          '删除后无法恢复。忘记紧急密码时这是唯一出路。清空后可以到设置里重设紧急密码，休息提醒不受影响。'
+      })
+      if (confirm.response !== 1) {
+        return { ok: false, cancelled: true, status: this.currentStatus() }
+      }
+      this.requireStore().abandon()
+      const status = this.currentStatus()
+      this.publish()
+      return { ok: true, status }
+    })
+
+    ipcMain.handle('vault:show-item', (_event, filePath: string) => {
+      if (typeof filePath === 'string' && filePath) {
+        shell.showItemInFolder(filePath)
+      }
+    })
+  }
+}

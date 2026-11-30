@@ -11,6 +11,7 @@ import { SettingsWindowController, SetupWindowController } from './settings-wind
 import { ShutdownScheduler } from './shutdown-scheduler'
 import { ShutdownToastController } from './shutdown-toast'
 import { AuthenticatorController } from './authenticator-window'
+import { VaultController } from './vault-window'
 import { aboutMessage, AppTrayController } from './tray'
 import { hasPasswordConfigured, loadSettings, saveSettings, updateSettings } from './settings-store'
 
@@ -23,6 +24,7 @@ let onboardingWindow: OnboardingWindowController | null = null
 let shutdownToast: ShutdownToastController | null = null
 let preRestToast: PreRestToastController | null = null
 let authenticator: AuthenticatorController | null = null
+let vault: VaultController | null = null
 let tray: AppTrayController | null = null
 let quitting = false
 
@@ -95,6 +97,7 @@ function registerIpc(): void {
 
       const password = patch.password?.trim() ?? ''
       const passwordConfirm = patch.passwordConfirm?.trim() ?? ''
+      let rollbackVault: (() => void) | null = null
       if (password || passwordConfirm) {
         if (!password) {
           throw new Error('新密码不能为空')
@@ -102,10 +105,21 @@ function registerIpc(): void {
         if (password !== passwordConfirm) {
           throw new Error('两次输入的密码不一致')
         }
+        // 先用新口令重封保险库，再写哈希。设置落盘失败则把密文退回。
+        if (!vault) {
+          throw new Error('密码工具箱尚未初始化')
+        }
+        rollbackVault = vault.rekeyWithRollback(password)
         next.passwordHash = hashPassword(password)
       }
 
-      const saved = saveSettings(next)
+      let saved: AppSettings
+      try {
+        saved = saveSettings(next)
+      } catch (error) {
+        rollbackVault?.()
+        throw error
+      }
       engineHost?.applySettings(saved)
       shutdownScheduler?.applySettings(saved)
       return toPublicSettings(saved)
@@ -284,6 +298,7 @@ function startRuntime(settings: AppSettings): void {
     tray = new AppTrayController({
       openSettings: () => settingsWindow?.open(),
       openAuthenticator: () => authenticator?.open(),
+      openVault: () => vault?.open(),
       startRestNow: () => engineHost?.startRestNow(),
       extendWork: (minutes) => confirmExtend(minutes),
       showAbout: () => {
@@ -292,7 +307,7 @@ function startRuntime(settings: AppSettings): void {
           title: '关于',
           message: aboutMessage(),
           detail:
-            '限制说明：无法覆盖 UAC/安全桌面，部分独占全屏游戏也可能压过遮罩。紧急密码仅本地校验，防一时手痒，非防破解。认证器密钥仅本机加密存储，勿导出到不可信位置。'
+            '限制说明：无法覆盖 UAC/安全桌面，部分独占全屏游戏也可能压过遮罩。紧急密码仅本地校验，防一时手痒，非防破解。认证器密钥仅本机加密存储，勿导出到不可信位置。密码工具箱用同一套紧急密码解锁，忘记密码无法恢复条目。'
         })
       },
       quit: () => {
@@ -342,6 +357,12 @@ async function bootstrap(): Promise<void> {
     authenticator?.open()
   })
 
+  vault = new VaultController(preloadPath)
+  vault.init()
+  ipcMain.handle('vault:open', () => {
+    vault?.open()
+  })
+
   if (process.platform === 'darwin') {
     app.dock?.hide()
   }
@@ -364,6 +385,7 @@ app.on('window-all-closed', () => {
 
 app.on('before-quit', () => {
   quitting = true
+  vault?.dispose()
   engineHost?.stop()
   shutdownScheduler?.stop()
   overlays?.destroy()

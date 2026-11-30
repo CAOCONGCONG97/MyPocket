@@ -6,6 +6,7 @@ import { formatDurationZh, type EngineSnapshot, type TriggerMode } from '../core
 export type TrayActions = {
   openSettings: () => void
   openAuthenticator: () => void
+  openVault: () => void
   startRestNow: () => void
   extendWork: (minutes: number) => void
   showAbout: () => void
@@ -101,6 +102,10 @@ export class AppTrayController {
           click: () => this.actions.openAuthenticator()
         },
         {
+          label: '密码工具箱…',
+          click: () => this.actions.openVault()
+        },
+        {
           label: '立即休息',
           click: () => this.actions.startRestNow()
         },
@@ -133,5 +138,5 @@ export class AppTrayController {
 }
 
 export function aboutMessage(): string {
-  return `强制休息提醒\n版本 ${app.getVersion()}\n纯本地离线 · Win11\n含本机 TOTP 认证器（托盘「认证器…」）`
+  return `强制休息提醒\n版本 ${app.getVersion()}\n纯本地离线 · Win11\n含本机 TOTP 认证器与密码工具箱`
 }

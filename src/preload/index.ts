@@ -1,6 +1,7 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import type { AppSettings, CancelShutdownScope, EngineSnapshot } from '../core/types'
 import type { AccountPublic, AddAccountInput, TotpLiveCode } from '../shared/authenticator-types'
+import type { VaultCopyField, VaultEntry, VaultEntryInput, VaultStatus } from '../shared/vault-types'
 
 export type PublicSettings = Omit<AppSettings, 'passwordHash'> & {
   hasPassword: boolean
@@ -55,8 +56,53 @@ const authenticatorApi = {
   }
 }
 
+const vaultApi = {
+  status: (): Promise<VaultStatus> => ipcRenderer.invoke('vault:status'),
+  unlock: (
+    password: string
+  ): Promise<{ ok: boolean; message?: string; needsSetup?: boolean; status?: VaultStatus }> =>
+    ipcRenderer.invoke('vault:unlock', password),
+  lock: (): Promise<VaultStatus> => ipcRenderer.invoke('vault:lock'),
+  saveEntry: (input: VaultEntryInput): Promise<{ entry: VaultEntry; status: VaultStatus }> =>
+    ipcRenderer.invoke('vault:save', input),
+  removeEntry: (
+    id: string
+  ): Promise<{ ok: boolean; cancelled?: boolean; message?: string; status?: VaultStatus }> =>
+    ipcRenderer.invoke('vault:remove', id),
+  copyField: (id: string, field: VaultCopyField): Promise<{ ok: boolean }> =>
+    ipcRenderer.invoke('vault:copy', { id, field }),
+  exportBackup: (): Promise<{
+    ok: boolean
+    cancelled?: boolean
+    message?: string
+    path?: string
+    count?: number
+    status?: VaultStatus
+  }> => ipcRenderer.invoke('vault:export'),
+  importBackup: (): Promise<{
+    ok: boolean
+    cancelled?: boolean
+    message?: string
+    added?: number
+    updated?: number
+    status?: VaultStatus
+  }> => ipcRenderer.invoke('vault:import'),
+  setIdleMinutes: (minutes: number): Promise<{ idleLockMinutes: number; status: VaultStatus }> =>
+    ipcRenderer.invoke('vault:idle', minutes),
+  acknowledgeWarning: (): Promise<VaultStatus> => ipcRenderer.invoke('vault:ack-warning'),
+  abandon: (): Promise<{ ok: boolean; cancelled?: boolean; status?: VaultStatus }> =>
+    ipcRenderer.invoke('vault:abandon'),
+  showItemInFolder: (filePath: string): Promise<void> => ipcRenderer.invoke('vault:show-item', filePath),
+  onState: (handler: (status: VaultStatus) => void): (() => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, status: VaultStatus): void => handler(status)
+    ipcRenderer.on('vault:state', listener)
+    return () => ipcRenderer.removeListener('vault:state', listener)
+  }
+}
+
 const api = {
   openAuthenticator: (): Promise<void> => ipcRenderer.invoke('authenticator:open'),
+  openVault: (): Promise<void> => ipcRenderer.invoke('vault:open'),
   getSettings: (): Promise<PublicSettings> => ipcRenderer.invoke('settings:get'),
   saveSettings: (patch: Partial<AppSettings> & { password?: string; passwordConfirm?: string }): Promise<PublicSettings> =>
     ipcRenderer.invoke('settings:save', patch),
@@ -110,13 +156,16 @@ const api = {
 
 contextBridge.exposeInMainWorld('remind', api)
 contextBridge.exposeInMainWorld('authenticator', authenticatorApi)
+contextBridge.exposeInMainWorld('vault', vaultApi)
 
 export type RemindApi = typeof api
 export type AuthenticatorApi = typeof authenticatorApi
+export type VaultApi = typeof vaultApi
 
 declare global {
   interface Window {
     remind: RemindApi
     authenticator: AuthenticatorApi
+    vault: VaultApi
   }
 }
