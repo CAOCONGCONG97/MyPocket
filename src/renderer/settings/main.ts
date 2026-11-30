@@ -15,6 +15,18 @@ const shutdownMinute = document.getElementById('shutdownMinute') as HTMLInputEle
 const shutdownWarnMinutes = document.getElementById('shutdownWarnMinutes') as HTMLInputElement
 const errorEl = document.getElementById('error') as HTMLElement
 const okEl = document.getElementById('ok') as HTMLElement
+const homeView = document.getElementById('homeView') as HTMLElement
+const settingsView = document.getElementById('settingsView') as HTMLElement
+
+function showHome(): void {
+  homeView.hidden = false
+  settingsView.hidden = true
+}
+
+function showRestSettings(): void {
+  homeView.hidden = true
+  settingsView.hidden = false
+}
 
 function selectedTriggerMode(): 'fixed' | 'cumulative' {
   return modeCumulative.checked ? 'cumulative' : 'fixed'
@@ -87,6 +99,14 @@ form.addEventListener('submit', async (event) => {
   } catch (error) {
     errorEl.textContent = error instanceof Error ? error.message : String(error)
   }
+})
+
+document.getElementById('openRestSettings')?.addEventListener('click', () => {
+  showRestSettings()
+})
+
+document.getElementById('backHome')?.addEventListener('click', () => {
+  showHome()
 })
 
 document.getElementById('openAuthenticator')?.addEventListener('click', () => {

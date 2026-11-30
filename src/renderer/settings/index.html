@@ -3,123 +3,133 @@
   <head>
     <meta charset="UTF-8" />
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'" />
-    <title>设置</title>
+    <title>私人口袋</title>
     <link rel="stylesheet" href="../shared/ui.css" />
     <link rel="stylesheet" href="./style.css" />
   </head>
   <body>
     <main class="page">
-      <header class="hero">
-        <div class="badge">本地 · 离线</div>
-        <h1>设置</h1>
-        <p class="hint">改动保存后作用于下一轮计时；进行中的休息不会被回溯缩短。</p>
-      </header>
+      <section id="homeView">
+        <header class="hero">
+          <div class="badge">本地 · 离线</div>
+          <h1>私人口袋</h1>
+          <p class="hint">休息、认证器、密码和备忘录都在这台电脑上。</p>
+        </header>
+        <div class="home-grid">
+          <button type="button" class="entry-card" id="openRestSettings">
+            <strong>休息设置</strong>
+            <span>工作间隔、紧急密码、关机</span>
+          </button>
+          <button type="button" class="entry-card" id="openAuthenticator">
+            <strong>认证器</strong>
+            <span>本机动态验证码</span>
+          </button>
+          <button type="button" class="entry-card" id="openVault">
+            <strong>密码工具箱</strong>
+            <span>网站账号，用紧急密码解锁</span>
+          </button>
+          <button type="button" class="entry-card" id="openNotes">
+            <strong>备忘录</strong>
+            <span>待办和笔记，只存在本机</span>
+          </button>
+        </div>
+      </section>
 
-      <form id="form">
-        <p class="section-title">休息规则</p>
-        <div class="field">
-          <span class="label-text">触发模式</span>
-          <div class="segmented" role="radiogroup" aria-label="触发模式">
-            <input type="radio" name="triggerMode" id="modeFixed" value="fixed" checked />
-            <label for="modeFixed">固定间隔</label>
-            <input type="radio" name="triggerMode" id="modeCumulative" value="cumulative" />
-            <label for="modeCumulative">累计时长</label>
-          </div>
-        </div>
+      <section id="settingsView" hidden>
+        <header class="hero">
+          <button type="button" class="back-link" id="backHome">返回</button>
+          <h1>休息设置</h1>
+          <p class="hint">改动保存后作用于下一轮计时；进行中的休息不会被回溯缩短。</p>
+        </header>
 
-        <div class="field">
-          <label for="workMinutes" id="workLabel">工作间隔（分钟）</label>
-          <input id="workMinutes" type="number" min="1" max="1440" required />
-        </div>
-        <div class="field">
-          <label for="restMinutes">休息时长（分钟）</label>
-          <input id="restMinutes" type="number" min="1" max="180" required />
-        </div>
-        <div class="field">
-          <label for="preRestWarnMinutes">休息前提醒（分钟）</label>
-          <input id="preRestWarnMinutes" type="number" min="1" max="30" required />
-        </div>
-
-        <p class="section-title">紧急密码</p>
-        <div class="field">
-          <label for="password">新密码（留空不修改）</label>
-          <input id="password" type="password" autocomplete="new-password" placeholder="输入新密码" />
-        </div>
-        <div class="field">
-          <label for="passwordConfirm">确认新密码</label>
-          <input id="passwordConfirm" type="password" autocomplete="new-password" placeholder="再输入一次" />
-        </div>
-
-        <p class="section-title">系统</p>
-        <div class="switch-row">
-          <div class="copy">
-            <strong>开机自启</strong>
-            <span>登录 Windows 后自动启动</span>
-          </div>
-          <label class="switch">
-            <input id="autoStart" type="checkbox" />
-            <span class="track"></span>
-          </label>
-        </div>
-
-        <div class="switch-row">
-          <div class="copy">
-            <strong>每日自动关机</strong>
-            <span>到点前提醒，可用紧急密码取消</span>
-          </div>
-          <label class="switch">
-            <input id="dailyShutdownEnabled" type="checkbox" />
-            <span class="track"></span>
-          </label>
-        </div>
-
-        <div id="shutdownFields" class="shutdown-fields">
+        <form id="form">
+          <p class="section-title">休息规则</p>
           <div class="field">
-            <span class="label-text">关机时刻</span>
-            <div class="time-pair">
-              <div>
-                <div class="sublabel">时</div>
-                <input id="shutdownHour" type="number" min="0" max="23" required />
-              </div>
-              <div class="colon">:</div>
-              <div>
-                <div class="sublabel">分</div>
-                <input id="shutdownMinute" type="number" min="0" max="59" required />
-              </div>
+            <span class="label-text">触发模式</span>
+            <div class="segmented" role="radiogroup" aria-label="触发模式">
+              <input type="radio" name="triggerMode" id="modeFixed" value="fixed" checked />
+              <label for="modeFixed">固定间隔</label>
+              <input type="radio" name="triggerMode" id="modeCumulative" value="cumulative" />
+              <label for="modeCumulative">累计时长</label>
             </div>
           </div>
+
           <div class="field">
-            <label for="shutdownWarnMinutes">关机前提醒（分钟）</label>
-            <input id="shutdownWarnMinutes" type="number" min="1" max="120" required />
+            <label for="workMinutes" id="workLabel">工作间隔（分钟）</label>
+            <input id="workMinutes" type="number" min="1" max="1440" required />
           </div>
-        </div>
+          <div class="field">
+            <label for="restMinutes">休息时长（分钟）</label>
+            <input id="restMinutes" type="number" min="1" max="180" required />
+          </div>
+          <div class="field">
+            <label for="preRestWarnMinutes">休息前提醒（分钟）</label>
+            <input id="preRestWarnMinutes" type="number" min="1" max="30" required />
+          </div>
 
-        <p id="error" class="error"></p>
-        <p id="ok" class="ok"></p>
-        <button type="submit" class="primary">保存设置</button>
-      </form>
+          <p class="section-title">紧急密码</p>
+          <div class="field">
+            <label for="password">新密码（留空不修改）</label>
+            <input id="password" type="password" autocomplete="new-password" placeholder="输入新密码" />
+          </div>
+          <div class="field">
+            <label for="passwordConfirm">确认新密码</label>
+            <input id="passwordConfirm" type="password" autocomplete="new-password" placeholder="再输入一次" />
+          </div>
 
-      <p class="section-title">本机认证器</p>
-      <p class="hint">扫屏绑定 TOTP、查看动态码、导出密钥。也可在托盘菜单打开。</p>
-      <button type="button" class="primary tool-btn" id="openAuthenticator">
-        打开认证器…
-      </button>
+          <p class="section-title">系统</p>
+          <div class="switch-row">
+            <div class="copy">
+              <strong>开机自启</strong>
+              <span>登录 Windows 后自动启动</span>
+            </div>
+            <label class="switch">
+              <input id="autoStart" type="checkbox" />
+              <span class="track"></span>
+            </label>
+          </div>
 
-      <p class="section-title">密码工具箱</p>
-      <p class="hint">保存网站账号，用上面的紧急密码解锁。也可在托盘菜单打开。</p>
-      <button type="button" class="primary tool-btn" id="openVault">
-        打开密码工具箱…
-      </button>
+          <div class="switch-row">
+            <div class="copy">
+              <strong>每日自动关机</strong>
+              <span>到点前提醒，可用紧急密码取消</span>
+            </div>
+            <label class="switch">
+              <input id="dailyShutdownEnabled" type="checkbox" />
+              <span class="track"></span>
+            </label>
+          </div>
 
-      <p class="section-title">备忘录</p>
-      <p class="hint">标题和正文只存在本机，可置顶，可标成待办或已完成。也可在托盘菜单打开。</p>
-      <button type="button" class="primary tool-btn" id="openNotes">
-        打开备忘录…
-      </button>
+          <div id="shutdownFields" class="shutdown-fields">
+            <div class="field">
+              <span class="label-text">关机时刻</span>
+              <div class="time-pair">
+                <div>
+                  <div class="sublabel">时</div>
+                  <input id="shutdownHour" type="number" min="0" max="23" required />
+                </div>
+                <div class="colon">:</div>
+                <div>
+                  <div class="sublabel">分</div>
+                  <input id="shutdownMinute" type="number" min="0" max="59" required />
+                </div>
+              </div>
+            </div>
+            <div class="field">
+              <label for="shutdownWarnMinutes">关机前提醒（分钟）</label>
+              <input id="shutdownWarnMinutes" type="number" min="1" max="120" required />
+            </div>
+          </div>
 
-      <p class="hint limits">
-        Win11 限制：遮罩无法盖住 UAC / 安全桌面；部分独占全屏游戏也可能压过遮罩。紧急密码仅本地校验。认证器密钥仅本机加密存储。
-      </p>
+          <p id="error" class="error"></p>
+          <p id="ok" class="ok"></p>
+          <button type="submit" class="primary">保存设置</button>
+        </form>
+
+        <p class="hint limits">
+          Win11 限制：遮罩无法盖住 UAC / 安全桌面；部分独占全屏游戏也可能压过遮罩。紧急密码仅本地校验。认证器密钥仅本机加密存储。
+        </p>
+      </section>
     </main>
     <script type="module" src="./main.ts"></script>
   </body>

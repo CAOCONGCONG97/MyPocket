@@ -96,7 +96,7 @@ export class AppTrayController {
         },
         { type: 'separator' },
         {
-          label: '设置…',
+          label: '私人口袋…',
           click: () => this.actions.openSettings()
         },
         {

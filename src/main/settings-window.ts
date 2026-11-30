@@ -35,12 +35,12 @@ export class SettingsWindowController {
       return
     }
     this.window = new BrowserWindow({
-      width: 480,
-      height: 760,
+      width: 520,
+      height: 680,
       resizable: true,
       minimizable: true,
       maximizable: false,
-      title: '私人口袋 — 设置',
+      title: '私人口袋',
       show: false,
       backgroundColor: '#f8fafc',
       icon: windowIconPath(),
