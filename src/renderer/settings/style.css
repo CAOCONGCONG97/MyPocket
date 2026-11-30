@@ -1,7 +1,5 @@
 body {
-  background:
-    radial-gradient(1200px 480px at 10% -10%, #dbeafe 0%, transparent 55%),
-    linear-gradient(180deg, var(--bg-grad-b), var(--bg-soft));
+  background: #eef2f6;
   color: var(--text-dark);
 }
 

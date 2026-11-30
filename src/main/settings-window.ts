@@ -103,7 +103,7 @@ export class SettingsWindowController {
       maximizable: false,
       title: '私人口袋',
       show: false,
-      backgroundColor: '#f8fafc',
+      backgroundColor: '#eef2f6',
       icon: windowIconPath(),
       webPreferences: {
         preload: this.preloadPath,

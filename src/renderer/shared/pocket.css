@@ -8,6 +8,7 @@
   --pocket-accent-soft: #e7eef4;
 }
 
+html,
 body {
   background: var(--pocket-bg);
   color: var(--pocket-text);

@@ -6,6 +6,26 @@ header:not(.hero) {
   gap: 8px 16px;
   flex-wrap: nowrap;
   padding: 12px 14px;
+  background: transparent;
+  border-bottom: none;
+  -webkit-app-region: drag;
+}
+
+header:not(.hero) button,
+header:not(.hero) input,
+header:not(.hero) select,
+header:not(.hero) textarea,
+header:not(.hero) a,
+header:not(.hero) label,
+.hero button,
+.hero input,
+.hero a {
+  -webkit-app-region: no-drag;
+}
+
+.hero {
+  background: transparent;
+  -webkit-app-region: drag;
 }
 
 header:not(.hero) > div:first-child {
