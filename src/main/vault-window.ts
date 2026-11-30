@@ -41,6 +41,25 @@ export class VaultController {
 
   constructor(private readonly preloadPath: string) {}
 
+  isUnlocked(): boolean {
+    return this.store?.isUnlocked() ?? false
+  }
+
+  /** 刚由密码箱写入剪贴板的密码，历史记录不要保存。 */
+  ownsClipboardText(text: string): boolean {
+    return this.ownedClipboard !== null && this.ownedClipboard === text
+  }
+
+  groupChoices(): { unlocked: boolean; groups: Array<{ id: string; name: string }> } {
+    if (!this.store?.isUnlocked()) {
+      return { unlocked: false, groups: [] }
+    }
+    return {
+      unlocked: true,
+      groups: this.store.status(true).groups.map((group) => ({ id: group.id, name: group.name }))
+    }
+  }
+
   init(): void {
     if (!this.store) {
       this.store = new VaultStore()
@@ -237,6 +256,16 @@ export class VaultController {
       return { entry, status }
     })
 
+    ipcMain.handle('vault:groups', () => this.groupChoices())
+
+    ipcMain.handle('vault:create-group', (_event, name: string) => {
+      const group = this.requireStore().saveGroup({ name })
+      return {
+        group: { id: group.id, name: group.name },
+        ...this.groupChoices()
+      }
+    })
+
     ipcMain.handle('vault:save-group', (_event, input: VaultGroupInput) => {
       const group = this.requireStore().saveGroup(input)
       const status = this.currentStatus()
@@ -296,9 +325,11 @@ export class VaultController {
 
     ipcMain.handle('vault:copy', (_event, payload: { id: string; field: VaultCopyField }) => {
       const text = this.requireStore().copyText(payload.id, payload.field)
-      clipboard.writeText(text)
       if (payload.field === 'password') {
         this.armPasswordClipboard(text)
+      }
+      clipboard.writeText(text)
+      if (payload.field === 'password') {
         return { ok: true, clipboardClears: true }
       }
       return { ok: true, clipboardClears: false }

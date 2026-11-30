@@ -109,16 +109,40 @@ document.getElementById('backHome')?.addEventListener('click', () => {
   showHome()
 })
 
+function openInside(page: string): void {
+  window.location.href = new URL(`../${page}/index.html?embed=1`, window.location.href).href
+}
+
 document.getElementById('openAuthenticator')?.addEventListener('click', () => {
-  void window.remind.openAuthenticator()
+  openInside('authenticator')
 })
 
 document.getElementById('openVault')?.addEventListener('click', () => {
-  void window.remind.openVault()
+  openInside('vault')
 })
 
 document.getElementById('openNotes')?.addEventListener('click', () => {
-  void window.remind.openNotes()
+  openInside('notes')
 })
 
+document.getElementById('openClipboard')?.addEventListener('click', () => {
+  openInside('clipboard')
+})
+
+async function refreshHome(): Promise<void> {
+  const summary = await window.remind.pocketSummary()
+  const restStatus = document.getElementById('restStatus')
+  const vaultStatus = document.getElementById('vaultStatus')
+  if (restStatus) {
+    restStatus.textContent = summary.restLabel
+  }
+  if (vaultStatus) {
+    vaultStatus.textContent = summary.vaultUnlocked ? '已解锁' : '已锁定'
+  }
+}
+
 void load()
+void refreshHome()
+window.setInterval(() => {
+  void refreshHome()
+}, 1000)

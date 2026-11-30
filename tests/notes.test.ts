@@ -5,6 +5,7 @@ function note(partial: Partial<NoteRecord> & Pick<NoteRecord, 'id'>): NoteRecord
   return {
     title: partial.title ?? partial.id,
     body: partial.body ?? '',
+    groupId: partial.groupId ?? '',
     pinned: partial.pinned ?? false,
     status: partial.status ?? 'todo',
     createdAt: partial.createdAt ?? 1,
@@ -40,6 +41,16 @@ describe('notes', () => {
     expect(filterNotes(notes, 'todo').map((item) => item.id)).toEqual(['c', 'a'])
     expect(filterNotes(notes, 'done').map((item) => item.id)).toEqual(['b'])
     expect(filterNotes(notes, 'all')).toHaveLength(3)
+  })
+
+  it('searches title and body and filters by shared group id', () => {
+    const notes = [
+      note({ id: 'work', title: '周报', body: '周五前', groupId: 'g-work' }),
+      note({ id: 'home', title: '买菜', body: '番茄', groupId: '' })
+    ]
+    expect(filterNotes(notes, 'all', '番茄').map((item) => item.id)).toEqual(['home'])
+    expect(filterNotes(notes, 'all', '', 'g-work').map((item) => item.id)).toEqual(['work'])
+    expect(filterNotes(notes, 'all', '', '').map((item) => item.id)).toEqual(['home'])
   })
 
   it('requires a title and keeps an existing id', () => {

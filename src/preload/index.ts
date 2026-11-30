@@ -68,6 +68,12 @@ const vaultApi = {
     ipcRenderer.invoke('vault:save', input),
   saveGroup: (input: VaultGroupInput): Promise<{ group: VaultGroup; status: VaultStatus }> =>
     ipcRenderer.invoke('vault:save-group', input),
+  groups: (): Promise<{ unlocked: boolean; groups: Array<{ id: string; name: string }> }> =>
+    ipcRenderer.invoke('vault:groups'),
+  createGroup: (
+    name: string
+  ): Promise<{ unlocked: boolean; groups: Array<{ id: string; name: string }>; group: { id: string; name: string } }> =>
+    ipcRenderer.invoke('vault:create-group', name),
   removeGroup: (
     id: string
   ): Promise<{ ok: boolean; cancelled?: boolean; message?: string; detached?: number; status?: VaultStatus }> =>
@@ -112,6 +118,18 @@ const vaultApi = {
   }
 }
 
+const clipboardHistoryApi = {
+  list: (): Promise<{ items: string[] }> => ipcRenderer.invoke('clipboard:list'),
+  copy: (index: number): Promise<{ ok: boolean; message?: string; items?: string[] }> =>
+    ipcRenderer.invoke('clipboard:copy', index),
+  clear: (): Promise<{ ok: boolean; cancelled?: boolean; items: string[] }> => ipcRenderer.invoke('clipboard:clear'),
+  onChanged: (handler: (payload: { items: string[] }) => void): (() => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, payload: { items: string[] }): void => handler(payload)
+    ipcRenderer.on('clipboard:changed', listener)
+    return () => ipcRenderer.removeListener('clipboard:changed', listener)
+  }
+}
+
 const notesApi = {
   list: (filter: NoteFilter): Promise<{ notes: NoteRecord[]; loadError: string | null }> =>
     ipcRenderer.invoke('notes:list', filter),
@@ -133,6 +151,8 @@ const api = {
   openAuthenticator: (): Promise<void> => ipcRenderer.invoke('authenticator:open'),
   openVault: (): Promise<void> => ipcRenderer.invoke('vault:open'),
   openNotes: (): Promise<void> => ipcRenderer.invoke('notes:open'),
+  openClipboard: (): Promise<void> => ipcRenderer.invoke('clipboard:open'),
+  pocketSummary: (): Promise<{ restLabel: string; vaultUnlocked: boolean }> => ipcRenderer.invoke('pocket:summary'),
   getSettings: (): Promise<PublicSettings> => ipcRenderer.invoke('settings:get'),
   saveSettings: (patch: Partial<AppSettings> & { password?: string; passwordConfirm?: string }): Promise<PublicSettings> =>
     ipcRenderer.invoke('settings:save', patch),
@@ -188,11 +208,13 @@ contextBridge.exposeInMainWorld('remind', api)
 contextBridge.exposeInMainWorld('authenticator', authenticatorApi)
 contextBridge.exposeInMainWorld('vault', vaultApi)
 contextBridge.exposeInMainWorld('notes', notesApi)
+contextBridge.exposeInMainWorld('clipboardHistory', clipboardHistoryApi)
 
 export type RemindApi = typeof api
 export type AuthenticatorApi = typeof authenticatorApi
 export type VaultApi = typeof vaultApi
 export type NotesApi = typeof notesApi
+export type ClipboardHistoryApi = typeof clipboardHistoryApi
 
 declare global {
   interface Window {
@@ -200,5 +222,6 @@ declare global {
     authenticator: AuthenticatorApi
     vault: VaultApi
     notes: NotesApi
+    clipboardHistory: ClipboardHistoryApi
   }
 }

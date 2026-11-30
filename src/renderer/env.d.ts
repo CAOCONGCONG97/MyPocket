@@ -1,4 +1,4 @@
-import type { RemindApi, AuthenticatorApi, VaultApi, NotesApi } from '../preload/index'
+import type { RemindApi, AuthenticatorApi, VaultApi, NotesApi, ClipboardHistoryApi } from '../preload/index'
 
 declare global {
   interface Window {
@@ -6,6 +6,7 @@ declare global {
     authenticator: AuthenticatorApi
     vault: VaultApi
     notes: NotesApi
+    clipboardHistory: ClipboardHistoryApi
   }
 }
 

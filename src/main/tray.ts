@@ -9,6 +9,7 @@ export type TrayActions = {
   openAuthenticator: () => void
   openVault: () => void
   openNotes: () => void
+  openClipboard: () => void
   startRestNow: () => void
   extendWork: (minutes: number) => void
   showAbout: () => void
@@ -110,6 +111,10 @@ export class AppTrayController {
         {
           label: '备忘录…',
           click: () => this.actions.openNotes()
+        },
+        {
+          label: '剪贴板…',
+          click: () => this.actions.openClipboard()
         },
         {
           label: '立即休息',

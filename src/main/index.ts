@@ -1,6 +1,7 @@
 import { app, BrowserWindow, dialog, ipcMain } from 'electron'
 import { join } from 'node:path'
 import { hashPassword, verifyPassword } from '../core/password'
+import { restHomeLabel } from '../core/types'
 import type { AppSettings, CancelShutdownScope } from '../core/types'
 import { EngineHost } from './engine-host'
 import { OnboardingWindowController } from './onboarding-window'
@@ -13,6 +14,7 @@ import { ShutdownToastController } from './shutdown-toast'
 import { AuthenticatorController } from './authenticator-window'
 import { VaultController } from './vault-window'
 import { NotesController } from './notes-window'
+import { ClipboardHistoryController } from './clipboard-history'
 import { aboutMessage, AppTrayController } from './tray'
 import { hasPasswordConfigured, loadSettings, saveSettings, updateSettings } from './settings-store'
 
@@ -27,6 +29,7 @@ let preRestToast: PreRestToastController | null = null
 let authenticator: AuthenticatorController | null = null
 let vault: VaultController | null = null
 let notes: NotesController | null = null
+let clipboardHistory: ClipboardHistoryController | null = null
 let tray: AppTrayController | null = null
 let quitting = false
 
@@ -41,6 +44,11 @@ function toPublicSettings(settings: AppSettings) {
 }
 
 function registerIpc(): void {
+  ipcMain.handle('pocket:summary', () => ({
+    restLabel: restHomeLabel(engineHost?.getSnapshot() ?? null),
+    vaultUnlocked: vault?.isUnlocked() ?? false
+  }))
+
   ipcMain.handle('settings:get', () => {
     const settings = loadSettings()
     // 以系统 Run / loginItem 为准回显开关，避免 JSON 与注册表脱节
@@ -302,6 +310,7 @@ function startRuntime(settings: AppSettings): void {
       openAuthenticator: () => authenticator?.open(),
       openVault: () => vault?.open(),
       openNotes: () => notes?.open(),
+      openClipboard: () => clipboardHistory?.open(),
       startRestNow: () => engineHost?.startRestNow(),
       extendWork: (minutes) => confirmExtend(minutes),
       showAbout: () => {
@@ -372,6 +381,12 @@ async function bootstrap(): Promise<void> {
     notes?.open()
   })
 
+  clipboardHistory = new ClipboardHistoryController(preloadPath, (text) => vault?.ownsClipboardText(text) ?? false)
+  clipboardHistory.init()
+  ipcMain.handle('clipboard:open', () => {
+    clipboardHistory?.open()
+  })
+
   if (process.platform === 'darwin') {
     app.dock?.hide()
   }
@@ -395,6 +410,7 @@ app.on('window-all-closed', () => {
 app.on('before-quit', () => {
   quitting = true
   vault?.dispose()
+  clipboardHistory?.dispose()
   engineHost?.stop()
   shutdownScheduler?.stop()
   overlays?.destroy()

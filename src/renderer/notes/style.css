@@ -47,7 +47,20 @@ button.danger { color: var(--danger); border-color: #f0b4ae; background: #fff; }
 button.chip.active { background: var(--accent-soft); border-color: #9dcfbd; color: var(--accent); }
 
 .toolbar, .filters, .row-actions, .dialog-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.filters { padding: 12px 18px 0; }
+.filters, .search-row { padding: 12px 18px 0; }
+.search-row { display: flex; gap: 8px; }
+.search-row input, .search-row select, .field select, .group-create-row input {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-size: 13px;
+  background: #fff;
+}
+.search-row input { flex: 1; }
+.search-row select { width: 140px; }
+.lock-hint { padding: 8px 18px 0; }
+.group-create-row { display: flex; gap: 8px; }
+.group-create-row input { flex: 1; }
 main { flex: 1; padding: 12px 18px 18px; overflow: auto; }
 .empty { margin-top: 48px; text-align: center; color: var(--muted); }
 .list { display: flex; flex-direction: column; gap: 10px; }

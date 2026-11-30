@@ -18,7 +18,7 @@
         <div class="home-grid">
           <button type="button" class="entry-card" id="openRestSettings">
             <strong>休息设置</strong>
-            <span>工作间隔、紧急密码、关机</span>
+            <span id="restStatus">正在读取休息时间…</span>
           </button>
           <button type="button" class="entry-card" id="openAuthenticator">
             <strong>认证器</strong>
@@ -26,11 +26,15 @@
           </button>
           <button type="button" class="entry-card" id="openVault">
             <strong>密码工具箱</strong>
-            <span>网站账号，用紧急密码解锁</span>
+            <span id="vaultStatus">正在读取锁态…</span>
           </button>
           <button type="button" class="entry-card" id="openNotes">
             <strong>备忘录</strong>
-            <span>待办和笔记，只存在本机</span>
+            <span>待办和笔记，分组与密码箱共用</span>
+          </button>
+          <button type="button" class="entry-card" id="openClipboard">
+            <strong>剪贴板</strong>
+            <span>最近复制的文字，只存在本机</span>
           </button>
         </div>
       </section>

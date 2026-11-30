@@ -1,4 +1,6 @@
 import './style.css'
+import '../shared/embed.css'
+import { bindEmbedBar, embedBarHtml } from '../shared/embed'
 import { filterVaultEntries, findDuplicateLogin, VAULT_FILTER_ALL } from '../../shared/vault-entries'
 import type { VaultEntry, VaultStatus } from '../../shared/vault-types'
 
@@ -246,6 +248,7 @@ function renderLocked(): void {
         : '还没有保存的密码。输入紧急密码后即可添加。不另设主密码。'
   root.innerHTML = `
     <div id="shell">
+      ${embedBarHtml()}
       ${warningHtml()}
       <div class="lock-wrap">
         <form class="lock-card" id="unlock-form">
@@ -268,6 +271,7 @@ function renderLocked(): void {
       </div>
     </div>
   `
+  bindEmbedBar(() => window.remind.openVault())
   document.getElementById('ack-warning')?.addEventListener('click', () => {
     void acknowledgeWarning()
   })
@@ -419,6 +423,7 @@ function renderUnlocked(): void {
     : '当前环境没有系统加密，条目仍只用紧急密码加密，不明文保存'
   root.innerHTML = `
     <div id="shell">
+      ${embedBarHtml()}
       <header>
         <div>
           <h1>密码工具箱</h1>
@@ -510,6 +515,7 @@ function renderUnlocked(): void {
   paintFilters()
   paintGroupDialog()
   paintList()
+  bindEmbedBar(() => window.remind.openVault())
   document.getElementById('manage-groups')?.addEventListener('click', () => {
     renamingGroupId = null
     const nameInput = document.getElementById('group-name') as HTMLInputElement

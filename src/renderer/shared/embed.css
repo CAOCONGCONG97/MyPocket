@@ -1,0 +1,22 @@
+.embed-bar {
+  display: flex;
+  gap: 8px;
+  padding: 10px 18px;
+  background: #ffffff;
+  border-bottom: 1px solid #d7dee7;
+}
+
+.embed-bar button {
+  font: inherit;
+  border: 1px solid #d7dee7;
+  background: #fff;
+  color: #1a2332;
+  border-radius: 8px;
+  padding: 6px 12px;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.embed-bar #embed-pop {
+  margin-left: auto;
+}

@@ -83,6 +83,25 @@ export function settingsToEngineConfig(
   }
 }
 
+/** 首页休息卡片上的一行状态。 */
+export function restHomeLabel(
+  snapshot: Pick<EngineSnapshot, 'phase' | 'workRemainingMs' | 'restRemainingMs' | 'sessionPaused'> | null
+): string {
+  if (!snapshot) {
+    return '休息计时未开始'
+  }
+  if (snapshot.phase === 'resting') {
+    return `休息中 · 还剩 ${formatDurationZh(snapshot.restRemainingMs)}`
+  }
+  if (snapshot.phase === 'awaitContinue') {
+    return '休息结束，等待继续工作'
+  }
+  if (snapshot.sessionPaused) {
+    return '计时已暂停'
+  }
+  return `距下次休息 ${formatDurationZh(snapshot.workRemainingMs)}`
+}
+
 export function formatDurationZh(ms: number): string {
   const totalSec = Math.max(0, Math.ceil(ms / 1000))
   const minutes = Math.floor(totalSec / 60)

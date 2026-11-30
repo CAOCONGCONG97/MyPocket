@@ -4,6 +4,8 @@ export type NoteRecord = {
   id: string
   title: string
   body: string
+  /** 空字符串表示未分组。取值与密码工具箱分组 id 相同。 */
+  groupId: string
   pinned: boolean
   status: NoteStatus
   createdAt: number
@@ -16,6 +18,7 @@ export type NoteInput = {
   id?: string
   title: string
   body?: string
+  groupId?: string
   pinned?: boolean
   status?: NoteStatus
 }
@@ -45,6 +48,7 @@ export function readNoteRecord(value: unknown): NoteRecord {
     id: note.id,
     title: note.title,
     body: note.body,
+    groupId: typeof note.groupId === 'string' ? note.groupId : '',
     pinned: note.pinned === true,
     status: note.status,
     createdAt: note.createdAt,
@@ -65,12 +69,27 @@ export function sortNotes(notes: NoteRecord[]): NoteRecord[] {
   })
 }
 
-export function filterNotes(notes: NoteRecord[], filter: NoteFilter): NoteRecord[] {
-  const sorted = sortNotes(notes)
-  if (filter === 'all') {
-    return sorted
-  }
-  return sorted.filter((note) => note.status === filter)
+/** status 筛待办/已完成；query 搜标题和正文；groupFilter 为 all、空字符串（未分组）或分组 id。 */
+export function filterNotes(
+  notes: NoteRecord[],
+  filter: NoteFilter,
+  query = '',
+  groupFilter = 'all'
+): NoteRecord[] {
+  const needle = query.trim().toLowerCase()
+  const sorted = sortNotes(notes).filter((note) => {
+    if (filter !== 'all' && note.status !== filter) {
+      return false
+    }
+    if (groupFilter !== 'all' && (note.groupId || '') !== groupFilter) {
+      return false
+    }
+    if (!needle) {
+      return true
+    }
+    return `${note.title}\n${note.body}`.toLowerCase().includes(needle)
+  })
+  return sorted
 }
 
 export function normalizeNoteDraft(input: NoteInput, now: number, existing?: NoteRecord): NoteRecord {
@@ -93,6 +112,7 @@ export function normalizeNoteDraft(input: NoteInput, now: number, existing?: Not
     id: existing?.id ?? '',
     title,
     body,
+    groupId: input.groupId?.trim() ?? existing?.groupId ?? '',
     pinned: input.pinned ?? existing?.pinned ?? false,
     status,
     createdAt: existing?.createdAt ?? now,

@@ -1,6 +1,60 @@
-import { BrowserWindow } from 'electron'
-import { existsSync } from 'node:fs'
+import { app, BrowserWindow, screen } from 'electron'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+
+type WindowBounds = { x: number; y: number; width: number; height: number }
+
+function boundsFile(): string {
+  return join(app.getPath('userData'), 'pocket-window.json')
+}
+
+function readBounds(): WindowBounds | null {
+  try {
+    if (!existsSync(boundsFile())) {
+      return null
+    }
+    const parsed = JSON.parse(readFileSync(boundsFile(), 'utf8')) as Partial<WindowBounds>
+    if (
+      typeof parsed.x !== 'number' ||
+      typeof parsed.y !== 'number' ||
+      typeof parsed.width !== 'number' ||
+      typeof parsed.height !== 'number'
+    ) {
+      return null
+    }
+    return {
+      x: Math.round(parsed.x),
+      y: Math.round(parsed.y),
+      width: Math.min(1600, Math.max(420, Math.round(parsed.width))),
+      height: Math.min(1400, Math.max(480, Math.round(parsed.height)))
+    }
+  } catch {
+    return null
+  }
+}
+
+function boundsOnScreen(bounds: WindowBounds): boolean {
+  return screen.getAllDisplays().some((display) => {
+    const area = display.workArea
+    const centerX = bounds.x + bounds.width / 2
+    const centerY = bounds.y + bounds.height / 2
+    return centerX >= area.x && centerX <= area.x + area.width && centerY >= area.y && centerY <= area.y + area.height
+  })
+}
+
+function writeBounds(bounds: Electron.Rectangle): void {
+  const payload: WindowBounds = {
+    x: Math.round(bounds.x),
+    y: Math.round(bounds.y),
+    width: Math.round(bounds.width),
+    height: Math.round(bounds.height)
+  }
+  try {
+    writeFileSync(boundsFile(), JSON.stringify(payload), 'utf8')
+  } catch {
+    console.warn('[pocket] window bounds save failed')
+  }
+}
 
 function pageUrl(name: string): string {
   if (process.env.ELECTRON_RENDERER_URL) {
@@ -34,9 +88,15 @@ export class SettingsWindowController {
       this.window.focus()
       return
     }
+    const saved = readBounds()
+    const placed = saved && boundsOnScreen(saved) ? saved : null
     this.window = new BrowserWindow({
-      width: 520,
-      height: 680,
+      width: saved?.width ?? 520,
+      height: saved?.height ?? 680,
+      x: placed?.x,
+      y: placed?.y,
+      minWidth: 420,
+      minHeight: 480,
       resizable: true,
       minimizable: true,
       maximizable: false,
@@ -52,6 +112,27 @@ export class SettingsWindowController {
       }
     })
     this.window.setMenuBarVisibility(false)
+    let saveTimer: NodeJS.Timeout | null = null
+    const scheduleSave = (): void => {
+      if (saveTimer) {
+        clearTimeout(saveTimer)
+      }
+      saveTimer = setTimeout(() => {
+        if (this.window && !this.window.isDestroyed()) {
+          writeBounds(this.window.getBounds())
+        }
+      }, 200)
+    }
+    this.window.on('resize', scheduleSave)
+    this.window.on('move', scheduleSave)
+    this.window.on('close', () => {
+      if (saveTimer) {
+        clearTimeout(saveTimer)
+      }
+      if (this.window && !this.window.isDestroyed()) {
+        writeBounds(this.window.getBounds())
+      }
+    })
     this.window.once('ready-to-show', () => {
       this.window?.show()
     })

@@ -1,4 +1,6 @@
 import './style.css'
+import '../shared/embed.css'
+import { bindEmbedBar, embedBarHtml } from '../shared/embed'
 
 /** 渲染层本地类型（避免把 Node crypto 的 shared/totp 拉进 web 类型检查） */
 type AccountPublic = {
@@ -115,6 +117,7 @@ async function handleAddFromUri(uri: string): Promise<void> {
 function render(): void {
   const selectedCount = state.selected.size
   root.innerHTML = `
+    ${embedBarHtml()}
     <header>
       <div>
         <h1>认证器</h1>
@@ -241,6 +244,7 @@ function escapeHtml(value: string): string {
 }
 
 function bindMainEvents(): void {
+  bindEmbedBar(() => window.remind.openAuthenticator())
   document.getElementById('btn-add')?.addEventListener('click', () => openDialog('add-dialog'))
   document.getElementById('add-cancel')?.addEventListener('click', () => closeDialog('add-dialog'))
 
