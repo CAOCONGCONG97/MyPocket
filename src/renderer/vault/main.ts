@@ -1,5 +1,5 @@
 import './style.css'
-import { filterVaultEntries, VAULT_FILTER_ALL } from '../../shared/vault-entries'
+import { filterVaultEntries, findDuplicateLogin, VAULT_FILTER_ALL } from '../../shared/vault-entries'
 import type { VaultEntry, VaultStatus } from '../../shared/vault-types'
 
 type UiState = VaultStatus & {
@@ -34,6 +34,9 @@ const state: UiState = {
 let shellMode: 'locked' | 'unlocked' | '' = ''
 let editingId: string | null = null
 let renamingGroupId: string | null = null
+let acceptDuplicate = false
+const revealTimers = new Map<string, ReturnType<typeof setTimeout>>()
+const REVEAL_HIDE_MS = 15_000
 
 function escapeHtml(value: string): string {
   return value
@@ -61,6 +64,7 @@ function applyStatus(status: VaultStatus, keepToast = true): void {
   state.storagePath = status.storagePath
   state.loadError = status.loadError
   if (!stayUnlocked) {
+    clearAllRevealTimers()
     state.revealed = new Set()
     if (!status.unlocked) {
       state.query = ''
@@ -112,7 +116,8 @@ function renderRow(entry: VaultEntry): string {
         <div class="title">${escapeHtml(entry.siteName)}</div>
         <span class="group-tag">${escapeHtml(groupName(entry.groupId))}</span>
       </div>
-      ${entry.url ? `<div class="url">${escapeHtml(entry.url)}</div>` : ''}
+      ${entry.url ? `<button type="button" class="url-link" data-action="open-url" data-id="${entry.id}">${escapeHtml(entry.url)}</button>` : ''}
+      ${entry.port ? `<div class="port">端口 ${escapeHtml(entry.port)}</div>` : ''}
       ${entry.account ? `<div class="account">账号 ${escapeHtml(entry.account)}</div>` : ''}
       ${entry.note ? `<div class="note-text">${escapeHtml(entry.note)}</div>` : ''}
       <button type="button" class="secret${open ? ' is-open' : ''}" data-action="reveal" data-id="${entry.id}">${escapeHtml(secretText)}</button>
@@ -141,7 +146,7 @@ function paintList(): void {
     const scoped = state.groupFilter !== VAULT_FILTER_ALL
     host.innerHTML = scoped
       ? '<div class="empty">这个分组里没有匹配的条目。</div>'
-      : '<div class="empty">没有匹配的条目。搜索范围是网站名、网址、说明和账号。</div>'
+      : '<div class="empty">没有匹配的条目。搜索范围是网站名、网址、端口、说明和账号。</div>'
     return
   }
   host.innerHTML = `<div class="list">${visible.map((entry) => renderRow(entry)).join('')}</div>`
@@ -152,6 +157,10 @@ function paintList(): void {
       const id = button.dataset.id ?? ''
       if (action === 'reveal') {
         toggleReveal(id, button)
+        return
+      }
+      if (action === 'open-url') {
+        void openEntryUrl(id)
         return
       }
       if (action === 'copy') {
@@ -169,6 +178,20 @@ function paintList(): void {
   })
 }
 
+function clearRevealTimer(id: string): void {
+  const timer = revealTimers.get(id)
+  if (timer) {
+    clearTimeout(timer)
+    revealTimers.delete(id)
+  }
+}
+
+function clearAllRevealTimers(): void {
+  for (const id of [...revealTimers.keys()]) {
+    clearRevealTimer(id)
+  }
+}
+
 function toggleReveal(id: string, button: HTMLButtonElement): void {
   const entry = state.entries.find((item) => item.id === id)
   if (!entry) {
@@ -176,12 +199,27 @@ function toggleReveal(id: string, button: HTMLButtonElement): void {
   }
   if (state.revealed.has(id)) {
     state.revealed.delete(id)
-  } else {
-    state.revealed.add(id)
+    clearRevealTimer(id)
+    button.textContent = maskPassword(entry.password)
+    button.classList.remove('is-open')
+    return
   }
-  const open = state.revealed.has(id)
-  button.textContent = open ? entry.password || '（未填写）' : maskPassword(entry.password)
-  button.classList.toggle('is-open', open)
+  state.revealed.add(id)
+  button.textContent = entry.password || '（未填写）'
+  button.classList.add('is-open')
+  clearRevealTimer(id)
+  revealTimers.set(
+    id,
+    setTimeout(() => {
+      revealTimers.delete(id)
+      if (!state.revealed.has(id)) {
+        return
+      }
+      state.revealed.delete(id)
+      paintList()
+    }, REVEAL_HIDE_MS)
+  )
+  setToast('已显示，约 15 秒后自动遮住')
 }
 
 function warningHtml(): string {
@@ -401,7 +439,7 @@ function renderUnlocked(): void {
       ${warningHtml()}
       <div class="filters" id="group-filters"></div>
       <div class="search-bar">
-        <input id="search" type="text" placeholder="搜索网站名、网址、说明或账号" value="${escapeHtml(state.query)}" />
+        <input id="search" type="text" placeholder="搜索网站名、网址、端口、说明或账号" value="${escapeHtml(state.query)}" />
       </div>
       <p class="meta">${storageHint}</p>
       <p class="toast${state.toastError ? ' error' : ''}" id="toast">${escapeHtml(state.toast)}</p>
@@ -422,6 +460,10 @@ function renderUnlocked(): void {
             <input id="site-url" type="text" maxlength="2000" placeholder="https://" />
           </div>
           <div class="field">
+            <label for="site-port">端口号（可选）</label>
+            <input id="site-port" type="text" inputmode="numeric" maxlength="5" placeholder="如 443，可留空" />
+          </div>
+          <div class="field">
             <label for="site-account">账号</label>
             <input id="site-account" type="text" maxlength="500" autocomplete="off" />
           </div>
@@ -431,6 +473,11 @@ function renderUnlocked(): void {
               <input id="site-password" type="password" maxlength="1000" autocomplete="new-password" />
               <button type="button" id="toggle-editor-password">显示</button>
             </div>
+            <div class="gen-row">
+              <label>长度 <input id="gen-length" type="number" min="8" max="64" value="16" /></label>
+              <label class="check"><input id="gen-symbols" type="checkbox" checked /> 含符号</label>
+              <button type="button" id="generate-password">生成密码</button>
+            </div>
           </div>
           <div class="field">
             <label for="site-note">说明</label>
@@ -439,7 +486,7 @@ function renderUnlocked(): void {
           <p class="toast error" id="editor-error"></p>
           <div class="dialog-actions">
             <button type="button" id="editor-cancel">取消</button>
-            <button type="submit" class="primary">保存</button>
+            <button type="submit" class="primary" id="editor-save">保存</button>
           </div>
         </form>
       </dialog>
@@ -515,6 +562,11 @@ function renderUnlocked(): void {
   document.getElementById('editor-form')?.addEventListener('submit', (event) => {
     event.preventDefault()
     void saveEditor()
+  })
+  document.getElementById('site-url')?.addEventListener('input', resetDuplicatePrompt)
+  document.getElementById('site-account')?.addEventListener('input', resetDuplicatePrompt)
+  document.getElementById('generate-password')?.addEventListener('click', () => {
+    void fillGeneratedPassword()
   })
 }
 
@@ -610,6 +662,7 @@ function openEditor(id: string | null): void {
   }
   ;(document.getElementById('site-name') as HTMLInputElement).value = entry?.siteName ?? ''
   ;(document.getElementById('site-url') as HTMLInputElement).value = entry?.url ?? ''
+  ;(document.getElementById('site-port') as HTMLInputElement).value = entry?.port ?? ''
   ;(document.getElementById('site-account') as HTMLInputElement).value = entry?.account ?? ''
   const password = document.getElementById('site-password') as HTMLInputElement
   password.value = entry?.password ?? ''
@@ -617,6 +670,7 @@ function openEditor(id: string | null): void {
   ;(document.getElementById('toggle-editor-password') as HTMLButtonElement).textContent = '显示'
   ;(document.getElementById('site-note') as HTMLTextAreaElement).value = entry?.note ?? ''
   fillGroupSelect(entry?.groupId ?? '')
+  resetDuplicatePrompt()
   const editorError = document.getElementById('editor-error')
   if (editorError) {
     editorError.textContent = ''
@@ -630,16 +684,56 @@ function closeEditor(): void {
   editingId = null
 }
 
+function resetDuplicatePrompt(): void {
+  acceptDuplicate = false
+  const saveButton = document.getElementById('editor-save')
+  if (saveButton) {
+    saveButton.textContent = '保存'
+  }
+}
+
+async function fillGeneratedPassword(): Promise<void> {
+  const length = Number((document.getElementById('gen-length') as HTMLInputElement).value)
+  const includeSymbols = (document.getElementById('gen-symbols') as HTMLInputElement).checked
+  const generated = await window.vault.generatePassword(length, includeSymbols)
+  const password = document.getElementById('site-password') as HTMLInputElement
+  password.value = generated.password
+  password.type = 'text'
+  ;(document.getElementById('toggle-editor-password') as HTMLButtonElement).textContent = '隐藏'
+}
+
+async function openEntryUrl(id: string): Promise<void> {
+  const result = await window.vault.openUrl(id)
+  if (!result.ok) {
+    setToast(result.message ?? '无法打开网址', true)
+  }
+}
+
 async function saveEditor(): Promise<void> {
   const editorError = document.getElementById('editor-error')
+  const url = (document.getElementById('site-url') as HTMLInputElement).value
+  const account = (document.getElementById('site-account') as HTMLInputElement).value
+  const duplicate = findDuplicateLogin(state.entries, { id: editingId ?? undefined, url, account })
+  if (duplicate && !acceptDuplicate) {
+    acceptDuplicate = true
+    const saveButton = document.getElementById('editor-save')
+    if (saveButton) {
+      saveButton.textContent = '仍要保存'
+    }
+    if (editorError) {
+      editorError.textContent = `已有相同网址和账号：「${duplicate.siteName}」。可以仍要保存。`
+    }
+    return
+  }
   try {
     const result = await window.vault.saveEntry({
       id: editingId ?? undefined,
       siteName: (document.getElementById('site-name') as HTMLInputElement).value,
-      url: (document.getElementById('site-url') as HTMLInputElement).value,
-      account: (document.getElementById('site-account') as HTMLInputElement).value,
+      url,
+      account,
       password: (document.getElementById('site-password') as HTMLInputElement).value,
       note: (document.getElementById('site-note') as HTMLTextAreaElement).value,
+      port: (document.getElementById('site-port') as HTMLInputElement).value,
       groupId: (document.getElementById('site-group') as HTMLSelectElement).value
     })
     closeEditor()
@@ -663,6 +757,7 @@ async function removeEntry(id: string): Promise<void> {
     return
   }
   state.revealed.delete(id)
+  clearRevealTimer(id)
   state.toast = '已删除'
   state.toastError = false
   if (result.status) {
@@ -672,7 +767,11 @@ async function removeEntry(id: string): Promise<void> {
 
 async function copyField(id: string, field: string): Promise<void> {
   try {
-    await window.vault.copyField(id, field as 'siteName' | 'url' | 'account' | 'password')
+    const result = await window.vault.copyField(id, field as 'siteName' | 'url' | 'account' | 'password')
+    if (field === 'password' && result.clipboardClears) {
+      setToast('已复制密码，约 30 秒后自动清除剪贴板')
+      return
+    }
     const labels: Record<string, string> = {
       password: '密码',
       account: '账号',

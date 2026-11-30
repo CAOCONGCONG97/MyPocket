@@ -2,7 +2,8 @@ import { app, BrowserWindow, clipboard, dialog, ipcMain, powerMonitor, shell } f
 import { readFileSync, writeFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { parseVaultBackup } from '../shared/vault-crypto'
-import { shouldAutoLock } from '../shared/vault-entries'
+import { shouldAutoLock, shouldClearOwnedClipboard, toBrowserUrl } from '../shared/vault-entries'
+import { generateVaultPassword } from '../shared/vault-password'
 import type { VaultCopyField, VaultEntryInput, VaultGroupInput, VaultStatus } from '../shared/vault-types'
 import { hasPasswordConfigured, loadSettings } from './settings-store'
 import { verifyPassword } from '../core/password'
@@ -34,6 +35,9 @@ export class VaultController {
   private ipcRegistered = false
   private idleTimer: NodeJS.Timeout | null = null
   private unbindSession: (() => void) | null = null
+  /** 仅记住本工具箱最近一次写入剪贴板的密码，30 秒后若仍是它才清空。 */
+  private ownedClipboard: string | null = null
+  private clipboardTimer: NodeJS.Timeout | null = null
 
   constructor(private readonly preloadPath: string) {}
 
@@ -104,6 +108,7 @@ export class VaultController {
   }
 
   dispose(): void {
+    this.clearOwnedClipboard()
     this.store?.lock()
     if (this.idleTimer) {
       clearInterval(this.idleTimer)
@@ -111,6 +116,35 @@ export class VaultController {
     }
     this.unbindSession?.()
     this.unbindSession = null
+  }
+
+  private armPasswordClipboard(secret: string): void {
+    if (this.clipboardTimer) {
+      clearTimeout(this.clipboardTimer)
+    }
+    this.ownedClipboard = secret
+    this.clipboardTimer = setTimeout(() => {
+      this.clearOwnedClipboard()
+    }, 30_000)
+  }
+
+  private clearOwnedClipboard(): void {
+    if (this.clipboardTimer) {
+      clearTimeout(this.clipboardTimer)
+      this.clipboardTimer = null
+    }
+    const owned = this.ownedClipboard
+    this.ownedClipboard = null
+    if (!owned) {
+      return
+    }
+    try {
+      if (shouldClearOwnedClipboard(clipboard.readText(), owned)) {
+        clipboard.clear()
+      }
+    } catch (error) {
+      console.warn('[vault] clipboard clear skipped', error instanceof Error ? error.name : 'unknown')
+    }
   }
 
   private requireStore(): VaultStore {
@@ -263,8 +297,36 @@ export class VaultController {
     ipcMain.handle('vault:copy', (_event, payload: { id: string; field: VaultCopyField }) => {
       const text = this.requireStore().copyText(payload.id, payload.field)
       clipboard.writeText(text)
+      if (payload.field === 'password') {
+        this.armPasswordClipboard(text)
+        return { ok: true, clipboardClears: true }
+      }
+      return { ok: true, clipboardClears: false }
+    })
+
+    ipcMain.handle('vault:open-url', async (_event, id: string) => {
+      const entry = this.requireStore()
+        .status(hasPasswordConfigured(loadSettings()))
+        .entries.find((item) => item.id === id)
+      if (!entry?.url) {
+        return { ok: false, message: '没有可打开的网址' }
+      }
+      const target = toBrowserUrl(entry.url)
+      if (!target) {
+        return { ok: false, message: '只能用浏览器打开 http 或 https 网址' }
+      }
+      await shell.openExternal(target)
       return { ok: true }
     })
+
+    ipcMain.handle(
+      'vault:generate-password',
+      (_event, payload: { length?: number; includeSymbols?: boolean }) => {
+        return {
+          password: generateVaultPassword(payload?.length, payload?.includeSymbols !== false)
+        }
+      }
+    )
 
     ipcMain.handle('vault:export', async () => {
       const store = this.requireStore()

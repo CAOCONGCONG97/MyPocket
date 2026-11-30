@@ -6,10 +6,15 @@ import {
   filterVaultEntries,
   mergeVaultEntries,
   mergeVaultGroups,
+  findDuplicateLogin,
+  normalizePort,
   releaseEntriesFromGroup,
   serializeVaultPayload,
-  shouldAutoLock
+  shouldAutoLock,
+  shouldClearOwnedClipboard,
+  toBrowserUrl
 } from '../src/shared/vault-entries'
+import { clampPasswordLength, generateVaultPassword } from '../src/shared/vault-password'
 import { VaultDecryptError, type VaultEntry } from '../src/shared/vault-types'
 
 function sample(id: string, password = 'super-secret-密码'): VaultEntry {
@@ -20,6 +25,7 @@ function sample(id: string, password = 'super-secret-密码'): VaultEntry {
     account: 'user@example.com',
     password,
     note: '备用说明',
+    port: '',
     groupId: '',
     createdAt: 1,
     updatedAt: 2
@@ -166,5 +172,38 @@ describe('vault search and idle lock', () => {
     expect(merged.updated).toBe(1)
     expect(merged.groups.find((group) => group.id === 'work')?.name).toBe('公司')
     expect(merged.groups.find((group) => group.id === 'home')?.name).toBe('个人')
+  })
+
+  it('searches port, warns on the same url and account, and opens only http(s)', () => {
+    const withPort = { ...sample('p'), port: '8443', url: 'https://example.com/login', account: 'User@Example.com' }
+    expect(filterVaultEntries([withPort], '8443').map((entry) => entry.id)).toEqual(['p'])
+    expect(normalizePort('')).toBe('')
+    expect(normalizePort('443')).toBe('443')
+    expect(() => normalizePort('0')).toThrow(/65535/)
+    expect(findDuplicateLogin([withPort], { url: 'https://example.com/login/', account: 'user@example.com' })?.id).toBe('p')
+    expect(findDuplicateLogin([withPort], { id: 'p', url: 'https://example.com/login', account: 'user@example.com' })).toBeUndefined()
+    expect(findDuplicateLogin([withPort], { url: '', account: '' })).toBeUndefined()
+    expect(toBrowserUrl('example.com/a')).toBe('https://example.com/a')
+    expect(toBrowserUrl('javascript:alert(1)')).toBeNull()
+    expect(toBrowserUrl('file:///C:/secret')).toBeNull()
+    expect(shouldClearOwnedClipboard('secret', 'secret')).toBe(true)
+    expect(shouldClearOwnedClipboard('other', 'secret')).toBe(false)
+    expect(shouldClearOwnedClipboard('secret', null)).toBe(false)
+  })
+})
+
+describe('vault password generator', () => {
+  it('builds a password of the requested length and charset', () => {
+    expect(clampPasswordLength(3)).toBe(8)
+    expect(clampPasswordLength(99)).toBe(64)
+    const plain = generateVaultPassword(12, false)
+    expect(plain).toHaveLength(12)
+    expect(plain).toMatch(/[a-z]/)
+    expect(plain).toMatch(/[A-Z]/)
+    expect(plain).toMatch(/[0-9]/)
+    expect(plain).toMatch(/^[a-zA-Z0-9]+$/)
+    const withSymbols = generateVaultPassword(16, true)
+    expect(withSymbols).toHaveLength(16)
+    expect(withSymbols).toMatch(/[!@#$%^&*()\-_=+[\]{}:,.?]/)
   })
 })

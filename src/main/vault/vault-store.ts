@@ -10,6 +10,7 @@ import {
   deserializeVaultPayload,
   isVaultCopyField,
   mergeVaultEntries,
+  normalizePort,
   mergeVaultGroups,
   releaseEntriesFromGroup,
   serializeVaultPayload
@@ -140,6 +141,12 @@ export class VaultStore {
     const account = (input.account ?? '').trim()
     const password = input.password ?? ''
     const note = input.note ?? ''
+    let port = ''
+    try {
+      port = normalizePort(input.port)
+    } catch (error) {
+      throw new Error(error instanceof Error ? error.message : '端口号无效')
+    }
     if (url.length > 2000) {
       throw new Error('网址过长')
     }
@@ -167,6 +174,7 @@ export class VaultStore {
         account,
         password,
         note,
+        port,
         groupId,
         updatedAt: now
       }
@@ -181,6 +189,7 @@ export class VaultStore {
       account,
       password,
       note,
+      port,
       groupId,
       createdAt: now,
       updatedAt: now

@@ -268,13 +268,49 @@ main {
   color: var(--text);
 }
 
-.row .url,
+.row .url-link,
+.row .port,
 .row .account,
 .row .note-text {
   margin-top: 2px;
   font-size: 12px;
   color: var(--muted);
   word-break: break-all;
+}
+
+.row .url-link {
+  display: inline;
+  width: auto;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--accent);
+  text-align: left;
+  text-decoration: underline;
+}
+
+.gen-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.gen-row label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.gen-row input[type='number'] {
+  width: 72px;
+}
+
+.gen-row .check input {
+  width: auto;
 }
 
 .row .note-text {

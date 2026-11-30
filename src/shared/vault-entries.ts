@@ -42,7 +42,77 @@ export function shouldAutoLock(idleSeconds: number, idleLockMinutes: number): bo
   return idleSeconds >= clampIdleLockMinutes(idleLockMinutes) * 60
 }
 
-/** 旧备份可以没有 groupId，读入后当成未分组。 */
+/** 复制进剪贴板的密码，只有剪贴板仍是这次写入的内容时才清空。 */
+export function shouldClearOwnedClipboard(currentText: string, ownedText: string | null): boolean {
+  return typeof ownedText === 'string' && ownedText.length > 0 && currentText === ownedText
+}
+
+/** 可选端口。空值合法；有值时必须是 1–65535 的整数。 */
+export function normalizePort(value: unknown): string {
+  if (value === undefined || value === null) {
+    return ''
+  }
+  const text = String(value).trim()
+  if (!text) {
+    return ''
+  }
+  if (!/^\d+$/.test(text)) {
+    throw new VaultFormatError('端口号须为 1 到 65535 的整数')
+  }
+  const numeric = Number(text)
+  if (!Number.isInteger(numeric) || numeric < 1 || numeric > 65535) {
+    throw new VaultFormatError('端口号须为 1 到 65535 的整数')
+  }
+  return String(numeric)
+}
+
+/** 只允许 http/https。没写协议时补 https，避免把 file: 或 javascript: 交给系统浏览器。 */
+export function toBrowserUrl(raw: string): string | null {
+  const trimmed = raw.trim()
+  if (!trimmed || trimmed.length > 2000) {
+    return null
+  }
+  const candidate = /^[a-z][a-z0-9+.-]*:/i.test(trimmed) ? trimmed : `https://${trimmed}`
+  let parsed: URL
+  try {
+    parsed = new URL(candidate)
+  } catch {
+    return null
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    return null
+  }
+  if (!parsed.hostname) {
+    return null
+  }
+  return parsed.toString()
+}
+
+export function findDuplicateLogin(
+  entries: VaultEntry[],
+  candidate: { id?: string; url: string; account: string }
+): VaultEntry | undefined {
+  const wanted = loginKey(candidate.url, candidate.account)
+  if (!wanted.url && !wanted.account) {
+    return undefined
+  }
+  return entries.find((entry) => {
+    if (candidate.id && entry.id === candidate.id) {
+      return false
+    }
+    const existing = loginKey(entry.url, entry.account)
+    return existing.url === wanted.url && existing.account === wanted.account
+  })
+}
+
+function loginKey(url: string, account: string): { url: string; account: string } {
+  return {
+    url: url.trim().toLowerCase().replace(/\/+$/, ''),
+    account: account.trim().toLowerCase()
+  }
+}
+
+/** 旧备份可以没有 groupId / port，读入后端口为空、分组为未分组。 */
 export function readVaultEntry(value: unknown): VaultEntry {
   if (!value || typeof value !== 'object') {
     throw new VaultFormatError('保险库条目无效')
@@ -72,6 +142,7 @@ export function readVaultEntry(value: unknown): VaultEntry {
     account: entry.account,
     password: entry.password,
     note: entry.note,
+    port: normalizePort(entry.port),
     groupId: typeof entry.groupId === 'string' ? entry.groupId : '',
     createdAt: entry.createdAt,
     updatedAt: entry.updatedAt
@@ -99,7 +170,7 @@ export function readVaultGroup(value: unknown): VaultGroup {
 }
 
 /**
- * 只搜网站名、网址、说明、账号，不搜密码。
+ * 只搜网站名、网址、端口、说明、账号，不搜密码。
  * groupFilter 为 all 时包含全部分组；空字符串只留未分组。
  */
 export function filterVaultEntries(entries: VaultEntry[], query: string, groupFilter = VAULT_FILTER_ALL): VaultEntry[] {
@@ -112,7 +183,7 @@ export function filterVaultEntries(entries: VaultEntry[], query: string, groupFi
     return inGroup.slice()
   }
   return inGroup.filter((entry) => {
-    const haystack = [entry.siteName, entry.url, entry.note, entry.account].join('\n').toLowerCase()
+    const haystack = [entry.siteName, entry.url, entry.port, entry.note, entry.account].join('\n').toLowerCase()
     return haystack.includes(needle)
   })
 }

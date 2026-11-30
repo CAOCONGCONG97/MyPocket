@@ -75,8 +75,11 @@ const vaultApi = {
     id: string
   ): Promise<{ ok: boolean; cancelled?: boolean; message?: string; status?: VaultStatus }> =>
     ipcRenderer.invoke('vault:remove', id),
-  copyField: (id: string, field: VaultCopyField): Promise<{ ok: boolean }> =>
+  copyField: (id: string, field: VaultCopyField): Promise<{ ok: boolean; clipboardClears?: boolean }> =>
     ipcRenderer.invoke('vault:copy', { id, field }),
+  openUrl: (id: string): Promise<{ ok: boolean; message?: string }> => ipcRenderer.invoke('vault:open-url', id),
+  generatePassword: (length: number, includeSymbols: boolean): Promise<{ password: string }> =>
+    ipcRenderer.invoke('vault:generate-password', { length, includeSymbols }),
   exportBackup: (): Promise<{
     ok: boolean
     cancelled?: boolean

@@ -14,6 +14,8 @@ export type VaultEntry = {
   account: string
   password: string
   note: string
+  /** 空字符串表示未填。只接受 1–65535。 */
+  port: string
   groupId: string
   createdAt: number
   updatedAt: number
@@ -26,6 +28,7 @@ export type VaultEntryInput = {
   account?: string
   password?: string
   note?: string
+  port?: string
   groupId?: string
 }
 
