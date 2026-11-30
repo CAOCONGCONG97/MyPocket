@@ -34,7 +34,6 @@ header:not(.hero) > div:first-child {
 }
 
 header .toolbar,
-.embed-bar,
 .home-actions,
 .cloud-actions {
   display: flex;
@@ -43,6 +42,17 @@ header .toolbar,
   justify-content: flex-end;
   gap: 6px;
   margin-left: auto;
+}
+
+.embed-bar {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  width: 100%;
+  margin-left: 0;
+  box-sizing: border-box;
 }
 
 header .toolbar button,
@@ -121,7 +131,7 @@ header .toolbar .idle-field input {
 
 .home-actions {
   margin-top: 12px;
-  justify-content: flex-start;
+  justify-content: flex-end;
 }
 
 .home-actions button {

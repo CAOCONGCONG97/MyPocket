@@ -1,6 +1,7 @@
 body {
   background: #eef2f6;
   color: var(--text-dark);
+  overflow-x: hidden;
 }
 
 .page {
@@ -137,6 +138,17 @@ button.entry-card strong {
 button.entry-card:hover {
   border-color: #93c5fd;
   background: #f8fbff;
+}
+
+#restBar {
+  width: 100vw;
+  margin-left: calc(50% - 50vw);
+  padding-right: 18px;
+  box-sizing: border-box;
+}
+
+#restBar[hidden] {
+  display: none;
 }
 
 .back-link {

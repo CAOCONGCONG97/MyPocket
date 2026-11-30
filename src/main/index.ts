@@ -518,6 +518,9 @@ async function bootstrap(): Promise<void> {
   ipcMain.handle('clipboard:open', () => {
     clipboardHistory?.open()
   })
+  ipcMain.handle('settings:open-rest', () => {
+    settingsWindow?.openRest()
+  })
 
   if (process.platform === 'darwin') {
     app.dock?.hide()

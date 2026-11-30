@@ -154,6 +154,7 @@ const api = {
   openVault: (): Promise<void> => ipcRenderer.invoke('vault:open'),
   openNotes: (): Promise<void> => ipcRenderer.invoke('notes:open'),
   openClipboard: (): Promise<void> => ipcRenderer.invoke('clipboard:open'),
+  openRestSettings: (): Promise<void> => ipcRenderer.invoke('settings:open-rest'),
   pocketSummary: (): Promise<{ restLabel: string; vaultUnlocked: boolean }> => ipcRenderer.invoke('pocket:summary'),
   cloudGet: (): Promise<{ serverUrl: string; hasToken: boolean; hasBackupPassword: boolean }> =>
     ipcRenderer.invoke('cloud:get'),

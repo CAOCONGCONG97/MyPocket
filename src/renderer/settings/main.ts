@@ -118,6 +118,17 @@ document.getElementById('backHome')?.addEventListener('click', () => {
   showHome()
 })
 
+document.getElementById('popRest')?.addEventListener('click', () => {
+  void window.remind.openRestSettings().then(() => {
+    showHome()
+  })
+})
+
+if (new URLSearchParams(window.location.search).get('view') === 'rest') {
+  document.getElementById('restBar')?.setAttribute('hidden', '')
+  showRestSettings()
+}
+
 document.getElementById('openBackup')?.addEventListener('click', () => {
   showBackup()
 })

@@ -18,7 +18,3 @@
   cursor: pointer;
   -webkit-app-region: no-drag;
 }
-
-.embed-bar #embed-pop {
-  margin-left: auto;
-}

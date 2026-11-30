@@ -79,6 +79,7 @@ function windowIconPath(): string | undefined {
 
 export class SettingsWindowController {
   private window: BrowserWindow | null = null
+  private restWindow: BrowserWindow | null = null
 
   constructor(private readonly preloadPath: string) {}
 
@@ -147,6 +148,45 @@ export class SettingsWindowController {
     if (this.window && !this.window.isDestroyed()) {
       this.window.close()
     }
+  }
+
+  /** 把休息设置弹出成独立窗口。主窗口里的「设置提醒」仍留在首页流程中。 */
+  openRest(): void {
+    if (this.restWindow && !this.restWindow.isDestroyed()) {
+      this.restWindow.show()
+      this.restWindow.focus()
+      return
+    }
+    this.restWindow = new BrowserWindow({
+      width: 520,
+      height: 720,
+      minWidth: 420,
+      minHeight: 480,
+      resizable: true,
+      minimizable: true,
+      maximizable: false,
+      title: '私人口袋 — 设置提醒',
+      show: false,
+      autoHideMenuBar: true,
+      backgroundColor: '#eef2f6',
+      icon: windowIconPath(),
+      webPreferences: {
+        preload: this.preloadPath,
+        contextIsolation: true,
+        nodeIntegration: false,
+        sandbox: false
+      }
+    })
+    this.restWindow.once('ready-to-show', () => this.restWindow?.show())
+    this.restWindow.on('closed', () => {
+      this.restWindow = null
+    })
+    const page = pageUrl('settings')
+    if (page.startsWith('http://') || page.startsWith('https://')) {
+      void this.restWindow.loadURL(`${page}?view=rest`)
+      return
+    }
+    void this.restWindow.loadFile(page, { query: { view: 'rest' } })
   }
 }
 
