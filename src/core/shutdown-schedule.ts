@@ -6,18 +6,21 @@
  */
 
 export type DailyShutdownDecision =
-  | { kind: 'noop' }
   | {
       kind: 'warn'
       remainingMs: number
       shutdownAtLabel: string
       slotKey: string
       deferred: boolean
+      /** 这一档提醒已被「知道了」确认，保持窗口关闭，但仍武装到点关机 */
+      silent?: boolean
+      clearStaleSkip?: boolean
     }
-  | { kind: 'hideWarn' }
-  | { kind: 'shutdown'; reason?: string; clearDeferred?: boolean }
-  | { kind: 'consumeSkipNext'; clearDeferred?: boolean }
-  | { kind: 'missedSlot'; slotKey: string }
+  | { kind: 'hideWarn'; clearStaleSkip?: boolean }
+  | { kind: 'shutdown'; reason?: string; clearDeferred?: boolean; clearStaleSkip?: boolean }
+  | { kind: 'consumeSkipNext'; clearDeferred?: boolean; clearStaleSkip?: boolean }
+  | { kind: 'missedSlot'; slotKey: string; clearStaleSkip?: boolean }
+  | { kind: 'noop'; clearStaleSkip?: boolean }
 
 export interface DailyShutdownInput {
   enabled: boolean
@@ -28,6 +31,14 @@ export interface DailyShutdownInput {
   /** YYYY-MM-DD；「当天取消」覆盖日 */
   cancelledDate: string
   skipNext: boolean
+  /**
+   * 「仅本次取消」对应的档期 YYYY-MM-DD@HH:mm。
+   * 空字符串表示旧数据：只作用于当前这一档，到点后消费。
+   * 与当前档期不一致时视为过期，不抑制新的一天。
+   */
+  skippedSlotKey: string
+  /** 用户已对这一档点过「知道了」 */
+  acknowledgedSlotKey: string
   deferredUntil: number
   /**
    * 本进程已「武装」的今日档期 key（通常在进入提前提醒窗口时写入）。
@@ -83,15 +94,24 @@ export function evaluateDailyShutdown(input: DailyShutdownInput): DailyShutdownD
     return { kind: 'noop' }
   }
 
+  const target = todayShutdownDate(now, input.shutdownTime)
+  const slotKey = target ? shutdownSlotKey(today, input.shutdownTime) : ''
+  if (input.skipNext && input.skippedSlotKey && slotKey && input.skippedSlotKey !== slotKey) {
+    const fresh = evaluateDailyShutdown({ ...input, skipNext: false, skippedSlotKey: '' })
+    return { ...fresh, clearStaleSkip: true }
+  }
+
   if (input.deferredUntil > input.nowMs) {
     const remainingMs = input.deferredUntil - input.nowMs
     const label = formatClockLabel(new Date(input.deferredUntil))
+    const slotKey = `defer:${input.deferredUntil}`
     return {
       kind: 'warn',
       remainingMs,
       shutdownAtLabel: label,
-      slotKey: `defer:${input.deferredUntil}`,
-      deferred: true
+      slotKey,
+      deferred: true,
+      silent: input.acknowledgedSlotKey === slotKey
     }
   }
 
@@ -106,17 +126,16 @@ export function evaluateDailyShutdown(input: DailyShutdownInput): DailyShutdownD
     }
   }
 
-  const target = todayShutdownDate(now, input.shutdownTime)
   if (!target) {
     return { kind: 'noop' }
   }
 
   const remainingMs = target.getTime() - input.nowMs
-  const slotKey = shutdownSlotKey(today, input.shutdownTime)
   const warnMs = Math.max(1, input.warnMinutes) * 60_000
+  const skipThisSlot = input.skipNext && (input.skippedSlotKey === '' || input.skippedSlotKey === slotKey)
 
   if (remainingMs <= 0) {
-    if (input.skipNext) {
+    if (skipThisSlot) {
       return { kind: 'consumeSkipNext' }
     }
     // 仅当本进程已进入过今日提醒窗口（或等价武装）才执行到点关机；
@@ -128,12 +147,16 @@ export function evaluateDailyShutdown(input: DailyShutdownInput): DailyShutdownD
   }
 
   if (remainingMs <= warnMs) {
+    if (skipThisSlot) {
+      return { kind: 'hideWarn' }
+    }
     return {
       kind: 'warn',
       remainingMs,
       shutdownAtLabel: formatClockLabel(target),
       slotKey,
-      deferred: false
+      deferred: false,
+      silent: input.acknowledgedSlotKey === slotKey
     }
   }
 

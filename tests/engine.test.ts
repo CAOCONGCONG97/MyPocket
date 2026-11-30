@@ -90,6 +90,46 @@ describe('RestEngine cumulative', () => {
     expect(engine.snapshot(120 * MIN).phase).toBe('resting')
   })
 
+  it('keeps fixed-mode active time when switching to cumulative during lock', () => {
+    const engine = new RestEngine(base, 0)
+    engine.tick(40 * MIN)
+    engine.pauseSession(40 * MIN)
+    engine.updateConfig({ ...base, triggerMode: 'cumulative' }, 50 * MIN)
+    expect(engine.snapshot(50 * MIN).phase).toBe('working')
+    expect(engine.snapshot(50 * MIN).workElapsedMs).toBe(40 * MIN)
+    engine.resumeSession(50 * MIN)
+    engine.tick(70 * MIN)
+    expect(engine.snapshot(70 * MIN).phase).toBe('resting')
+  })
+
+  it('keeps elapsed time when switching to cumulative while unlocked', () => {
+    const engine = new RestEngine(base, 0)
+    engine.tick(40 * MIN)
+    engine.updateConfig({ ...base, triggerMode: 'cumulative' }, 40 * MIN)
+    expect(engine.snapshot(40 * MIN).workElapsedMs).toBe(40 * MIN)
+    expect(engine.snapshot(40 * MIN).phase).toBe('working')
+  })
+
+  it('does not double count pauses when switching after several locks', () => {
+    const engine = new RestEngine(base, 0)
+    engine.tick(10 * MIN)
+    engine.pauseSession(10 * MIN)
+    engine.resumeSession(30 * MIN)
+    engine.pauseSession(50 * MIN)
+    engine.updateConfig({ ...base, triggerMode: 'cumulative' }, 70 * MIN)
+    expect(engine.snapshot(70 * MIN).workElapsedMs).toBe(30 * MIN)
+    expect(engine.snapshot(70 * MIN).phase).toBe('working')
+  })
+
+  it('carries cumulative time into fixed mode', () => {
+    const engine = new RestEngine({ ...base, triggerMode: 'cumulative' }, 0)
+    engine.tick(40 * MIN)
+    engine.updateConfig(base, 40 * MIN)
+    expect(engine.snapshot(40 * MIN).workElapsedMs).toBe(40 * MIN)
+    engine.tick(60 * MIN)
+    expect(engine.snapshot(60 * MIN).phase).toBe('resting')
+  })
+
   it('resets cumulative bank after continueWork', () => {
     const engine = new RestEngine(
       { triggerMode: 'cumulative', workMinutes: 1, restMinutes: 1, preRestWarnMinutes: 2 },

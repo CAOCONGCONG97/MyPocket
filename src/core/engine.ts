@@ -15,6 +15,10 @@ export class RestEngine {
   private workSegmentStartedAt = 0
   /** 累计模式：本段已确认累计的毫秒（暂停前结算） */
   private cumulativeBankedMs = 0
+  /** 固定模式：本段已经结束的暂停总时长，切换到累计时要扣掉 */
+  private pausedAccumulatedMs = 0
+  /** 当前这次暂停的开始时刻；未暂停为 0 */
+  private pauseStartedAt = 0
   /** 本段临时延长的毫秒（专注会话） */
   private workBonusMs = 0
   private restEndsAt = 0
@@ -56,7 +60,23 @@ export class RestEngine {
 
   updateConfig(config: EngineConfig, nowMs = Date.now()): void {
     this.lastNowMs = nowMs
-    this.config = normalizeConfig(config)
+    const next = normalizeConfig(config)
+    const previous = this.config.triggerMode
+    if (this.phase === 'working' && previous !== next.triggerMode) {
+      // 固定 → 累计：把已经发生的活跃时长记入累计，暂停中的时间不算。
+      // 累计 → 固定：把已累计时长折成墙钟起点，之后按固定间隔继续，锁屏仍计入。
+      if (previous === 'fixed' && next.triggerMode === 'cumulative') {
+        this.cumulativeBankedMs = this.fixedActiveMs(nowMs)
+        this.workSegmentStartedAt = nowMs
+        this.pausedAccumulatedMs = 0
+      } else if (previous === 'cumulative' && next.triggerMode === 'fixed') {
+        const elapsed = this.computeWorkElapsedMs(nowMs)
+        this.workSegmentStartedAt = nowMs - elapsed
+        this.cumulativeBankedMs = 0
+        this.pausedAccumulatedMs = 0
+      }
+    }
+    this.config = next
     if (this.phase === 'working' && !this.sessionPaused) {
       this.maybeTriggerRest(nowMs)
     }
@@ -95,6 +115,7 @@ export class RestEngine {
       this.cumulativeBankedMs += Math.max(0, nowMs - this.workSegmentStartedAt)
       this.workSegmentStartedAt = nowMs
     }
+    this.pauseStartedAt = nowMs
     this.sessionPaused = true
     this.emit(nowMs)
   }
@@ -113,6 +134,10 @@ export class RestEngine {
     }
     const wasPaused = this.sessionPaused
     this.sessionPaused = false
+    if (wasPaused && this.config.triggerMode === 'fixed') {
+      this.pausedAccumulatedMs += Math.max(0, nowMs - this.pauseStartedAt)
+    }
+    this.pauseStartedAt = 0
     if (this.config.triggerMode === 'fixed') {
       if (wasPaused && this.computeWorkElapsedMs(nowMs) >= this.effectiveWorkLimitMs()) {
         this.enterRest(nowMs)
@@ -174,6 +199,8 @@ export class RestEngine {
     this.phase = 'working'
     this.sessionPaused = false
     this.cumulativeBankedMs = 0
+    this.pausedAccumulatedMs = 0
+    this.pauseStartedAt = 0
     this.workBonusMs = 0
     this.workSegmentStartedAt = nowMs
     this.restEndsAt = 0
@@ -193,6 +220,12 @@ export class RestEngine {
     if (this.computeWorkElapsedMs(nowMs) >= this.effectiveWorkLimitMs()) {
       this.enterRest(nowMs)
     }
+  }
+
+  /** 固定模式下截至暂停点或当前时刻的活跃时长，不含锁屏/睡眠。 */
+  private fixedActiveMs(nowMs: number): number {
+    const end = this.sessionPaused ? this.pauseStartedAt : nowMs
+    return Math.max(0, end - this.workSegmentStartedAt - this.pausedAccumulatedMs)
   }
 
   private computeWorkElapsedMs(nowMs: number): number {

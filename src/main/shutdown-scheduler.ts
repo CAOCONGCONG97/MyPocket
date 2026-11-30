@@ -1,5 +1,5 @@
 import type { AppSettings, CancelShutdownScope } from '../core/types'
-import { evaluateDailyShutdown } from '../core/shutdown-schedule'
+import { evaluateDailyShutdown, shutdownSlotKey } from '../core/shutdown-schedule'
 import { localDateKey, updateSettings } from './settings-store'
 import { shutdownNow } from './platform'
 import { ShutdownToastController } from './shutdown-toast'
@@ -19,6 +19,8 @@ export class ShutdownScheduler {
   private armedSlotKey = ''
   /** 今日已判定为「启动过晚跳过」的 slot，避免每秒重复判定 */
   private missedSlotKey = ''
+  /** 用户点过「知道了」的档期；到点仍关机，只是不再弹出提醒 */
+  private acknowledgedSlotKey = ''
   private settings: AppSettings
 
   constructor(
@@ -38,6 +40,7 @@ export class ShutdownScheduler {
       this.armedSlotKey = ''
       this.missedSlotKey = ''
       this.warningShownForKey = ''
+      this.acknowledgedSlotKey = ''
     }
     this.settings = settings
   }
@@ -64,19 +67,32 @@ export class ShutdownScheduler {
       this.settings = updateSettings({
         shutdownCancelledDate: localDateKey(),
         shutdownSkipNext: false,
+        shutdownSkippedSlot: '',
         shutdownDeferredUntil: 0
       })
     } else {
       this.settings = updateSettings({
         shutdownSkipNext: true,
+        shutdownSkippedSlot: shutdownSlotKey(localDateKey(), this.settings.shutdownTime),
         shutdownDeferredUntil: 0
       })
     }
     this.toast.hide()
     this.overlays.setBelowShutdownToast(false)
     this.warningShownForKey = ''
+    this.acknowledgedSlotKey = ''
     this.armedSlotKey = ''
     return this.settings
+  }
+
+  /** 「知道了」只关掉当前档期的提醒，不取消到点关机。 */
+  dismissToast(): void {
+    const slotKey = this.warningShownForKey || this.armedSlotKey
+    if (slotKey) {
+      this.acknowledgedSlotKey = slotKey
+    }
+    this.toast.hide()
+    this.overlays.setBelowShutdownToast(false)
   }
 
   /** 密码校验后由主进程调用：推迟 N 分钟再关机 */
@@ -84,11 +100,13 @@ export class ShutdownScheduler {
     const until = nowMs + Math.max(1, minutes) * 60_000
     this.settings = updateSettings({
       shutdownDeferredUntil: until,
-      shutdownSkipNext: false
+      shutdownSkipNext: false,
+      shutdownSkippedSlot: ''
     })
     this.toast.hide()
     this.overlays.setBelowShutdownToast(false)
     this.warningShownForKey = ''
+    this.acknowledgedSlotKey = ''
     return this.settings
   }
 
@@ -100,9 +118,15 @@ export class ShutdownScheduler {
       warnMinutes: this.settings.shutdownWarnMinutes,
       cancelledDate: this.settings.shutdownCancelledDate,
       skipNext: this.settings.shutdownSkipNext,
+      skippedSlotKey: this.settings.shutdownSkippedSlot,
+      acknowledgedSlotKey: this.acknowledgedSlotKey,
       deferredUntil: this.settings.shutdownDeferredUntil,
       armedSlotKey: this.armedSlotKey
     })
+
+    if (decision.kind !== 'consumeSkipNext' && decision.clearStaleSkip) {
+      this.settings = updateSettings({ shutdownSkipNext: false, shutdownSkippedSlot: '' })
+    }
 
     switch (decision.kind) {
       case 'noop':
@@ -118,6 +142,11 @@ export class ShutdownScheduler {
         // 进入提前提醒窗口即武装：之后到点才允许真正关机
         if (!decision.deferred) {
           this.armedSlotKey = decision.slotKey
+        }
+        if (decision.silent) {
+          this.toast.hide()
+          this.overlays.setBelowShutdownToast(false)
+          return
         }
         const payload = {
           shutdownAtLabel: decision.shutdownAtLabel,
@@ -136,8 +165,10 @@ export class ShutdownScheduler {
       case 'consumeSkipNext': {
         this.settings = updateSettings({
           shutdownSkipNext: false,
+          shutdownSkippedSlot: '',
           ...(decision.clearDeferred ? { shutdownDeferredUntil: 0 } : {})
         })
+        this.acknowledgedSlotKey = ''
         this.toast.hide()
         this.overlays.setBelowShutdownToast(false)
         return

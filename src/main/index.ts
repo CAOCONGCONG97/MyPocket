@@ -300,6 +300,10 @@ function registerIpc(): void {
   })
 
   ipcMain.handle('shutdown:dismiss-toast', () => {
+    if (shutdownScheduler) {
+      shutdownScheduler.dismissToast()
+      return
+    }
     shutdownToast?.hide()
   })
 }

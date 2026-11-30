@@ -4,6 +4,7 @@ import { APP_DISPLAY_NAME } from '../shared/app-name'
 import type { NoteFilter, NoteInput, NoteRecord, NoteStatus } from '../shared/notes'
 import { isNoteStatus } from '../shared/notes'
 import { NoteStore } from './notes/note-store'
+import { notifyIfWindowOpen } from '../shared/window-refresh'
 
 function pageUrl(name: string): string {
   if (process.env.ELECTRON_RENDERER_URL) {
@@ -63,6 +64,14 @@ export class NotesController {
 
   replaceNotes(notes: NoteRecord[]): void {
     this.requireStore().replaceNotes(notes)
+    this.publishChanged()
+  }
+
+  private publishChanged(): void {
+    const win = this.mainWindow
+    notifyIfWindowOpen(Boolean(win && !win.isDestroyed()), () => {
+      win?.webContents.send('notes:changed')
+    })
   }
 
   private requireStore(): NoteStore {

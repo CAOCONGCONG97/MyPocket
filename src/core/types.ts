@@ -53,6 +53,8 @@ export interface AppSettings {
   shutdownCancelledDate: string
   /** 是否已取消「下一次」计划关机 */
   shutdownSkipNext: boolean
+  /** 被「仅本次取消」覆盖的档期，YYYY-MM-DD@HH:mm；空表示未标记 */
+  shutdownSkippedSlot: string
   /** 推迟关机至该时间戳（ms）；0 表示无推迟 */
   shutdownDeferredUntil: number
 }
@@ -69,6 +71,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   shutdownWarnMinutes: 5,
   shutdownCancelledDate: '',
   shutdownSkipNext: false,
+  shutdownSkippedSlot: '',
   shutdownDeferredUntil: 0
 }
 

@@ -310,4 +310,9 @@ async function removeNote(id: string): Promise<void> {
   await refresh()
 }
 
+window.notes.onChanged(() => {
+  closeEditor()
+  void refresh()
+})
+
 void refresh()

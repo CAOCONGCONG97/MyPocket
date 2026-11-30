@@ -45,6 +45,11 @@ const authenticatorApi = {
     ipcRenderer.on('ui:open-add-scan', listener)
     return () => ipcRenderer.removeListener('ui:open-add-scan', listener)
   },
+  onChanged: (handler: () => void): (() => void) => {
+    const listener = (): void => handler()
+    ipcRenderer.on('authenticator:changed', listener)
+    return () => ipcRenderer.removeListener('authenticator:changed', listener)
+  },
   onRegionScanDone: (
     handler: (payload: { ok: boolean; uri?: string; message?: string }) => void
   ): (() => void) => {
@@ -146,7 +151,12 @@ const notesApi = {
   remove: (
     id: string
   ): Promise<{ ok: boolean; cancelled?: boolean; message?: string; notes: NoteRecord[]; loadError: string | null }> =>
-    ipcRenderer.invoke('notes:remove', id)
+    ipcRenderer.invoke('notes:remove', id),
+  onChanged: (handler: () => void): (() => void) => {
+    const listener = (): void => handler()
+    ipcRenderer.on('notes:changed', listener)
+    return () => ipcRenderer.removeListener('notes:changed', listener)
+  }
 }
 
 const api = {
