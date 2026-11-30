@@ -227,6 +227,11 @@ const devboxApi = {
   clearAll: () => ipcRenderer.invoke('devbox:clear-all'),
   savePrefs: (prefs: import('../shared/devbox/session').DevboxPrefs) => ipcRenderer.invoke('devbox:prefs', prefs),
   openFile: (encoding: 'utf8' | 'latin1') => ipcRenderer.invoke('devbox:open-file', encoding),
+  md5: (text: string): Promise<string> => ipcRenderer.invoke('devbox:md5', text),
+  bcryptHash: (password: string): Promise<string> => ipcRenderer.invoke('devbox:bcrypt-hash', password),
+  bcryptVerify: (password: string, hash: string): Promise<boolean> => ipcRenderer.invoke('devbox:bcrypt-verify', password, hash),
+  cipher: (algorithm: 'aes' | 'des', direction: 'encrypt' | 'decrypt', text: string, key: string) =>
+    ipcRenderer.invoke('devbox:cipher', { algorithm, direction, text, key }),
   onState: (handler: (payload: { drafts: import('../shared/devbox/session').DevboxDrafts; prefs: import('../shared/devbox/session').DevboxPrefs }) => void) => {
     const listener = (_event: Electron.IpcRendererEvent, payload: { drafts: import('../shared/devbox/session').DevboxDrafts; prefs: import('../shared/devbox/session').DevboxPrefs }): void =>
       handler(payload)

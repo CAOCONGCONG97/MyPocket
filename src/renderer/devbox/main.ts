@@ -3,7 +3,11 @@ import '../shared/pocket.css'
 import '../shared/embed.css'
 import '../shared/toolbar.css'
 import { bindEmbedBar, embedBarHtml } from '../shared/embed'
-import { analyzeJson, confirmUnwrap, flattenTree, formatJson, minifyJson, valueAtPath } from '../../shared/devbox/json-view'
+import { analyzeJson, confirmUnwrap, escapeJsonLayer, formatJson, minifyJson, sortJson, type JsonNode } from '../../shared/devbox/json-view'
+import { json5ToStandard } from '../../shared/devbox/json5'
+import { jsonToJava } from '../../shared/devbox/java-entity'
+import { inspectJwt } from '../../shared/devbox/jwt'
+import { camelToSnake, decodeBase32, encodeBase32, fromMorse, fromUnicodeEscapes, newGuid, newUuid, propertiesToYaml, snakeToCamel, toMorse, toUnicodeEscapes, yamlEditorReport } from '../../shared/devbox/text-tools'
 import { diffJson, diffSummary, diffText, type TextRow } from '../../shared/devbox/diff'
 import { diffYaml } from '../../shared/devbox/yaml-diff'
 import { diffProperties } from '../../shared/devbox/properties'
@@ -22,7 +26,7 @@ import {
   encodeUrlComponent
 } from '../../shared/devbox/codec'
 import { limitMessage } from '../../shared/devbox/limits'
-import type { DevboxDrafts, DevboxPrefs, DevboxTab } from '../../shared/devbox/session'
+import type { DevboxDrafts, DevboxPrefs, DevboxTab, JsonTool } from '../../shared/devbox/session'
 
 type State = { drafts: DevboxDrafts; prefs: DevboxPrefs; diffCursor: number }
 const root = document.getElementById('app') as HTMLElement
@@ -48,36 +52,50 @@ function render(): void {
   root.innerHTML = `
     ${embedBarHtml()}
     <div class="tabs">
-      ${(['json', 'diff', 'stack', 'time', 'codec'] as DevboxTab[])
+      ${(['json', 'diff', 'codec', 'secret', 'time', 'stack'] as DevboxTab[])
         .map((tab) => `<button type="button" data-tab="${tab}" class="${drafts.tab === tab ? 'active' : ''}">${tabLabel(tab)}</button>`)
         .join('')}
       <button type="button" id="clear-all">清空全部</button>
     </div>
+    ${subtabs(drafts)}
     <section class="panel ${drafts.tab === 'json' ? 'active' : ''}" id="panel-json">
-      ${editor('json-input', drafts.jsonInput)}
-      <div class="actions">
-        <button type="button" id="json-format-2">2 空格</button>
-        <button type="button" id="json-format-4">4 空格</button>
-        <button type="button" id="json-minify">压缩</button>
-        <button type="button" id="json-unwrap">解一层转义</button>
-        <button type="button" id="json-restore">恢复原稿</button>
-        <button type="button" id="json-left">发送到对比左侧</button>
-        <button type="button" id="json-right">发送到对比右侧</button>
-        <button type="button" id="json-clear">清空</button>
-        <button type="button" id="undo">撤销清空</button>
-        <input id="json-search" type="text" placeholder="搜索字段或值" />
+      <div class="split">
+        <div>
+          ${editor(drafts.jsonTool === 'jwt' ? 'jwt-input' : 'json-input', drafts.jsonTool === 'jwt' ? drafts.jwtInput : drafts.jsonInput)}
+          <div class="actions">
+            <button type="button" id="json-format-2">2 空格</button>
+            <button type="button" id="json-format-4">4 空格</button>
+            <button type="button" id="json-minify">压缩</button>
+            <button type="button" id="json-escape">转成一层转义</button>
+            <button type="button" id="json-unwrap">解一层转义</button>
+            <button type="button" id="json-restore">恢复原稿</button>
+            <button type="button" id="json-sort">按键名排序</button>
+            <button type="button" id="json-json5">JSON5 转标准</button>
+            <button type="button" id="json-left">发送到对比左侧</button>
+            <button type="button" id="json-right">发送到对比右侧</button>
+            <button type="button" id="json-clear">清空</button>
+            <button type="button" id="undo">撤销清空</button>
+          </div>
+          <input id="json-search" type="text" placeholder="搜索字段名或值" />
+          <input id="jwt-secret" type="password" placeholder="JWT 密钥，留空则只解码" autocomplete="off" />
+          <p class="issue" id="json-issue"></p>
+        </div>
+        <div>
+          <div class="result" id="json-formatted"></div>
+          <div class="tree" id="json-tree"></div>
+        </div>
       </div>
-      <p class="issue" id="json-issue"></p>
-      <div class="result" id="json-formatted"></div>
-      <div class="tree" id="json-tree"></div>
     </section>
     <section class="panel ${drafts.tab === 'diff' ? 'active' : ''}" id="panel-diff">
       <div class="row">
         <select id="diff-mode">
-          <option value="text">纯文本</option>
+          <option value="text">文本对比</option>
+          <option value="code">代码对比</option>
           <option value="json">JSON</option>
           <option value="yaml">YAML</option>
           <option value="properties">properties</option>
+          <option value="yaml-edit">YAML 编辑</option>
+          <option value="props-yaml">Properties 转 YAML</option>
         </select>
         <label class="inline"><input id="only-changes" type="checkbox" />只看差异</label>
         <label class="inline"><input id="ignore-space" type="checkbox" />忽略空白</label>
@@ -128,7 +146,39 @@ function render(): void {
         <button type="button" id="codec-swap">交换</button>
         <button type="button" id="codec-copy">复制结果</button>
       </div>
+      <div class="actions">
+        <button type="button" id="do-base32-enc">Base32 编码</button>
+        <button type="button" id="do-base32-dec">Base32 解码</button>
+        <button type="button" id="do-md5">MD5</button>
+        <button type="button" id="do-unicode">中文转 Unicode</button>
+        <button type="button" id="do-unicode-back">Unicode 转中文</button>
+        <button type="button" id="do-camel">下划线转驼峰</button>
+        <button type="button" id="do-snake">驼峰转下划线</button>
+        <button type="button" id="do-morse">转摩斯</button>
+        <button type="button" id="do-morse-back">摩斯转回</button>
+        <button type="button" id="do-uuid">UUID</button>
+        <button type="button" id="do-guid">GUID</button>
+      </div>
       <div class="result" id="codec-result"></div>
+    </section>
+    <section class="panel ${drafts.tab === 'secret' ? 'active' : ''}" id="panel-secret">
+      ${editor('secret-input', '')}
+      <div class="row">
+        <input id="secret-key" type="password" placeholder="密钥只在这次计算里使用" autocomplete="off" />
+        <input id="secret-length" type="number" min="8" max="64" value="16" />
+        <label class="inline"><input id="secret-symbols" type="checkbox" checked />含符号</label>
+      </div>
+      <div class="actions">
+        <button type="button" id="do-password">生成密码</button>
+        <button type="button" id="do-bcrypt">Bcrypt 生成</button>
+        <button type="button" id="do-bcrypt-check">Bcrypt 校验</button>
+        <button type="button" id="do-aes-enc">AES 加密</button>
+        <button type="button" id="do-aes-dec">AES 解密</button>
+        <button type="button" id="do-des-enc">DES 加密</button>
+        <button type="button" id="do-des-dec">DES 解密</button>
+      </div>
+      <p class="issue">密码生成和密码库用同一套算法。Bcrypt 校验时，上面填明文，密钥框填已有哈希。AES/DES 密钥不会进入备份或日志。</p>
+      <div class="result" id="secret-result"></div>
     </section>
   `
   bind()
@@ -136,11 +186,40 @@ function render(): void {
 }
 
 function tabLabel(tab: DevboxTab): string {
-  if (tab === 'json') return 'JSON 查看'
-  if (tab === 'diff') return '差异对比'
-  if (tab === 'stack') return 'Java 异常栈'
-  if (tab === 'time') return '时间戳'
-  return '编码与转义'
+  if (tab === 'json') return 'JSON'
+  if (tab === 'diff') return '对比'
+  if (tab === 'stack') return '异常栈'
+  if (tab === 'time') return '时间'
+  if (tab === 'secret') return '密码'
+  return '编码'
+}
+
+function subtabs(drafts: DevboxDrafts): string {
+  if (drafts.tab === 'json') {
+    const tools: Array<[JsonTool, string]> = [
+      ['parse', '解析'],
+      ['escape', '压缩转义'],
+      ['edit', '编辑器'],
+      ['sort', '排序'],
+      ['json5', 'JSON5'],
+      ['view', '视图'],
+      ['java', 'Java 实体'],
+      ['jwt', 'JWT']
+    ]
+    return `<div class="tabs">${tools.map(([tool, label]) => `<button type="button" data-tool="${tool}" class="${drafts.jsonTool === tool ? 'active' : ''}">${label}</button>`).join('')}</div>`
+  }
+  if (drafts.tab === 'diff') {
+    return `<div class="tabs">
+      <button type="button" data-diff="text">文本对比</button>
+      <button type="button" data-diff="code">代码对比</button>
+      <button type="button" data-diff="json">JSON</button>
+      <button type="button" data-diff="yaml">YAML</button>
+      <button type="button" data-diff="properties">Properties</button>
+      <button type="button" data-diff="yaml-edit">YAML 编辑</button>
+      <button type="button" data-diff="props-yaml">Properties 转 YAML</button>
+    </div>`
+  }
+  return ''
 }
 
 function bind(): void {
@@ -150,6 +229,18 @@ function bind(): void {
       void patch({ tab: button.dataset.tab as DevboxTab })
     })
   })
+  root.querySelectorAll<HTMLButtonElement>('[data-tool]').forEach((button) => {
+    button.addEventListener('click', () => {
+      void patch({ tab: 'json', jsonTool: button.dataset.tool as JsonTool })
+    })
+  })
+  root.querySelectorAll<HTMLButtonElement>('[data-diff]').forEach((button) => {
+    button.addEventListener('click', () => {
+      const mode = button.dataset.diff as DevboxDrafts['diffMode']
+      void patch({ tab: 'diff', diffMode: mode, ignoreWhitespace: mode === 'code' })
+    })
+  })
+  bindText('jwt-input', 'jwtInput')
   bindText('json-input', 'jsonInput')
   bindText('diff-left', 'diffLeft')
   bindText('diff-right', 'diffRight')
@@ -165,6 +256,21 @@ function bind(): void {
   document.getElementById('json-minify')?.addEventListener('click', () => {
     const parsed = analyzeJson(state?.drafts.jsonInput ?? '')
     if (parsed.tree) void patch({ jsonInput: minifyJson(parsed.tree) })
+  })
+  document.getElementById('json-escape')?.addEventListener('click', () => {
+    const escaped = escapeJsonLayer(state?.drafts.jsonInput ?? '')
+    if (!escaped.ok) return setIssue(escaped.message)
+    void patch({ jsonOriginal: state?.drafts.jsonInput ?? '', jsonInput: escaped.text })
+  })
+  document.getElementById('json-sort')?.addEventListener('click', () => {
+    const parsed = analyzeJson(state?.drafts.jsonInput ?? '')
+    if (!parsed.tree) return setIssue(parsed.issues[0]?.message ?? '不是合法 JSON')
+    void patch({ jsonInput: formatJson(sortJson(parsed.tree), 2) })
+  })
+  document.getElementById('json-json5')?.addEventListener('click', () => {
+    const converted = json5ToStandard(state?.drafts.jsonInput ?? '')
+    if (!converted.ok) return setIssue(`第 ${converted.line} 行第 ${converted.column} 列 ${converted.message}`)
+    void patch({ jsonInput: converted.json })
   })
   document.getElementById('json-unwrap')?.addEventListener('click', () => {
     const current = state?.drafts.jsonInput ?? ''
@@ -196,6 +302,52 @@ function bind(): void {
   document.getElementById('copy-diff')?.addEventListener('click', () => copy(document.getElementById('diff-result')?.innerText ?? ''))
   document.getElementById('copy-summary')?.addEventListener('click', () => copy(document.getElementById('stack-result')?.innerText ?? ''))
   document.getElementById('codec-copy')?.addEventListener('click', () => copy(document.getElementById('codec-result')?.innerText ?? ''))
+  const showCodec = (text: string): void => {
+    const host = document.getElementById('codec-result')
+    if (host) host.textContent = text
+  }
+  document.getElementById('do-base32-enc')?.addEventListener('click', () => showCodec(encodeBase32(state?.drafts.codecInput ?? '')))
+  document.getElementById('do-base32-dec')?.addEventListener('click', () => {
+    const decoded = decodeBase32(state?.drafts.codecInput ?? '')
+    showCodec(decoded.ok ? decoded.text : decoded.message)
+  })
+  document.getElementById('do-md5')?.addEventListener('click', () => {
+    void window.devbox.md5(state?.drafts.codecInput ?? '').then(showCodec)
+  })
+  document.getElementById('do-unicode')?.addEventListener('click', () => showCodec(toUnicodeEscapes(state?.drafts.codecInput ?? '')))
+  document.getElementById('do-unicode-back')?.addEventListener('click', () => showCodec(fromUnicodeEscapes(state?.drafts.codecInput ?? '')))
+  document.getElementById('do-camel')?.addEventListener('click', () => showCodec(snakeToCamel(state?.drafts.codecInput ?? '')))
+  document.getElementById('do-snake')?.addEventListener('click', () => showCodec(camelToSnake(state?.drafts.codecInput ?? '')))
+  document.getElementById('do-morse')?.addEventListener('click', () => showCodec(toMorse(state?.drafts.codecInput ?? '')))
+  document.getElementById('do-morse-back')?.addEventListener('click', () => showCodec(fromMorse(state?.drafts.codecInput ?? '')))
+  document.getElementById('do-uuid')?.addEventListener('click', () => showCodec(newUuid()))
+  document.getElementById('do-guid')?.addEventListener('click', () => showCodec(newGuid()))
+  const showSecret = (text: string): void => {
+    const host = document.getElementById('secret-result')
+    if (host) host.textContent = text
+  }
+  document.getElementById('do-password')?.addEventListener('click', () => {
+    const length = Number((document.getElementById('secret-length') as HTMLInputElement).value)
+    const includeSymbols = (document.getElementById('secret-symbols') as HTMLInputElement).checked
+    void window.vault.generatePassword(length, includeSymbols).then((result) => showSecret(result.password))
+  })
+  document.getElementById('do-bcrypt')?.addEventListener('click', () => {
+    void window.devbox.bcryptHash((document.getElementById('secret-input') as HTMLTextAreaElement).value).then(showSecret)
+  })
+  document.getElementById('do-bcrypt-check')?.addEventListener('click', () => {
+    const password = (document.getElementById('secret-input') as HTMLTextAreaElement).value
+    const hash = (document.getElementById('secret-key') as HTMLInputElement).value
+    void window.devbox.bcryptVerify(password, hash).then((ok) => showSecret(ok ? '校验通过' : '校验不通过'))
+  })
+  const runCipher = (algorithm: 'aes' | 'des', direction: 'encrypt' | 'decrypt'): void => {
+    const text = (document.getElementById('secret-input') as HTMLTextAreaElement).value
+    const key = (document.getElementById('secret-key') as HTMLInputElement).value
+    void window.devbox.cipher(algorithm, direction, text, key).then((result) => showSecret('text' in result ? result.text : 'cipher' in result ? result.cipher : result.error))
+  }
+  document.getElementById('do-aes-enc')?.addEventListener('click', () => runCipher('aes', 'encrypt'))
+  document.getElementById('do-aes-dec')?.addEventListener('click', () => runCipher('aes', 'decrypt'))
+  document.getElementById('do-des-enc')?.addEventListener('click', () => runCipher('des', 'encrypt'))
+  document.getElementById('do-des-dec')?.addEventListener('click', () => runCipher('des', 'decrypt'))
   document.getElementById('save-prefixes')?.addEventListener('click', () => {
     const prefixes = (document.getElementById('prefixes') as HTMLInputElement).value.split(/[,，\s]+/)
     void window.devbox.savePrefs({ ...state?.prefs, packagePrefixes: prefixes }).then((prefs) => {
@@ -271,9 +423,9 @@ async function patch(partial: Partial<DevboxDrafts>): Promise<void> {
 
 function applyDrafts(drafts: DevboxDrafts): void {
   if (!state) return
-  const sameTab = state.drafts.tab === drafts.tab
+  const sameView = state.drafts.tab === drafts.tab && state.drafts.jsonTool === drafts.jsonTool
   state.drafts = drafts
-  if (!sameTab) render()
+  if (!sameView) render()
   else paint()
 }
 
@@ -304,14 +456,66 @@ function paintJson(): void {
     tree.textContent = parsed.candidates.map((item, index) => `候选 ${index + 1}：${item.preview}`).join('\n')
     return
   }
+  const tool = state.drafts.jsonTool
+  if (tool === 'java') {
+    formatted.textContent = jsonToJava(parsed.tree)
+    tree.textContent = ''
+    return
+  }
+  if (tool === 'jwt') {
+    const secret = (document.getElementById('jwt-secret') as HTMLInputElement | null)?.value ?? ''
+    void inspectJwt(state.drafts.jwtInput, secret).then((view) => {
+      if ('error' in view) {
+        formatted.textContent = view.error
+        return
+      }
+      formatted.textContent = `${view.note}\n算法 ${view.algorithm}\n\nheader\n${view.header}\n\npayload\n${view.payload}`
+    })
+    tree.textContent = ''
+    return
+  }
   formatted.textContent = formatJson(parsed.tree, 2)
   const query = (document.getElementById('json-search') as HTMLInputElement | null)?.value ?? ''
-  tree.textContent = flattenTree(parsed.tree, query).map((row) => `${'  '.repeat(row.depth)}${row.path}  ${row.label}`).join('\n')
-  tree.onclick = () => {
-    const path = window.prompt('要复制的路径', '$')
-    if (!path || !parsed.tree) return
-    copy(path === '$' ? minifyJson(parsed.tree) : valueAtPath(parsed.tree, path) ?? path)
+  tree.innerHTML = renderColorTree(parsed.tree, '', query, !collapsed.has('$'))
+  tree.querySelectorAll<HTMLButtonElement>('[data-toggle]').forEach((button) => {
+    button.addEventListener('click', () => {
+      const path = button.dataset.toggle ?? '$'
+      if (collapsed.has(path)) collapsed.delete(path)
+      else collapsed.add(path)
+      paintJson()
+    })
+  })
+  tree.querySelectorAll<HTMLButtonElement>('[data-copy]').forEach((button) => {
+    button.addEventListener('click', () => copy(button.dataset.copy ?? '$'))
+  })
+}
+
+const collapsed = new Set<string>()
+
+function renderColorTree(node: JsonNode, path: string, query: string, open: boolean): string {
+  const here = path || '$'
+  const matched = !query || here.toLowerCase().includes(query.toLowerCase()) || describe(node).toLowerCase().includes(query.toLowerCase())
+  if (!matched && node.kind !== 'object' && node.kind !== 'array') return ''
+  if (node.kind === 'object' || node.kind === 'array') {
+    const children = node.kind === 'object'
+      ? node.entries.map((entry) => renderColorTree(entry.value, joinPath(path, entry.key), query, !collapsed.has(joinPath(path, entry.key))))
+      : node.items.map((item, index) => renderColorTree(item, `${path}[${index}]`, query, !collapsed.has(`${path}[${index}]`)))
+    return `<div class="node"><button type="button" class="tw" data-toggle="${here}">${open ? '▾' : '▸'}</button><button type="button" class="path" data-copy="${here}">${escapeHtml(here)}</button>${open ? children.join('') : ''}</div>`
   }
+  return `<div class="node"><button type="button" class="path" data-copy="${here}">${escapeHtml(here)}</button> <span class="j-${node.kind}">${escapeHtml(describe(node))}</span></div>`
+}
+
+function joinPath(path: string, key: string): string {
+  return /^[A-Za-z_][A-Za-z0-9_]*$/.test(key) ? `${path}${path ? '.' : ''}${key}` : `${path}["${key.replace(/"/g, '\\"')}"]`
+}
+
+function describe(node: JsonNode): string {
+  if (node.kind === 'string') return JSON.stringify(node.value)
+  if (node.kind === 'number') return node.literal
+  if (node.kind === 'boolean') return node.value ? 'true' : 'false'
+  if (node.kind === 'null') return 'null'
+  if (node.kind === 'array') return `数组 ${node.items.length}`
+  return `对象 ${node.entries.length}`
 }
 
 function format(spaces: 2 | 4): void {
@@ -333,8 +537,17 @@ function paintDiff(): void {
   const host = document.getElementById('diff-result')
   if (!host || !state || state.drafts.tab !== 'diff') return
   const rules = state.drafts.diffIgnore.split(/[,，\n]/)
-  if (state.drafts.diffMode === 'text') {
-    const outcome = diffText(state.drafts.diffLeft, state.drafts.diffRight, state.drafts.ignoreWhitespace)
+  if (state.drafts.diffMode === 'yaml-edit') {
+    const report = yamlEditorReport(state.drafts.diffLeft)
+    host.textContent = report.message
+    return
+  }
+  if (state.drafts.diffMode === 'props-yaml') {
+    host.textContent = propertiesToYaml(state.drafts.diffLeft)
+    return
+  }
+  if (state.drafts.diffMode === 'text' || state.drafts.diffMode === 'code') {
+    const outcome = diffText(state.drafts.diffLeft, state.drafts.diffRight, state.drafts.diffMode === 'code' || state.drafts.ignoreWhitespace)
     host.innerHTML = outcome.ok && outcome.mode === 'text' ? renderRows(outcome.rows.filter((row) => !state?.drafts.onlyChanges || row.kind !== 'equal')) : escapeHtml(outcome.ok ? '' : outcome.message)
     return
   }
@@ -453,6 +666,15 @@ declare global {
       clearAll: () => Promise<DevboxDrafts>
       savePrefs: (prefs: DevboxPrefs) => Promise<DevboxPrefs>
       openFile: (encoding: 'utf8' | 'latin1') => Promise<{ ok: true; text: string } | { ok: false; message: string }>
+      md5: (text: string) => Promise<string>
+      bcryptHash: (password: string) => Promise<string>
+      bcryptVerify: (password: string, hash: string) => Promise<boolean>
+      cipher: (
+        algorithm: 'aes' | 'des',
+        direction: 'encrypt' | 'decrypt',
+        text: string,
+        key: string
+      ) => Promise<{ cipher: string } | { text: string } | { error: string }>
       onState: (handler: (payload: { drafts: DevboxDrafts; prefs: DevboxPrefs }) => void) => () => void
     }
   }

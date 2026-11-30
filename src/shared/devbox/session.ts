@@ -1,12 +1,15 @@
-export type DevboxTab = 'json' | 'diff' | 'stack' | 'time' | 'codec'
+export type DevboxTab = 'json' | 'diff' | 'stack' | 'time' | 'codec' | 'secret'
+export type JsonTool = 'parse' | 'escape' | 'edit' | 'sort' | 'json5' | 'view' | 'java' | 'jwt'
 
 export type DevboxDrafts = {
   tab: DevboxTab
+  jsonTool: JsonTool
   jsonInput: string
   jsonOriginal: string
+  jwtInput: string
   diffLeft: string
   diffRight: string
-  diffMode: 'text' | 'json' | 'yaml' | 'properties'
+  diffMode: 'text' | 'code' | 'json' | 'yaml' | 'properties' | 'yaml-edit' | 'props-yaml'
   diffIgnore: string
   ignoreWhitespace: boolean
   onlyChanges: boolean
@@ -19,8 +22,10 @@ export type DevboxDrafts = {
 
 export const EMPTY_DRAFTS: DevboxDrafts = {
   tab: 'json',
+  jsonTool: 'parse',
   jsonInput: '',
   jsonOriginal: '',
+  jwtInput: '',
   diffLeft: '',
   diffRight: '',
   diffMode: 'text',

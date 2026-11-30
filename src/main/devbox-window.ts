@@ -4,6 +4,7 @@ import { dirname, join } from 'node:path'
 import { APP_DISPLAY_NAME } from '../shared/app-name'
 import { decodeFileBuffer } from '../shared/devbox/properties'
 import { limitMessage } from '../shared/devbox/limits'
+import { bcryptHash, bcryptVerify, decryptLocal, encryptLocal, md5Hex } from '../shared/devbox/local-crypto'
 import { DEFAULT_PREFS, DevboxSession, devboxMeta, sanitizePrefs, serializePrefs, type DevboxDrafts, type DevboxPrefs } from '../shared/devbox/session'
 import { bindSessionHooks } from './platform'
 
@@ -143,6 +144,22 @@ export class DevboxController {
         return { ok: false, message: '读不到这个文件' }
       }
     })
+    ipcMain.handle('devbox:md5', (_event, text: string) => md5Hex(text))
+    ipcMain.handle('devbox:bcrypt-hash', (_event, password: string) => bcryptHash(password))
+    ipcMain.handle('devbox:bcrypt-verify', (_event, password: string, hash: string) => bcryptVerify(password, hash))
+    ipcMain.handle(
+      'devbox:cipher',
+      (_event, payload: { algorithm: 'aes' | 'des'; direction: 'encrypt' | 'decrypt'; text: string; key: string }) => {
+        const started = Date.now()
+        const result = payload.direction === 'encrypt'
+          ? encryptLocal(payload.algorithm, payload.text ?? '', payload.key ?? '')
+          : decryptLocal(payload.algorithm, payload.text ?? '', payload.key ?? '')
+        if ('error' in result) {
+          console.info('[devbox]', devboxMeta(payload.algorithm, 'CipherError', Date.now() - started))
+        }
+        return result
+      }
+    )
     ipcMain.handle('devbox:save-file', async (_event, text: string) => {
       const picked = await dialog.showSaveDialog({ title: '另存结果', defaultPath: '私人口袋-工具箱.txt' })
       if (picked.canceled || !picked.filePath) return { ok: false, message: '已取消' }
