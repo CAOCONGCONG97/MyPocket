@@ -5,12 +5,12 @@ export type JsonSpan = { line: number; column: number; index: number }
 export type JsonNode =
   | { kind: 'object'; entries: JsonEntry[]; span: JsonSpan }
   | { kind: 'array'; items: JsonNode[]; span: JsonSpan }
-  | { kind: 'string'; value: string; span: JsonSpan }
+  | { kind: 'string'; value: string; raw: string; span: JsonSpan }
   | { kind: 'number'; literal: string; span: JsonSpan }
   | { kind: 'boolean'; value: boolean; span: JsonSpan }
   | { kind: 'null'; span: JsonSpan }
 
-export type JsonEntry = { key: string; keySpan: JsonSpan; value: JsonNode }
+export type JsonEntry = { key: string; keyRaw: string; keySpan: JsonSpan; value: JsonNode }
 
 export type JsonIssue = { message: string; line: number; column: number; index: number }
 
@@ -70,7 +70,7 @@ function skipSpace(cursor: Cursor): void {
   }
 }
 
-function parseString(cursor: Cursor): { value: string; span: JsonSpan } | JsonIssue {
+function parseString(cursor: Cursor): { value: string; raw: string; span: JsonSpan } | JsonIssue {
   const span = cursor.span()
   if (cursor.bump() !== '"') {
     return cursor.issue('字符串应以双引号开始', span)
@@ -79,7 +79,7 @@ function parseString(cursor: Cursor): { value: string; span: JsonSpan } | JsonIs
   while (!cursor.done) {
     const char = cursor.bump()
     if (char === '"') {
-      return { value, span }
+      return { value, raw: cursor.text.slice(span.index, cursor.index), span }
     }
     if (char === '\\') {
       const escaped = cursor.bump()
@@ -118,7 +118,7 @@ function parseString(cursor: Cursor): { value: string; span: JsonSpan } | JsonIs
   return cursor.issue('字符串没有结束', span)
 }
 
-function isIssue(value: { value: string; span: JsonSpan } | JsonIssue): value is JsonIssue {
+function isIssue(value: { value: string; raw: string; span: JsonSpan } | JsonIssue): value is JsonIssue {
   return 'message' in value
 }
 
@@ -182,7 +182,7 @@ function parseValue(cursor: Cursor, issues: JsonIssue[]): JsonNode | null {
       return null
     }
     cursor.nodes += 1
-    return { kind: 'string', value: parsed.value, span: parsed.span }
+    return { kind: 'string', value: parsed.value, raw: parsed.raw, span: parsed.span }
   }
   if (char === '-' || /[0-9]/.test(char)) {
     const parsed = parseNumber(cursor)
@@ -255,7 +255,7 @@ function parseObject(cursor: Cursor, issues: JsonIssue[]): JsonNode | null {
     if (!value || issues.length > 0) {
       return null
     }
-    entries.push({ key: keyParsed.value, keySpan: keyParsed.span, value })
+    entries.push({ key: keyParsed.value, keyRaw: keyParsed.raw, keySpan: keyParsed.span, value })
     skipSpace(cursor)
     if (cursor.peek() === ',') {
       cursor.bump()
@@ -402,7 +402,7 @@ function pathKey(key: string): string {
   return `["${key.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"]`
 }
 
-export function formatJson(node: JsonNode, spaces: 2 | 4): string {
+export function formatJson(node: JsonNode, spaces: 2 | 4, keepEscapes = false): string {
   const gap = ' '.repeat(spaces)
   const write = (current: JsonNode, depth: number): string => {
     if (current.kind === 'object') {
@@ -410,7 +410,7 @@ export function formatJson(node: JsonNode, spaces: 2 | 4): string {
         return '{}'
       }
       const body = current.entries
-        .map((entry) => `${gap.repeat(depth + 1)}${JSON.stringify(entry.key)}: ${write(entry.value, depth + 1)}`)
+        .map((entry) => `${gap.repeat(depth + 1)}${keepEscapes ? entry.keyRaw : JSON.stringify(entry.key)}: ${write(entry.value, depth + 1)}`)
         .join(',\n')
       return `{\n${body}\n${gap.repeat(depth)}}`
     }
@@ -422,7 +422,7 @@ export function formatJson(node: JsonNode, spaces: 2 | 4): string {
       return `[\n${body}\n${gap.repeat(depth)}]`
     }
     if (current.kind === 'string') {
-      return JSON.stringify(current.value)
+      return keepEscapes ? current.raw : JSON.stringify(current.value)
     }
     if (current.kind === 'number') {
       return current.literal
@@ -435,16 +435,16 @@ export function formatJson(node: JsonNode, spaces: 2 | 4): string {
   return write(node, 0)
 }
 
-export function minifyJson(node: JsonNode): string {
+export function minifyJson(node: JsonNode, keepEscapes = false): string {
   const write = (current: JsonNode): string => {
     if (current.kind === 'object') {
-      return `{${current.entries.map((entry) => `${JSON.stringify(entry.key)}:${write(entry.value)}`).join(',')}}`
+      return `{${current.entries.map((entry) => `${keepEscapes ? entry.keyRaw : JSON.stringify(entry.key)}:${write(entry.value)}`).join(',')}}`
     }
     if (current.kind === 'array') {
       return `[${current.items.map((item) => write(item)).join(',')}]`
     }
     if (current.kind === 'string') {
-      return JSON.stringify(current.value)
+      return keepEscapes ? current.raw : JSON.stringify(current.value)
     }
     if (current.kind === 'number') {
       return current.literal
@@ -668,4 +668,152 @@ export function escapeJsonLayer(text: string): { ok: true; text: string } | { ok
     return { ok: false, message: issue ? `第 ${issue.line} 行第 ${issue.column} 列 ${issue.message}` : '不是合法 JSON' }
   }
   return { ok: true, text: JSON.stringify(minifyJson(parsed.node)) }
+}
+
+export type JsonDocumentOptions = {
+  keepEscapes: boolean
+  query: string
+  current: number
+  collapsed: ReadonlySet<string>
+}
+
+type RenderCtx = JsonDocumentOptions & { hit: number }
+
+/** 右栏按格式化 JSON 排版。路径只放在 title 里，折叠后给出条目数。 */
+export function renderJsonDocument(node: JsonNode, options: JsonDocumentOptions): { html: string; hits: number } {
+  const ctx: RenderCtx = { ...options, hit: 0 }
+  return { html: renderValue(node, '$', 0, ctx, '', ''), hits: ctx.hit }
+}
+
+/** 搜索时展开包含命中的对象和数组，否则右侧高亮落在折叠里看不见。 */
+export function openMatchedPaths(node: JsonNode, query: string, collapsed: Set<string>): void {
+  const needle = query.trim().toLowerCase()
+  if (!needle) return
+  const visit = (current: JsonNode, path: string): boolean => {
+    let found = textOf(current).toLowerCase().includes(needle)
+    if (current.kind === 'object') {
+      for (const entry of current.entries) {
+        if (entry.keyRaw.toLowerCase().includes(needle) || entry.key.toLowerCase().includes(needle)) found = true
+        if (visit(entry.value, childPath(path, entry.key))) found = true
+      }
+    }
+    if (current.kind === 'array') {
+      current.items.forEach((item, index) => {
+        if (visit(item, `${path}[${index}]`)) found = true
+      })
+    }
+    if (found) collapsed.delete(path)
+    return found
+  }
+  visit(node, '$')
+}
+
+function textOf(node: JsonNode): string {
+  if (node.kind === 'string') return `${node.value}\n${node.raw}`
+  if (node.kind === 'number') return node.literal
+  if (node.kind === 'boolean') return node.value ? 'true' : 'false'
+  if (node.kind === 'null') return 'null'
+  return ''
+}
+
+export function containerPaths(node: JsonNode): string[] {
+  const paths: string[] = []
+  const visit = (current: JsonNode, path: string): void => {
+    if (current.kind !== 'object' && current.kind !== 'array') return
+    paths.push(path)
+    if (current.kind === 'object') {
+      for (const entry of current.entries) visit(entry.value, childPath(path, entry.key))
+    } else {
+      current.items.forEach((item, index) => visit(item, `${path}[${index}]`))
+    }
+  }
+  visit(node, '$')
+  return paths
+}
+
+function renderValue(node: JsonNode, path: string, depth: number, ctx: RenderCtx, lead: string, trailing: string): string {
+  if (node.kind === 'object' || node.kind === 'array') {
+    const count = node.kind === 'object' ? node.entries.length : node.items.length
+    const open = node.kind === 'object' ? '{' : '['
+    const close = node.kind === 'object' ? '}' : ']'
+    const folded = ctx.collapsed.has(path)
+    const button = `<button type="button" class="fold" data-toggle="${escapeHtml(path)}" title="${folded ? '展开' : '折叠'}">${folded ? '⊕' : '⊖'}</button>`
+    if (folded) {
+      return row(depth, `${lead}${button}<span class="punct">${open}</span><span class="j-count">${count}</span><span class="punct">${close}</span>${trailing}`)
+    }
+    const lines = [row(depth, `${lead}${button}<span class="punct">${open}</span>`)]
+    if (node.kind === 'object') {
+      node.entries.forEach((entry, index) => {
+        const child = childPath(path, entry.key)
+        const keyText = ctx.keepEscapes ? entry.keyRaw : JSON.stringify(entry.key)
+        const keyHtml = token('j-key', child, entry.key, entry.keySpan.index, entry.keySpan.index + entry.keyRaw.length, paintText(keyText, ctx))
+        const comma = index < node.entries.length - 1 ? '<span class="punct">,</span>' : ''
+        lines.push(renderValue(entry.value, child, depth + 1, ctx, `${keyHtml}<span class="punct">: </span>`, comma))
+      })
+    } else {
+      node.items.forEach((item, index) => {
+        const comma = index < node.items.length - 1 ? '<span class="punct">,</span>' : ''
+        lines.push(renderValue(item, `${path}[${index}]`, depth + 1, ctx, '', comma))
+      })
+    }
+    lines.push(row(depth, `<span class="punct">${close}</span>${trailing}`))
+    return lines.join('')
+  }
+  return row(depth, `${lead}${scalar(node, path, ctx)}${trailing}`)
+}
+
+function scalar(node: JsonNode, path: string, ctx: RenderCtx): string {
+  if (node.kind === 'string') {
+    const text = ctx.keepEscapes ? node.raw : JSON.stringify(node.value)
+    return token('j-string', path, node.value, node.span.index, node.span.index + node.raw.length, paintText(text, ctx))
+  }
+  if (node.kind === 'number') {
+    return token('j-number', path, node.literal, node.span.index, node.span.index + node.literal.length, paintText(node.literal, ctx))
+  }
+  if (node.kind === 'boolean') {
+    const text = node.value ? 'true' : 'false'
+    return token('j-boolean', path, text, node.span.index, node.span.index + text.length, paintText(text, ctx))
+  }
+  if (node.kind === 'null') {
+    return token('j-null', path, 'null', node.span.index, node.span.index + 4, paintText('null', ctx))
+  }
+  return ''
+}
+
+function token(role: string, path: string, copy: string, start: number, end: number, inner: string): string {
+  return `<span class="tok ${role}" title="${escapeHtml(path)}" data-path="${escapeHtml(path)}" data-copy="${escapeHtml(copy)}" data-start="${start}" data-end="${end}">${inner}</span>`
+}
+
+function paintText(text: string, ctx: RenderCtx): string {
+  const needle = ctx.query.trim()
+  if (!needle) return escapeHtml(text)
+  const lower = text.toLowerCase()
+  const target = needle.toLowerCase()
+  let html = ''
+  let from = 0
+  while (from < text.length) {
+    const at = lower.indexOf(target, from)
+    if (at < 0) {
+      html += escapeHtml(text.slice(from))
+      break
+    }
+    const current = ctx.hit === ctx.current ? ' class="current"' : ''
+    ctx.hit += 1
+    html += `${escapeHtml(text.slice(from, at))}<mark${current}>${escapeHtml(text.slice(at, at + target.length))}</mark>`
+    from = at + target.length
+  }
+  return html
+}
+
+function row(depth: number, inner: string): string {
+  return `<div class="jrow" style="padding-left:${depth * 16}px">${inner}</div>`
+}
+
+function childPath(path: string, key: string): string {
+  if (/^[A-Za-z_][A-Za-z0-9_]*$/.test(key)) return `${path}.${key}`
+  return `${path}["${key.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"]`
+}
+
+function escapeHtml(text: string): string {
+  return text.replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char] ?? char)
 }
