@@ -1,0 +1,467 @@
+import './style.css'
+import '../shared/pocket.css'
+import '../shared/embed.css'
+import '../shared/toolbar.css'
+import { bindEmbedBar, embedBarHtml } from '../shared/embed'
+import { analyzeJson, confirmUnwrap, flattenTree, formatJson, minifyJson, valueAtPath } from '../../shared/devbox/json-view'
+import { diffJson, diffSummary, diffText, type TextRow } from '../../shared/devbox/diff'
+import { diffYaml } from '../../shared/devbox/yaml-diff'
+import { diffProperties } from '../../shared/devbox/properties'
+import { frameCopy, locateBusinessFrame, parseJavaStack, stackSummary } from '../../shared/devbox/java-stack'
+import { convertUnix, localToUtc } from '../../shared/devbox/timestamp'
+import {
+  decodeBase64,
+  decodeForm,
+  decodeJavaString,
+  decodeJsonString,
+  decodeUrlComponent,
+  encodeBase64,
+  encodeForm,
+  encodeJavaString,
+  encodeJsonString,
+  encodeUrlComponent
+} from '../../shared/devbox/codec'
+import { limitMessage } from '../../shared/devbox/limits'
+import type { DevboxDrafts, DevboxPrefs, DevboxTab } from '../../shared/devbox/session'
+
+type State = { drafts: DevboxDrafts; prefs: DevboxPrefs; diffCursor: number }
+const root = document.getElementById('app') as HTMLElement
+let state: State | null = null
+
+function lines(text: string): string {
+  const count = Math.max(1, text.split('\n').length)
+  return Array.from({ length: count }, (_item, index) => String(index + 1)).join('\n')
+}
+
+function editor(id: string, value: string): string {
+  return `<div class="editor"><pre class="gutter">${lines(value)}</pre><textarea id="${id}">${escapeHtml(value)}</textarea></div>`
+}
+
+function escapeHtml(text: string): string {
+  return text.replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char] ?? char)
+}
+
+function render(): void {
+  if (!state) return
+  const drafts = state.drafts
+  root.style.setProperty('--devbox-font', `${state.prefs.fontSize}px`)
+  root.innerHTML = `
+    ${embedBarHtml()}
+    <div class="tabs">
+      ${(['json', 'diff', 'stack', 'time', 'codec'] as DevboxTab[])
+        .map((tab) => `<button type="button" data-tab="${tab}" class="${drafts.tab === tab ? 'active' : ''}">${tabLabel(tab)}</button>`)
+        .join('')}
+      <button type="button" id="clear-all">清空全部</button>
+    </div>
+    <section class="panel ${drafts.tab === 'json' ? 'active' : ''}" id="panel-json">
+      ${editor('json-input', drafts.jsonInput)}
+      <div class="actions">
+        <button type="button" id="json-format-2">2 空格</button>
+        <button type="button" id="json-format-4">4 空格</button>
+        <button type="button" id="json-minify">压缩</button>
+        <button type="button" id="json-unwrap">解一层转义</button>
+        <button type="button" id="json-restore">恢复原稿</button>
+        <button type="button" id="json-left">发送到对比左侧</button>
+        <button type="button" id="json-right">发送到对比右侧</button>
+        <button type="button" id="json-clear">清空</button>
+        <button type="button" id="undo">撤销清空</button>
+        <input id="json-search" type="text" placeholder="搜索字段或值" />
+      </div>
+      <p class="issue" id="json-issue"></p>
+      <div class="tree" id="json-tree"></div>
+    </section>
+    <section class="panel ${drafts.tab === 'diff' ? 'active' : ''}" id="panel-diff">
+      <div class="row">
+        <select id="diff-mode">
+          <option value="text">纯文本</option>
+          <option value="json">JSON</option>
+          <option value="yaml">YAML</option>
+          <option value="properties">properties</option>
+        </select>
+        <label class="inline"><input id="only-changes" type="checkbox" />只看差异</label>
+        <label class="inline"><input id="ignore-space" type="checkbox" />忽略空白</label>
+        <button type="button" id="swap">互换</button>
+        <button type="button" id="prev-diff">上一处</button>
+        <button type="button" id="next-diff">下一处</button>
+        <button type="button" id="copy-diff">复制差异摘要</button>
+      </div>
+      <div class="split">
+        <div>${editor('diff-left', drafts.diffLeft)}<div class="actions"><button type="button" data-file="diffLeft">打开</button><button type="button" data-clear="diffLeft">清空</button></div></div>
+        <div>${editor('diff-right', drafts.diffRight)}<div class="actions"><button type="button" data-file="diffRight">打开</button><button type="button" data-clear="diffRight">清空</button></div></div>
+      </div>
+      <input id="diff-ignore" type="text" placeholder="忽略路径，例如 data.orders[*].updatedAt" value="${escapeHtml(drafts.diffIgnore)}" />
+      <div class="result" id="diff-result"></div>
+    </section>
+    <section class="panel ${drafts.tab === 'stack' ? 'active' : ''}" id="panel-stack">
+      ${editor('stack-input', drafts.stackInput)}
+      <div class="row">
+        <input id="prefixes" type="text" placeholder="业务包前缀，逗号分隔" value="${escapeHtml(state.prefs.packagePrefixes.join(', '))}" />
+        <button type="button" id="save-prefixes">记住前缀</button>
+        <button type="button" id="copy-summary">复制摘要</button>
+      </div>
+      <div class="result" id="stack-result"></div>
+    </section>
+    <section class="panel ${drafts.tab === 'time' ? 'active' : ''}" id="panel-time">
+      <div class="row">
+        <input id="time-input" type="text" value="${escapeHtml(drafts.timeInput)}" placeholder="时间戳或日期" />
+        <select id="time-unit"><option value="auto">自动</option><option value="seconds">秒</option><option value="milliseconds">毫秒</option></select>
+        <input id="time-zone" type="text" value="${escapeHtml(state.prefs.timeZone)}" />
+        <button type="button" id="time-now">当前时间</button>
+        <button type="button" id="save-zone">记住时区</button>
+        <input id="font-size" type="number" min="12" max="22" value="${state.prefs.fontSize}" />
+      </div>
+      <div class="result" id="time-result"></div>
+    </section>
+    <section class="panel ${drafts.tab === 'codec' ? 'active' : ''}" id="panel-codec">
+      ${editor('codec-input', drafts.codecInput)}
+      <div class="row">
+        <select id="codec-kind">
+          <option value="url">URL 组件</option>
+          <option value="form">表单</option>
+          <option value="base64">Base64</option>
+          <option value="json">JSON 字符串</option>
+          <option value="java">Java 字符串</option>
+        </select>
+        <button type="button" id="codec-encode">编码</button>
+        <button type="button" id="codec-decode">解码</button>
+        <button type="button" id="codec-swap">交换</button>
+        <button type="button" id="codec-copy">复制结果</button>
+      </div>
+      <div class="result" id="codec-result"></div>
+    </section>
+  `
+  bind()
+  paint()
+}
+
+function tabLabel(tab: DevboxTab): string {
+  if (tab === 'json') return 'JSON 查看'
+  if (tab === 'diff') return '差异对比'
+  if (tab === 'stack') return 'Java 异常栈'
+  if (tab === 'time') return '时间戳'
+  return '编码与转义'
+}
+
+function bind(): void {
+  bindEmbedBar(() => window.remind.openDevbox())
+  root.querySelectorAll<HTMLButtonElement>('[data-tab]').forEach((button) => {
+    button.addEventListener('click', () => {
+      void patch({ tab: button.dataset.tab as DevboxTab })
+    })
+  })
+  bindText('json-input', 'jsonInput')
+  bindText('diff-left', 'diffLeft')
+  bindText('diff-right', 'diffRight')
+  bindText('stack-input', 'stackInput')
+  bindText('codec-input', 'codecInput')
+  document.getElementById('clear-all')?.addEventListener('click', () => {
+    if (window.confirm('清空全部草稿？此操作会丢掉这次运行里的输入和结果。')) void window.devbox.clearAll().then(applyDrafts)
+  })
+  document.getElementById('undo')?.addEventListener('click', () => void window.devbox.undo().then(applyDrafts))
+  document.getElementById('json-clear')?.addEventListener('click', () => void window.devbox.clearField('jsonInput').then(applyDrafts))
+  document.getElementById('json-format-2')?.addEventListener('click', () => format(2))
+  document.getElementById('json-format-4')?.addEventListener('click', () => format(4))
+  document.getElementById('json-minify')?.addEventListener('click', () => {
+    const parsed = analyzeJson(state?.drafts.jsonInput ?? '')
+    if (parsed.tree) void patch({ jsonInput: minifyJson(parsed.tree) })
+  })
+  document.getElementById('json-unwrap')?.addEventListener('click', () => {
+    const current = state?.drafts.jsonInput ?? ''
+    const confirmed = confirmUnwrap(current)
+    if (!confirmed.ok) return setIssue(confirmed.message)
+    void patch({ jsonOriginal: state?.drafts.jsonOriginal || current, jsonInput: confirmed.text })
+  })
+  document.getElementById('json-restore')?.addEventListener('click', () => {
+    if (state?.drafts.jsonOriginal) void patch({ jsonInput: state.drafts.jsonOriginal })
+  })
+  document.getElementById('json-left')?.addEventListener('click', () => void send('diffLeft'))
+  document.getElementById('json-right')?.addEventListener('click', () => void send('diffRight'))
+  document.getElementById('swap')?.addEventListener('click', () => {
+    if (!state) return
+    void patch({ diffLeft: state.drafts.diffRight, diffRight: state.drafts.diffLeft })
+  })
+  document.getElementById('diff-mode')?.addEventListener('change', (event) => {
+    void patch({ diffMode: (event.target as HTMLSelectElement).value as DevboxDrafts['diffMode'] })
+  })
+  document.getElementById('diff-ignore')?.addEventListener('change', (event) => {
+    void patch({ diffIgnore: (event.target as HTMLInputElement).value })
+  })
+  document.getElementById('only-changes')?.addEventListener('change', (event) => {
+    void patch({ onlyChanges: (event.target as HTMLInputElement).checked })
+  })
+  document.getElementById('ignore-space')?.addEventListener('change', (event) => {
+    void patch({ ignoreWhitespace: (event.target as HTMLInputElement).checked })
+  })
+  document.getElementById('copy-diff')?.addEventListener('click', () => copy(document.getElementById('diff-result')?.innerText ?? ''))
+  document.getElementById('copy-summary')?.addEventListener('click', () => copy(document.getElementById('stack-result')?.innerText ?? ''))
+  document.getElementById('codec-copy')?.addEventListener('click', () => copy(document.getElementById('codec-result')?.innerText ?? ''))
+  document.getElementById('save-prefixes')?.addEventListener('click', () => {
+    const prefixes = (document.getElementById('prefixes') as HTMLInputElement).value.split(/[,，\s]+/)
+    void window.devbox.savePrefs({ ...state?.prefs, packagePrefixes: prefixes }).then((prefs) => {
+      if (state) state.prefs = prefs
+    })
+  })
+  document.getElementById('save-zone')?.addEventListener('click', () => {
+    const timeZone = (document.getElementById('time-zone') as HTMLInputElement).value
+    const fontSize = Number((document.getElementById('font-size') as HTMLInputElement).value)
+    void window.devbox.savePrefs({ ...state?.prefs, timeZone, fontSize }).then((prefs) => {
+      if (!state) return
+      state.prefs = prefs
+      render()
+    })
+  })
+  document.getElementById('time-now')?.addEventListener('click', () => {
+    void patch({ timeInput: String(Date.now()), timeUnit: 'milliseconds' })
+  })
+  document.getElementById('time-input')?.addEventListener('change', (event) => void patch({ timeInput: (event.target as HTMLInputElement).value }))
+  document.getElementById('time-unit')?.addEventListener('change', (event) => void patch({ timeUnit: (event.target as HTMLSelectElement).value as DevboxDrafts['timeUnit'] }))
+  document.getElementById('codec-kind')?.addEventListener('change', (event) => void patch({ codecKind: (event.target as HTMLSelectElement).value as DevboxDrafts['codecKind'] }))
+  document.getElementById('codec-encode')?.addEventListener('click', () => runCodec('encode'))
+  document.getElementById('codec-decode')?.addEventListener('click', () => runCodec('decode'))
+  document.getElementById('codec-swap')?.addEventListener('click', () => {
+    const output = document.getElementById('codec-result')?.innerText ?? ''
+    void patch({ codecInput: output })
+  })
+  document.getElementById('json-search')?.addEventListener('input', paint)
+  document.getElementById('prev-diff')?.addEventListener('click', () => moveDiff(-1))
+  document.getElementById('next-diff')?.addEventListener('click', () => moveDiff(1))
+  root.querySelectorAll<HTMLButtonElement>('[data-file]').forEach((button) => {
+    button.addEventListener('click', () => {
+      const field = button.dataset.file as 'diffLeft' | 'diffRight'
+      const encoding = state?.drafts.diffMode === 'properties' ? askEncoding() : 'utf8'
+      void window.devbox.openFile(encoding).then((read) => {
+        if (!read.ok) return setIssue(read.message)
+        const current = state?.drafts[field] ?? ''
+        if (current.trim() && !window.confirm('这一栏已有内容，要替换吗？')) return
+        void patch({ [field]: read.text })
+      })
+    })
+  })
+  root.querySelectorAll<HTMLButtonElement>('[data-clear]').forEach((button) => {
+    button.addEventListener('click', () => void window.devbox.clearField(button.dataset.clear as keyof DevboxDrafts).then(applyDrafts))
+  })
+  const left = document.getElementById('diff-left') as HTMLTextAreaElement | null
+  const right = document.getElementById('diff-right') as HTMLTextAreaElement | null
+  left?.addEventListener('scroll', () => {
+    if (right) right.scrollTop = left.scrollTop
+  })
+}
+
+function askEncoding(): 'utf8' | 'latin1' {
+  return window.confirm('properties 文件按 ISO-8859-1 打开？取消则按 UTF-8。') ? 'latin1' : 'utf8'
+}
+
+function bindText(id: string, field: keyof DevboxDrafts): void {
+  document.getElementById(id)?.addEventListener('input', (event) => {
+    const value = (event.target as HTMLTextAreaElement).value
+    const limited = limitMessage(value)
+    if (limited) {
+      setIssue(limited)
+      return
+    }
+    void patch({ [field]: value } as Partial<DevboxDrafts>)
+  })
+}
+
+async function patch(partial: Partial<DevboxDrafts>): Promise<void> {
+  const drafts = await window.devbox.patch(partial)
+  applyDrafts(drafts)
+}
+
+function applyDrafts(drafts: DevboxDrafts): void {
+  if (!state) return
+  const sameTab = state.drafts.tab === drafts.tab
+  state.drafts = drafts
+  if (!sameTab) render()
+  else paint()
+}
+
+function paint(): void {
+  if (!state) return
+  const mode = document.getElementById('diff-mode') as HTMLSelectElement | null
+  if (mode) mode.value = state.drafts.diffMode
+  const unit = document.getElementById('time-unit') as HTMLSelectElement | null
+  if (unit) unit.value = state.drafts.timeUnit
+  const kind = document.getElementById('codec-kind') as HTMLSelectElement | null
+  if (kind) kind.value = state.drafts.codecKind
+  paintJson()
+  paintDiff()
+  paintStack()
+  paintTime()
+}
+
+function paintJson(): void {
+  const issue = document.getElementById('json-issue')
+  const tree = document.getElementById('json-tree')
+  if (!issue || !tree || !state) return
+  const parsed = analyzeJson(state.drafts.jsonInput)
+  issue.textContent = parsed.issues.map((item) => `第 ${item.line} 行第 ${item.column} 列 ${item.message}`).join('；')
+  if (parsed.unwrapPreview) issue.textContent += `${issue.textContent ? '；' : ''}可解一层转义`
+  if (!parsed.tree) {
+    tree.textContent = parsed.candidates.map((item, index) => `候选 ${index + 1}：${item.preview}`).join('\n')
+    return
+  }
+  const query = (document.getElementById('json-search') as HTMLInputElement | null)?.value ?? ''
+  tree.textContent = flattenTree(parsed.tree, query).map((row) => `${'  '.repeat(row.depth)}${row.path}  ${row.label}`).join('\n')
+  tree.onclick = () => {
+    const path = window.prompt('要复制的路径', '$')
+    if (!path || !parsed.tree) return
+    copy(path === '$' ? minifyJson(parsed.tree) : valueAtPath(parsed.tree, path) ?? path)
+  }
+}
+
+function format(spaces: 2 | 4): void {
+  const parsed = analyzeJson(state?.drafts.jsonInput ?? '')
+  if (!parsed.tree) return
+  void patch({ jsonInput: formatJson(parsed.tree, spaces) })
+}
+
+async function send(field: 'diffLeft' | 'diffRight'): Promise<void> {
+  const parsed = analyzeJson(state?.drafts.jsonInput ?? '')
+  if (!parsed.tree) return setIssue('先确认一份能解析的 JSON')
+  const incoming = formatJson(parsed.tree, 2)
+  const current = state?.drafts[field] ?? ''
+  if (current.trim() && !window.confirm('目标栏已有内容，要替换吗？')) return
+  await patch({ [field]: incoming, diffMode: 'json', tab: 'diff' })
+}
+
+function paintDiff(): void {
+  const host = document.getElementById('diff-result')
+  if (!host || !state || state.drafts.tab !== 'diff') return
+  const rules = state.drafts.diffIgnore.split(/[,，\n]/)
+  if (state.drafts.diffMode === 'text') {
+    const outcome = diffText(state.drafts.diffLeft, state.drafts.diffRight, state.drafts.ignoreWhitespace)
+    host.innerHTML = outcome.ok && outcome.mode === 'text' ? renderRows(outcome.rows.filter((row) => !state?.drafts.onlyChanges || row.kind !== 'equal')) : escapeHtml(outcome.ok ? '' : outcome.message)
+    return
+  }
+  const outcome =
+    state.drafts.diffMode === 'json'
+      ? diffJson(state.drafts.diffLeft, state.drafts.diffRight, rules)
+      : state.drafts.diffMode === 'yaml'
+        ? diffYaml(state.drafts.diffLeft, state.drafts.diffRight)
+        : diffProperties(state.drafts.diffLeft, state.drafts.diffRight)
+  if (!outcome.ok) {
+    host.textContent = outcome.message
+    return
+  }
+  if (outcome.mode === 'text') return
+  host.innerHTML = outcome.changes.map((change) => `<div class="${change.kind}">${escapeHtml(diffSummary([change]))}</div>`).join('') || '没有差异'
+}
+
+function renderRows(rows: TextRow[]): string {
+  return rows
+    .map((row, index) => `<div class="${row.kind}" data-diff="${index}">${escapeHtml(row.leftLine ? `${row.leftLine} ` : '')}${escapeHtml(row.left)} | ${escapeHtml(row.right)}</div>`)
+    .join('')
+}
+
+function moveDiff(step: number): void {
+  if (!state) return
+  const nodes = [...document.querySelectorAll<HTMLElement>('#diff-result [data-diff]')]
+  if (nodes.length === 0) return
+  state.diffCursor = (state.diffCursor + step + nodes.length) % nodes.length
+  nodes[state.diffCursor]?.scrollIntoView({ block: 'center' })
+}
+
+function paintStack(): void {
+  const host = document.getElementById('stack-result')
+  if (!host || !state || state.drafts.tab !== 'stack') return
+  const blocks = parseJavaStack(state.drafts.stackInput)
+  host.textContent = blocks
+    .map((block) => {
+      const hit = locateBusinessFrame(block.root, state?.prefs.packagePrefixes ?? [])
+      return `${block.context.join(' ')}\n${stackSummary(block, hit)}${hit ? `\n${frameCopy(hit.frame)}` : ''}`
+    })
+    .join('\n\n')
+}
+
+function paintTime(): void {
+  const host = document.getElementById('time-result')
+  if (!host || !state || state.drafts.tab !== 'time') return
+  const zone = state.prefs.timeZone || 'Asia/Shanghai'
+  if (!state.drafts.timeInput.trim()) {
+    host.textContent = ''
+    return
+  }
+  if (/^\d{4}-/.test(state.drafts.timeInput.trim())) {
+    const local = localToUtc(state.drafts.timeInput, zone)
+    host.textContent = local.error ?? local.choices.map((choice) => choice.label).join('\n')
+    if (local.warning) host.textContent += `\n${local.warning}`
+    return
+  }
+  const converted = convertUnix(state.drafts.timeInput, state.drafts.timeUnit, zone)
+  host.textContent = 'error' in converted ? converted.error : `单位 ${converted.unit}\nUTC ${converted.utc}\n北京 ${converted.beijing}\n${converted.selectedZone} ${converted.selected} ${converted.offset}\n整数秒 ${converted.integerSeconds}，舍弃毫秒 ${converted.discardedMs}`
+}
+
+function runCodec(direction: 'encode' | 'decode'): void {
+  const input = state?.drafts.codecInput ?? ''
+  const kind = state?.drafts.codecKind ?? 'url'
+  const host = document.getElementById('codec-result')
+  if (!host) return
+  const limited = limitMessage(input)
+  if (limited) {
+    host.textContent = limited
+    return
+  }
+  if (kind === 'url') {
+    const result = direction === 'encode' ? { ok: true as const, text: encodeUrlComponent(input) } : decodeUrlComponent(input)
+    host.textContent = result.ok ? result.text : `第 ${result.error.index} 位：${result.error.message}`
+    return
+  }
+  if (kind === 'form') {
+    const result = direction === 'encode' ? { ok: true as const, text: encodeForm(input) } : decodeForm(input)
+    host.textContent = result.ok ? result.text : `第 ${result.error.index} 位：${result.error.message}`
+    return
+  }
+  if (kind === 'base64') {
+    if (direction === 'encode') {
+      host.textContent = encodeBase64(input, 'standard', true)
+      return
+    }
+    const decoded = decodeBase64(input, 'standard')
+    host.textContent = decoded.ok ? (decoded.text ?? `二进制十六进制：${decoded.hex}`) : decoded.error.message
+    return
+  }
+  if (kind === 'json') {
+    const result = direction === 'encode' ? { ok: true as const, text: encodeJsonString(input, true) } : decodeJsonString(input, 'full')
+    host.textContent = result.ok ? result.text : result.error.message
+    return
+  }
+  const result = direction === 'encode' ? { ok: true as const, text: encodeJavaString(input) } : decodeJavaString(input)
+  host.textContent = result.ok ? result.text : result.error.message
+}
+
+function setIssue(message: string): void {
+  const issue = document.getElementById('json-issue')
+  if (issue) issue.textContent = message
+}
+
+function copy(text: string): void {
+  void navigator.clipboard.writeText(text)
+}
+
+declare global {
+  interface Window {
+    devbox: {
+      get: () => Promise<{ drafts: DevboxDrafts; prefs: DevboxPrefs }>
+      patch: (patch: Partial<DevboxDrafts>) => Promise<DevboxDrafts>
+      clearField: (field: keyof DevboxDrafts) => Promise<DevboxDrafts>
+      undo: () => Promise<DevboxDrafts>
+      clearAll: () => Promise<DevboxDrafts>
+      savePrefs: (prefs: DevboxPrefs) => Promise<DevboxPrefs>
+      openFile: (encoding: 'utf8' | 'latin1') => Promise<{ ok: true; text: string } | { ok: false; message: string }>
+      onState: (handler: (payload: { drafts: DevboxDrafts; prefs: DevboxPrefs }) => void) => () => void
+    }
+  }
+}
+
+void window.devbox.get().then((payload) => {
+  state = { drafts: payload.drafts, prefs: payload.prefs, diffCursor: 0 }
+  render()
+})
+window.devbox.onState((payload) => {
+  if (!state) return
+  const typing = document.activeElement instanceof HTMLTextAreaElement
+  state.drafts = typing ? state.drafts : payload.drafts
+  state.prefs = payload.prefs
+  if (!typing) render()
+})
