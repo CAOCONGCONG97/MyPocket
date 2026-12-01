@@ -465,7 +465,7 @@ function startRuntime(settings: AppSettings): void {
         } catch (error) {
           dialog.showMessageBox({
             type: 'warning',
-            title: '超拼 iOA',
+            title: '安全中心',
             message: error instanceof Error ? error.message : '无法开始填写'
           })
         }

@@ -245,8 +245,8 @@ describe('haxun autofill controller', () => {
     expect(tickChild?.stdinText).toContain('654321')
     await new Promise((resolve) => setTimeout(resolve, 200))
     expect(controller.isScanning()).toBe(false)
-    expect(notes.some((item) => item.includes('开始填写'))).toBe(true)
-    expect(notes.some((item) => item.includes('已结束'))).toBe(true)
+    expect(notes.some((item) => item.includes('开始填写安全中心'))).toBe(true)
+    expect(notes.some((item) => item.includes('安全中心限时填写已结束'))).toBe(true)
     const ticksAfterStop = spawned.filter((child) => child.args.includes('tick')).length
     await new Promise((resolve) => setTimeout(resolve, 120))
     expect(spawned.filter((child) => child.args.includes('tick')).length).toBe(ticksAfterStop)

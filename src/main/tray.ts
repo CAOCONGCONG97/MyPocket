@@ -179,11 +179,11 @@ export class AppTrayController {
           click: () => this.actions.openDevbox()
         },
         {
-          label: '超拼 iOA…',
+          label: '安全中心…',
           click: () => this.actions.openHaxun()
         },
         {
-          label: `填写超拼 iOA（${this.actions.haxunHotkeyLabel()}，约30秒）`,
+          label: `填写安全中心（${this.actions.haxunHotkeyLabel()}，约30秒）`,
           click: () => this.actions.fillHaxun()
         },
         {

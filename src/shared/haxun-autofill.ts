@@ -315,7 +315,7 @@ export function phaseLabel(
     case 'no-login':
       return '还没有保存公司邮箱和账号密码'
     case 'no-client':
-      return '限时扫描中：超拼 iOA 还没打开或不是登录窗'
+      return '限时扫描中：安全中心还没打开或不是登录窗'
     case 'no-form':
       return '限时扫描中：当前不是登录页'
     case 'mfa':
