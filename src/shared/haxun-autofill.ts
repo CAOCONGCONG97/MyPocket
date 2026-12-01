@@ -1,8 +1,17 @@
 /** Windows 凭据管理器里的目标名。和原来的自动填写用同一条，重装超拼 iOA 也不会另存一份。 */
 export const HAXUN_CREDENTIAL_TARGET = 'HaxunVPN/login'
 
-/** 只记录开关和选用的认证器账号。邮箱和密码不进这个文件。 */
+/** 只记录开关、认证器账号和快捷键。邮箱和密码不进这个文件。 */
 export const HAXUN_AUTOFILL_PREF_FILE = 'haxun-autofill.json'
+
+/** 按下快捷键后限时扫描的时长 */
+export const HAXUN_SCAN_WINDOW_MS = 30_000
+
+/** 限时扫描期间的轮询间隔 */
+export const HAXUN_SCAN_INTERVAL_MS = 1_500
+
+/** Electron accelerator；Windows 上即 Ctrl+Shift+I */
+export const HAXUN_DEFAULT_HOTKEY = 'CommandOrControl+Shift+I'
 
 export type FieldPresence = 'missing' | 'empty' | 'filled' | 'disabled'
 
@@ -24,6 +33,7 @@ export type FillPhase =
   | 'filled'
   | 'code-filled'
   | 'failed'
+  | 'armed-idle'
 
 export type FillPlan =
   | { action: 'wait'; phase: Exclude<FillPhase, 'filled' | 'code-filled' | 'failed'> }
@@ -31,34 +41,91 @@ export type FillPlan =
   | { action: 'fill-code'; phase: 'code-filled' }
 
 export type AutofillPref = {
+  /** 为 true 时注册快捷键；不会常驻后台扫描。关掉则快捷键无效。 */
   enabled: boolean
   /** 认证器账号 id；空字符串表示用默认账号（或唯一账号） */
   totpAccountId: string
+  /** Electron 快捷键，如 CommandOrControl+Shift+I */
+  hotkey: string
 }
 
 export function serializeAutofillPref(pref: AutofillPref | boolean): string {
   if (typeof pref === 'boolean') {
-    return JSON.stringify({ enabled: pref === true, totpAccountId: '' })
+    return JSON.stringify({
+      enabled: pref === true,
+      totpAccountId: '',
+      hotkey: HAXUN_DEFAULT_HOTKEY
+    })
   }
   return JSON.stringify({
     enabled: pref.enabled === true,
-    totpAccountId: typeof pref.totpAccountId === 'string' ? pref.totpAccountId : ''
+    totpAccountId: typeof pref.totpAccountId === 'string' ? pref.totpAccountId : '',
+    hotkey: normalizeHotkey(pref.hotkey)
   })
 }
 
 export function readAutofillPref(raw: string | null | undefined): AutofillPref {
   if (!raw) {
-    return { enabled: false, totpAccountId: '' }
+    return { enabled: false, totpAccountId: '', hotkey: HAXUN_DEFAULT_HOTKEY }
   }
   try {
-    const parsed = JSON.parse(raw) as { enabled?: unknown; totpAccountId?: unknown }
+    const parsed = JSON.parse(raw) as { enabled?: unknown; totpAccountId?: unknown; hotkey?: unknown }
     return {
       enabled: parsed.enabled === true,
-      totpAccountId: typeof parsed.totpAccountId === 'string' ? parsed.totpAccountId : ''
+      totpAccountId: typeof parsed.totpAccountId === 'string' ? parsed.totpAccountId : '',
+      hotkey: normalizeHotkey(typeof parsed.hotkey === 'string' ? parsed.hotkey : HAXUN_DEFAULT_HOTKEY)
     }
   } catch {
-    return { enabled: false, totpAccountId: '' }
+    return { enabled: false, totpAccountId: '', hotkey: HAXUN_DEFAULT_HOTKEY }
   }
+}
+
+/** 校验并归一化快捷键；不合法时回退默认。 */
+export function normalizeHotkey(value: string | null | undefined): string {
+  const raw = (value ?? '').trim()
+  if (!raw) {
+    return HAXUN_DEFAULT_HOTKEY
+  }
+  const parts = raw.split('+').map((part) => part.trim()).filter(Boolean)
+  if (parts.length < 2) {
+    return HAXUN_DEFAULT_HOTKEY
+  }
+  const key = parts[parts.length - 1]
+  const mods = parts.slice(0, -1).map((part) => part.toLowerCase())
+  if (!key || key.length > 20) {
+    return HAXUN_DEFAULT_HOTKEY
+  }
+  const allowed = new Set(['commandorcontrol', 'cmdorctrl', 'control', 'ctrl', 'command', 'cmd', 'alt', 'option', 'shift', 'super', 'meta'])
+  if (!mods.every((mod) => allowed.has(mod))) {
+    return HAXUN_DEFAULT_HOTKEY
+  }
+  if (!mods.some((mod) => mod === 'commandorcontrol' || mod === 'cmdorctrl' || mod === 'control' || mod === 'ctrl' || mod === 'command' || mod === 'cmd' || mod === 'super' || mod === 'meta')) {
+    return HAXUN_DEFAULT_HOTKEY
+  }
+  const normalizedMods = mods.map((mod) => {
+    if (mod === 'ctrl' || mod === 'control' || mod === 'cmdorctrl') return 'CommandOrControl'
+    if (mod === 'cmd' || mod === 'command') return 'Command'
+    if (mod === 'option') return 'Alt'
+    if (mod === 'alt') return 'Alt'
+    if (mod === 'shift') return 'Shift'
+    if (mod === 'super' || mod === 'meta') return 'Super'
+    return 'CommandOrControl'
+  })
+  // 去重并保序
+  const unique: string[] = []
+  for (const mod of normalizedMods) {
+    if (!unique.includes(mod)) unique.push(mod)
+  }
+  const keyPart = /^[a-z]$/i.test(key) ? key.toUpperCase() : key
+  return [...unique, keyPart].join('+')
+}
+
+export function formatHotkeyLabel(accelerator: string): string {
+  return normalizeHotkey(accelerator)
+    .replace(/CommandOrControl/g, 'Ctrl')
+    .replace(/Command/g, 'Cmd')
+    .replace(/Control/g, 'Ctrl')
+    .replace(/Super/g, 'Win')
 }
 
 export function checkAccount(value: string): { ok: true; account: string } | { ok: false; message: string } {
@@ -117,29 +184,45 @@ export function planFill(snapshot: LoginSnapshot, hasLogin: boolean, hasTotp = f
   return { action: 'fill', email, password, phase: 'filled' }
 }
 
-export function phaseLabel(phase: FillPhase, enabled: boolean, saved = false): string {
+export function phaseLabel(
+  phase: FillPhase,
+  enabled: boolean,
+  saved = false,
+  options?: { scanning?: boolean; hotkey?: string }
+): string {
+  const hotkey = formatHotkeyLabel(options?.hotkey ?? HAXUN_DEFAULT_HOTKEY)
   if (!enabled) {
-    return saved ? '自动填写已关闭。登录信息仍留在凭据管理器里' : '自动填写已关闭'
+    return saved
+      ? `快捷键填写已关闭（${hotkey} 无效）。登录信息仍留在凭据管理器里`
+      : `快捷键填写已关闭（${hotkey} 无效）`
+  }
+  if (!options?.scanning) {
+    if (phase === 'no-login') {
+      return '还没有保存公司邮箱和账号密码'
+    }
+    return `已就绪。按 ${hotkey} 后约 30 秒内每 1.5 秒尝试填写，到时自动停；平时不扫描`
   }
   switch (phase) {
     case 'no-login':
       return '还没有保存公司邮箱和账号密码'
     case 'no-client':
-      return '超拼 iOA 还没打开。打开后，登录框出现时会自动填写'
+      return '限时扫描中：超拼 iOA 还没打开或不是登录窗'
     case 'no-form':
-      return '自动填写已开启。当前不是登录页'
+      return '限时扫描中：当前不是登录页'
     case 'mfa':
-      return '请确认动态验证码，再点击登录。没有可用的认证器账号时需要自己输入'
+      return '限时扫描中：请确认动态验证码，再点击登录'
     case 'busy':
-      return '登录框正在验证，稍后再填写'
+      return '限时扫描中：登录框正在验证'
     case 'present':
     case 'filled':
-      return '已填入公司邮箱和账号密码。出现动态验证码时会继续填写'
+      return '限时扫描中：已填入公司邮箱和账号密码'
     case 'code-filled':
-      return '已填入动态验证码。请确认后点击登录，不会自动点'
+      return '限时扫描中：已填入动态验证码。请确认后点击登录'
     case 'failed':
-      return '登录框已出现，但没有写进去，会继续重试'
+      return '限时扫描中：没写进去，还会继续试到时间结束'
+    case 'armed-idle':
+      return `已就绪。按 ${hotkey} 后约 30 秒内尝试填写`
     default:
-      return '自动填写已开启'
+      return '限时扫描中'
   }
 }

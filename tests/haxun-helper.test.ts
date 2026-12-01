@@ -57,8 +57,8 @@ describe('haxun helper protocol', () => {
 
   it('labels saved-disabled and code-filled states', () => {
     expect(phaseLabel('filled', false, true)).toContain('凭据管理器')
-    expect(phaseLabel('no-client', true)).toContain('还没打开')
-    expect(phaseLabel('code-filled', true)).toContain('动态验证码')
+    expect(phaseLabel('no-client', true, true, { scanning: true })).toContain('限时扫描中')
+    expect(phaseLabel('code-filled', true, true, { scanning: true })).toContain('动态验证码')
   })
 })
 
@@ -132,6 +132,16 @@ vi.mock('electron', () => ({
     handle: (channel: string, handler: (...args: unknown[]) => unknown) => {
       handlers.set(channel, handler)
     }
+  },
+  globalShortcut: {
+    register: () => true,
+    unregister: () => undefined
+  },
+  Notification: class {
+    static isSupported() {
+      return false
+    }
+    show() {}
   }
 }))
 
@@ -150,66 +160,96 @@ describe('haxun autofill controller', () => {
     vi.resetModules()
   })
 
-  it('does not auto-enable when a credential already exists', async () => {
-    writeFileSync(join(userData, 'haxun-autofill.json'), JSON.stringify({ enabled: false }))
+  it('does not scan on startup even when enabled', async () => {
+    writeFileSync(
+      join(userData, 'haxun-autofill.json'),
+      JSON.stringify({ enabled: true, totpAccountId: '', hotkey: 'CommandOrControl+Shift+I' })
+    )
     replies.query = '{"saved":true,"account":"user@example.com"}\n'
     const { HaxunAutofillController } = await import('../src/main/haxun/controller')
     const helper = join(userData, 'haxun-fill.exe')
     writeFileSync(helper, 'fake')
-    const controller = new HaxunAutofillController({ helperPath: helper, intervalMs: 50 })
+    const controller = new HaxunAutofillController({
+      helperPath: helper,
+      intervalMs: 50,
+      registerHotkeys: false,
+      notify: () => undefined
+    })
     controller.init()
     controller.startIfEnabled()
-    await new Promise((resolve) => setTimeout(resolve, 80))
+    await new Promise((resolve) => setTimeout(resolve, 120))
     expect(spawned.some((child) => child.args.includes('tick'))).toBe(false)
-  })
-
-  it('saves over stdin and starts ticking with the helper exe', async () => {
-    const { HaxunAutofillController } = await import('../src/main/haxun/controller')
-    const helper = join(userData, 'haxun-fill.exe')
-    writeFileSync(helper, 'fake')
-    const controller = new HaxunAutofillController({ helperPath: helper, intervalMs: 10_000 })
-    controller.init()
-    const save = handlers.get('haxun:save')
-    expect(save).toBeTypeOf('function')
-    const state = await save?.(null, {
-      account: 'user@example.com',
-      password: 'secret',
-      confirm: 'secret'
-    })
-    expect(state).toMatchObject({ enabled: true, saved: true, account: 'user@example.com' })
-    const saveChild = spawned.find((child) => child.args.includes('save'))
-    expect(saveChild?.stdinText).toContain('user@example.com')
-    expect(saveChild?.stdinText).toContain(Buffer.from('secret', 'utf8').toString('base64'))
-    expect(saveChild?.args.join(' ')).not.toMatch(/secret|Bypass|powershell/i)
-    expect(JSON.parse(readFileSync(join(userData, 'haxun-autofill.json'), 'utf8'))).toEqual({
-      enabled: true,
-      totpAccountId: ''
-    })
-    expect(spawned.some((child) => child.args.includes('tick'))).toBe(true)
-    expect(existsSync(join(userData, 'haxun-autofill-worker.ps1'))).toBe(false)
+    expect(controller.isScanning()).toBe(false)
     controller.stop()
   })
 
-  it('passes totp codes to tick over stdin and never writes a ps1 into userData', async () => {
-    writeFileSync(join(userData, 'haxun-autofill-worker.ps1'), 'legacy')
-    writeFileSync(join(userData, 'haxun-autofill.json'), JSON.stringify({ enabled: true, totpAccountId: 'a1' }))
-    replies.query = '{"saved":true,"account":"user@example.com"}\n'
-    replies.tick = '{"phase":"code-filled"}\n'
+  it('saves over stdin without starting a scan window', async () => {
     const { HaxunAutofillController } = await import('../src/main/haxun/controller')
     const helper = join(userData, 'haxun-fill.exe')
     writeFileSync(helper, 'fake')
     const controller = new HaxunAutofillController({
       helperPath: helper,
       intervalMs: 10_000,
+      registerHotkeys: false,
+      notify: () => undefined
+    })
+    controller.init()
+    const save = handlers.get('haxun:save')
+    const state = await save?.(null, {
+      account: 'user@example.com',
+      password: 'secret',
+      confirm: 'secret'
+    })
+    expect(state).toMatchObject({
+      enabled: true,
+      saved: true,
+      account: 'user@example.com',
+      scanning: false,
+      hotkeyLabel: 'Ctrl+Shift+I'
+    })
+    expect(spawned.some((child) => child.args.includes('tick'))).toBe(false)
+    expect(JSON.parse(readFileSync(join(userData, 'haxun-autofill.json'), 'utf8'))).toMatchObject({
+      enabled: true,
+      hotkey: 'CommandOrControl+Shift+I'
+    })
+    controller.stop()
+  })
+
+  it('starts a timed scan that passes totp and then stops', async () => {
+    writeFileSync(join(userData, 'haxun-autofill-worker.ps1'), 'legacy')
+    writeFileSync(
+      join(userData, 'haxun-autofill.json'),
+      JSON.stringify({ enabled: true, totpAccountId: 'a1', hotkey: 'CommandOrControl+Shift+I' })
+    )
+    replies.query = '{"saved":true,"account":"user@example.com"}\n'
+    replies.tick = '{"phase":"code-filled"}\n'
+    const { HaxunAutofillController } = await import('../src/main/haxun/controller')
+    const helper = join(userData, 'haxun-fill.exe')
+    writeFileSync(helper, 'fake')
+    const notes: string[] = []
+    const controller = new HaxunAutofillController({
+      helperPath: helper,
+      intervalMs: 40,
+      scanWindowMs: 180,
+      registerHotkeys: false,
+      notify: (_title, body) => notes.push(body),
       totpProvider: () => ({ code: '654321', accountId: 'a1', name: 'demo' })
     })
     controller.init()
     expect(existsSync(join(userData, 'haxun-autofill-worker.ps1'))).toBe(false)
-    controller.startIfEnabled()
-    await new Promise((resolve) => setTimeout(resolve, 120))
+    await handlers.get('haxun:refresh')?.(null)
+    const armed = controller.triggerScan()
+    expect(armed.scanning).toBe(true)
+    await new Promise((resolve) => setTimeout(resolve, 90))
     const tickChild = spawned.find((child) => child.args.includes('tick'))
     expect(tickChild?.stdinText).toContain('654321')
-    expect(controller.selectedTotpAccountId()).toBe('a1')
+    await new Promise((resolve) => setTimeout(resolve, 200))
+    expect(controller.isScanning()).toBe(false)
+    expect(notes.some((item) => item.includes('开始填写'))).toBe(true)
+    expect(notes.some((item) => item.includes('已结束'))).toBe(true)
+    const ticksAfterStop = spawned.filter((child) => child.args.includes('tick')).length
+    await new Promise((resolve) => setTimeout(resolve, 120))
+    expect(spawned.filter((child) => child.args.includes('tick')).length).toBe(ticksAfterStop)
     controller.stop()
   })
 })

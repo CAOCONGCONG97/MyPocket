@@ -175,6 +175,10 @@ const api = {
     account: string
     phase: FillPhase
     totpAccountId: string
+    hotkey: string
+    hotkeyLabel: string
+    scanning: boolean
+    scanRemainingMs: number
   }> => ipcRenderer.invoke('haxun:state'),
   haxunRefresh: (): Promise<{
     enabled: boolean
@@ -182,28 +186,87 @@ const api = {
     account: string
     phase: FillPhase
     totpAccountId: string
+    hotkey: string
+    hotkeyLabel: string
+    scanning: boolean
+    scanRemainingMs: number
   }> => ipcRenderer.invoke('haxun:refresh'),
   haxunSave: (input: {
     account: string
     password: string
     confirm: string
-  }): Promise<{ enabled: boolean; saved: boolean; account: string; phase: FillPhase; totpAccountId: string }> =>
-    ipcRenderer.invoke('haxun:save', input),
+  }): Promise<{
+    enabled: boolean
+    saved: boolean
+    account: string
+    phase: FillPhase
+    totpAccountId: string
+    hotkey: string
+    hotkeyLabel: string
+    scanning: boolean
+    scanRemainingMs: number
+  }> => ipcRenderer.invoke('haxun:save', input),
   haxunForget: (): Promise<{
     enabled: boolean
     saved: boolean
     account: string
     phase: FillPhase
     totpAccountId: string
+    hotkey: string
+    hotkeyLabel: string
+    scanning: boolean
+    scanRemainingMs: number
   }> => ipcRenderer.invoke('haxun:forget'),
   haxunEnabled: (
     enabled: boolean
-  ): Promise<{ enabled: boolean; saved: boolean; account: string; phase: FillPhase; totpAccountId: string }> =>
-    ipcRenderer.invoke('haxun:enabled', enabled),
+  ): Promise<{
+    enabled: boolean
+    saved: boolean
+    account: string
+    phase: FillPhase
+    totpAccountId: string
+    hotkey: string
+    hotkeyLabel: string
+    scanning: boolean
+    scanRemainingMs: number
+  }> => ipcRenderer.invoke('haxun:enabled', enabled),
   haxunSetTotpAccount: (
     accountId: string
-  ): Promise<{ enabled: boolean; saved: boolean; account: string; phase: FillPhase; totpAccountId: string }> =>
-    ipcRenderer.invoke('haxun:setTotpAccount', accountId),
+  ): Promise<{
+    enabled: boolean
+    saved: boolean
+    account: string
+    phase: FillPhase
+    totpAccountId: string
+    hotkey: string
+    hotkeyLabel: string
+    scanning: boolean
+    scanRemainingMs: number
+  }> => ipcRenderer.invoke('haxun:setTotpAccount', accountId),
+  haxunSetHotkey: (
+    hotkey: string
+  ): Promise<{
+    enabled: boolean
+    saved: boolean
+    account: string
+    phase: FillPhase
+    totpAccountId: string
+    hotkey: string
+    hotkeyLabel: string
+    scanning: boolean
+    scanRemainingMs: number
+  }> => ipcRenderer.invoke('haxun:setHotkey', hotkey),
+  haxunTriggerScan: (): Promise<{
+    enabled: boolean
+    saved: boolean
+    account: string
+    phase: FillPhase
+    totpAccountId: string
+    hotkey: string
+    hotkeyLabel: string
+    scanning: boolean
+    scanRemainingMs: number
+  }> => ipcRenderer.invoke('haxun:triggerScan'),
   onShowHaxun: (handler: () => void): (() => void) => {
     const listener = (): void => handler()
     ipcRenderer.on('settings:show-haxun', listener)

@@ -459,6 +459,18 @@ function startRuntime(settings: AppSettings): void {
       openClipboard: () => clipboardHistory?.open(),
       openDevbox: () => devbox?.open(),
       openHaxun: () => settingsWindow?.showHaxun(),
+      fillHaxun: () => {
+        try {
+          haxunAutofill?.triggerScan()
+        } catch (error) {
+          dialog.showMessageBox({
+            type: 'warning',
+            title: '超拼 iOA',
+            message: error instanceof Error ? error.message : '无法开始填写'
+          })
+        }
+      },
+      haxunHotkeyLabel: () => haxunAutofill?.hotkeyLabel() ?? 'Ctrl+Shift+I',
       listTotpAccounts: () => authenticator?.listCopyTargets() ?? [],
       copyTotp: (accountId) => authenticator?.copyCodeToClipboard(accountId) ?? { ok: false, message: '认证器还没准备好' },
       startRestNow: () => engineHost?.startRestNow(),

@@ -1,4 +1,4 @@
-import { phaseLabel } from '../../shared/haxun-autofill'
+import { HAXUN_DEFAULT_HOTKEY, phaseLabel } from '../../shared/haxun-autofill'
 const form = document.getElementById('form') as HTMLFormElement
 const modeFixed = document.getElementById('modeFixed') as HTMLInputElement
 const modeCumulative = document.getElementById('modeCumulative') as HTMLInputElement
@@ -270,12 +270,26 @@ document.getElementById('restoreCloud')?.addEventListener('click', () => {
 })
 
 const haxunEnabled = document.getElementById('haxunEnabled') as HTMLInputElement
+const haxunHotkey = document.getElementById('haxunHotkey') as HTMLInputElement
 const haxunTotpAccount = document.getElementById('haxunTotpAccount') as HTMLSelectElement
 const haxunAccount = document.getElementById('haxunAccount') as HTMLInputElement
 const haxunPassword = document.getElementById('haxunPassword') as HTMLInputElement
 const haxunPasswordConfirm = document.getElementById('haxunPasswordConfirm') as HTMLInputElement
 const haxunState = document.getElementById('haxunState') as HTMLElement
 const haxunMessage = document.getElementById('haxunMessage') as HTMLElement
+
+function renderHaxunState(state: {
+  phase: Parameters<typeof phaseLabel>[0]
+  enabled: boolean
+  saved: boolean
+  hotkey: string
+  scanning: boolean
+}): void {
+  haxunState.textContent = phaseLabel(state.phase, state.enabled, state.saved, {
+    scanning: state.scanning,
+    hotkey: state.hotkey
+  })
+}
 
 async function fillTotpAccountOptions(selectedId: string): Promise<void> {
   const accounts = await window.authenticator.listAccounts()
@@ -297,11 +311,14 @@ async function fillTotpAccountOptions(selectedId: string): Promise<void> {
 async function loadHaxun(): Promise<void> {
   const state = await window.pocket.haxunRefresh()
   haxunEnabled.checked = state.enabled
+  if (document.activeElement !== haxunHotkey) {
+    haxunHotkey.value = state.hotkey || HAXUN_DEFAULT_HOTKEY
+  }
   await fillTotpAccountOptions(state.totpAccountId)
   if (document.activeElement !== haxunAccount) {
     haxunAccount.value = state.account
   }
-  haxunState.textContent = phaseLabel(state.phase, state.enabled, state.saved)
+  renderHaxunState(state)
 }
 
 function showHaxunError(error: unknown): void {
@@ -314,9 +331,24 @@ haxunEnabled.addEventListener('change', () => {
     haxunMessage.textContent = ''
     try {
       const state = await window.pocket.haxunEnabled(haxunEnabled.checked)
-      haxunState.textContent = phaseLabel(state.phase, state.enabled, state.saved)
+      renderHaxunState(state)
     } catch (error) {
       haxunEnabled.checked = !haxunEnabled.checked
+      showHaxunError(error)
+    }
+  })()
+})
+
+haxunHotkey.addEventListener('change', () => {
+  void (async () => {
+    haxunMessage.textContent = ''
+    try {
+      const state = await window.pocket.haxunSetHotkey(haxunHotkey.value)
+      haxunHotkey.value = state.hotkey
+      renderHaxunState(state)
+      haxunMessage.className = 'ok'
+      haxunMessage.textContent = `快捷键已设为 ${state.hotkeyLabel}`
+    } catch (error) {
       showHaxunError(error)
     }
   })()
@@ -327,7 +359,7 @@ haxunTotpAccount.addEventListener('change', () => {
     haxunMessage.textContent = ''
     try {
       const state = await window.pocket.haxunSetTotpAccount(haxunTotpAccount.value)
-      haxunState.textContent = phaseLabel(state.phase, state.enabled, state.saved)
+      renderHaxunState(state)
     } catch (error) {
       showHaxunError(error)
     }
@@ -346,9 +378,10 @@ document.getElementById('saveHaxun')?.addEventListener('click', () => {
       haxunPassword.value = ''
       haxunPasswordConfirm.value = ''
       haxunEnabled.checked = state.enabled
-      haxunState.textContent = phaseLabel(state.phase, state.enabled, state.saved)
+      haxunHotkey.value = state.hotkey
+      renderHaxunState(state)
       haxunMessage.className = 'ok'
-      haxunMessage.textContent = '已保存'
+      haxunMessage.textContent = `已保存。按 ${state.hotkeyLabel} 开始限时填写`
     } catch (error) {
       showHaxunError(error)
     }
@@ -367,7 +400,7 @@ document.getElementById('forgetHaxun')?.addEventListener('click', () => {
       haxunPassword.value = ''
       haxunPasswordConfirm.value = ''
       haxunEnabled.checked = state.enabled
-      haxunState.textContent = phaseLabel(state.phase, state.enabled, state.saved)
+      renderHaxunState(state)
       haxunMessage.className = 'ok'
       haxunMessage.textContent = '已删除'
     } catch (error) {
@@ -387,7 +420,7 @@ window.setInterval(() => {
   void refreshHome()
   if (!haxunView.hidden) {
     void window.pocket.haxunState().then((state) => {
-      haxunState.textContent = phaseLabel(state.phase, state.enabled, state.saved)
+      renderHaxunState(state)
     })
   }
 }, 1000)
