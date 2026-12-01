@@ -214,7 +214,7 @@ export class SetupWindowController {
         closable: false,
         title: '私人口袋 — 首次设置紧急密码',
         show: false,
-        backgroundColor: '#eff6ff',
+        backgroundColor: '#eef2f6',
         icon: windowIconPath(),
         webPreferences: {
           preload: this.preloadPath,

@@ -137,28 +137,19 @@ button.entry-card strong {
 }
 
 button.entry-card:hover {
-  border-color: #93c5fd;
-  background: #f8fbff;
+  border-color: #b7c6d4;
+  background: #f4f7fa;
 }
 
-#restBar {
+.window-bar {
   width: 100vw;
   margin-left: calc(50% - 50vw);
-  padding-right: 18px;
+  padding: 8px 18px 0;
   box-sizing: border-box;
 }
 
-#restBar[hidden] {
+.window-bar[hidden] {
   display: none;
-}
-
-.back-link {
-  margin: 0 0 12px;
-  padding: 6px 0;
-  background: transparent;
-  color: var(--accent);
-  font-weight: 650;
-  box-shadow: none;
 }
 
 #form > button.primary {

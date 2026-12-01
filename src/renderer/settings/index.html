@@ -58,8 +58,10 @@
       </section>
 
       <section id="backupView" hidden>
+        <div class="embed-bar window-bar" id="backupBar">
+          <button type="button" id="backHomeFromBackup">返回</button>
+        </div>
         <header class="hero">
-          <button type="button" class="back-link" id="backHomeFromBackup">返回</button>
           <h1>备份</h1>
           <p class="hint">
             手动备份和恢复各做一次。内容是休息与关机设置、认证器、密码库、备忘录。备份密码和紧急密码不是同一个，忘记备份密码后无法解开。不会自动同步。服务器只保存密文。
@@ -87,7 +89,7 @@
       </section>
 
       <section id="settingsView" hidden>
-        <div class="embed-bar" id="restBar">
+        <div class="embed-bar window-bar" id="restBar">
           <button type="button" id="backHome">返回</button>
           <button type="button" id="popRest">弹出窗口</button>
         </div>

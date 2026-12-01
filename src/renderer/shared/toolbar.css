@@ -134,13 +134,6 @@ header .toolbar .idle-field input {
   justify-content: flex-end;
 }
 
-.home-actions button {
-  height: 32px;
-  padding: 0 16px;
-  border-radius: 14px;
-  box-shadow: 0 8px 18px rgba(15, 23, 42, 0.06);
-}
-
 .cloud-actions {
   margin-top: 8px;
   justify-content: flex-start;
