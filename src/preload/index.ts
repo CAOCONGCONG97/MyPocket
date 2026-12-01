@@ -273,6 +273,8 @@ const api = {
     return () => ipcRenderer.removeListener('settings:show-haxun', listener)
   },
   openRestSettings: (): Promise<void> => ipcRenderer.invoke('settings:open-rest'),
+  fitHomeWindow: (contentHeight: number): Promise<{ height: number }> =>
+    ipcRenderer.invoke('settings:fit-home', contentHeight),
   pocketSummary: (): Promise<{ restLabel: string; vaultUnlocked: boolean }> => ipcRenderer.invoke('pocket:summary'),
   homeWidgetsGet: (): Promise<{
     countdowns: Array<{ id: string; title: string; targetIso: string }>

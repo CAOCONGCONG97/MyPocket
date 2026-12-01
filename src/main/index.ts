@@ -600,6 +600,10 @@ async function bootstrap(): Promise<void> {
     settingsWindow?.openRest()
   })
 
+  ipcMain.handle('settings:fit-home', (_event, contentHeight: number) => {
+    return settingsWindow?.fitHome(contentHeight) ?? { height: 0 }
+  })
+
   if (process.platform === 'darwin') {
     app.dock?.hide()
   }

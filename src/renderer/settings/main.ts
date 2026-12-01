@@ -52,8 +52,30 @@ function showPane(pane: HomePane): void {
   calendarView.hidden = pane !== 'calendar'
 }
 
+function measureHomeContentHeight(): number {
+  if (homeView.hidden) {
+    return 0
+  }
+  const page = document.querySelector('main.page')
+  const bottom = Math.max(
+    homeView.getBoundingClientRect().bottom,
+    page ? page.getBoundingClientRect().bottom : 0,
+    document.documentElement.scrollHeight
+  )
+  return Math.ceil(bottom + 8)
+}
+
+async function requestFitHomeWindow(): Promise<void> {
+  const contentHeight = measureHomeContentHeight()
+  if (contentHeight <= 0) {
+    return
+  }
+  await window.pocket.fitHomeWindow(contentHeight)
+}
+
 function showHome(): void {
   showPane('home')
+  void requestFitHomeWindow()
 }
 
 function showRestSettings(): void {
@@ -394,6 +416,7 @@ async function loadHomeWidgets(): Promise<void> {
   const state = await window.pocket.homeWidgetsGet()
   countdowns = state.countdowns
   renderHomeClock()
+  await requestFitHomeWindow()
 }
 
 async function persistCountdowns(next: CountdownItem[]): Promise<void> {
