@@ -38,6 +38,13 @@ export class AuthenticatorController {
 
   constructor(private readonly preloadPath: string) {}
 
+  startupCheck(): { count: number; unreadable: boolean } {
+    return {
+      count: this.store?.listPublic().length ?? 0,
+      unreadable: Boolean(this.store?.getLoadError())
+    }
+  }
+
   /** 应用就绪后调用一次：初始化存储并挂 IPC */
   init(): void {
     this.store = new AccountStore()
@@ -156,7 +163,8 @@ export class AuthenticatorController {
       return {
         encryptionAvailable: store.encryptionAvailable(),
         storagePath: store.storagePath(),
-        count: store.listPublic().length
+        count: store.listPublic().length,
+        loadError: store.getLoadError()
       }
     })
     ipcMain.handle('accounts:add', (_event, input: AddAccountInput) => this.requireStore().add(input))

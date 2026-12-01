@@ -3,7 +3,12 @@ import { existsSync, mkdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { app } from 'electron'
 import { LEGACY_APP_ID } from '../shared/legacy-names'
-import { chooseLegacyUserData, copyUserDataTree, installLocationsDiffer } from '../shared/legacy-user-data'
+import {
+  adoptLegacyLocalState,
+  copyMissingUserFiles,
+  findLegacyUserDataDir,
+  installLocationsDiffer
+} from '../shared/legacy-user-data'
 
 function regQuery(key: string, value: string): string {
   try {
@@ -39,22 +44,32 @@ function ensureShortcut(linkPath: string, targetPath: string): void {
 }
 
 /**
- * 新目录为空时复制旧 userData。旧安装登记若指向另一个目录，静默卸掉，避免「应用」里留下两个私人口袋。
+ * Chromium 初始化 safeStorage 之前调用。半迁移时新目录已有另一把 Local State，也改回旧密钥。
+ * 只补新目录里还没有的用户文件，不覆盖、不删除旧目录。
+ */
+export function prepareLegacyProfile(appDataDir: string, newDir: string): void {
+  const legacyDir = findLegacyUserDataDir(appDataDir, newDir)
+  if (!legacyDir) {
+    return
+  }
+  try {
+    const adopted = adoptLegacyLocalState(legacyDir, newDir)
+    const copied = copyMissingUserFiles(legacyDir, newDir)
+    if (adopted === 'adopted' || copied > 0) {
+      console.info(`[migrate] os crypt ${adopted}, missing files ${copied}`)
+    }
+  } catch (error) {
+    console.warn('[migrate] profile prepare failed', error instanceof Error ? error.name : 'unknown')
+  }
+}
+
+/**
+ * 旧安装登记若指向另一个目录，静默卸掉，避免「应用」里留下两个私人口袋。
  * 卸掉后若桌面或开始菜单快捷方式被一起删掉，再按当前程序补上。
  */
 export function migrateFromLegacyInstall(): void {
   if (process.platform !== 'win32') {
     return
-  }
-  const newDir = app.getPath('userData')
-  const legacyDir = chooseLegacyUserData(app.getPath('appData'), newDir)
-  if (legacyDir) {
-    try {
-      copyUserDataTree(legacyDir, newDir)
-      console.info(`[migrate] copied user data from ${legacyDir}`)
-    } catch (error) {
-      console.warn('[migrate] user data copy failed', error instanceof Error ? error.message : 'unknown')
-    }
   }
 
   const uninstallKey = `HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\${LEGACY_APP_ID}`

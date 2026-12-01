@@ -38,6 +38,7 @@ function toPublic(account: AccountRecord): AccountPublic {
 
 export class AccountStore {
   private accounts: AccountRecord[] = []
+  private loadError: string | null = null
   private readonly filePath: string
 
   constructor(filePath?: string) {
@@ -184,26 +185,36 @@ export class AccountStore {
   }
 
   private load(): void {
+    this.accounts = []
+    this.loadError = null
     if (!existsSync(this.filePath)) {
-      this.accounts = []
       return
     }
-    const raw = readFileSync(this.filePath, 'utf8')
-    const stored = JSON.parse(raw) as StoredFileV1
-    let json: string
-    if (stored.encrypted) {
-      if (!safeStorage.isEncryptionAvailable()) {
-        throw new Error('本机加密不可用，无法读取已加密账号库')
+    try {
+      const raw = readFileSync(this.filePath, 'utf8')
+      const stored = JSON.parse(raw) as StoredFileV1
+      let json: string
+      if (stored.encrypted) {
+        if (!safeStorage.isEncryptionAvailable()) {
+          throw new Error('本机加密不可用，无法读取已加密账号库')
+        }
+        json = safeStorage.decryptString(Buffer.from(stored.payload, 'base64'))
+      } else {
+        json = stored.payload
       }
-      json = safeStorage.decryptString(Buffer.from(stored.payload, 'base64'))
-    } else {
-      json = stored.payload
+      const payload = JSON.parse(json) as StorePayload
+      this.accounts = Array.isArray(payload.accounts) ? payload.accounts : []
+    } catch {
+      this.accounts = []
+      this.loadError = '认证器数据暂时解不开，原文件已保留。请先不要在这里保存。'
+      console.warn('[authenticator] load failed')
     }
-    const payload = JSON.parse(json) as StorePayload
-    this.accounts = Array.isArray(payload.accounts) ? payload.accounts : []
   }
 
   private save(): void {
+    if (this.loadError) {
+      throw new Error(this.loadError)
+    }
     const payload: StorePayload = { accounts: this.accounts }
     const json = JSON.stringify(payload)
     let stored: StoredFileV1
@@ -227,6 +238,10 @@ export class AccountStore {
 
   encryptionAvailable(): boolean {
     return safeStorage.isEncryptionAvailable()
+  }
+
+  getLoadError(): string | null {
+    return this.loadError
   }
 
   storagePath(): string {

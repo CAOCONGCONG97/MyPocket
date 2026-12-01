@@ -11,7 +11,7 @@ export type PublicSettings = Omit<AppSettings, 'passwordHash'> & {
 const authenticatorApi = {
   listAccounts: (): Promise<AccountPublic[]> => ipcRenderer.invoke('accounts:list'),
   liveCodes: (): Promise<TotpLiveCode[]> => ipcRenderer.invoke('accounts:codes'),
-  meta: (): Promise<{ encryptionAvailable: boolean; storagePath: string; count: number }> =>
+  meta: (): Promise<{ encryptionAvailable: boolean; storagePath: string; count: number; loadError: string | null }> =>
     ipcRenderer.invoke('accounts:meta'),
   addAccount: (input: AddAccountInput): Promise<AccountPublic> => ipcRenderer.invoke('accounts:add', input),
   removeAccounts: (ids: string[]): Promise<{ removed: number; cancelled?: boolean }> =>

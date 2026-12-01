@@ -31,6 +31,7 @@ type UiState = {
   selected: Set<string>
   encryptionAvailable: boolean
   storagePath: string
+  loadError: string | null
   toast: string
 }
 
@@ -40,6 +41,7 @@ const state: UiState = {
   selected: new Set(),
   encryptionAvailable: true,
   storagePath: '',
+  loadError: null,
   toast: ''
 }
 
@@ -63,6 +65,7 @@ async function refreshMeta(): Promise<void> {
   const meta = await window.authenticator.meta()
   state.encryptionAvailable = meta.encryptionAvailable
   state.storagePath = meta.storagePath
+  state.loadError = meta.loadError
 }
 
 async function refreshAccounts(): Promise<void> {
@@ -139,7 +142,9 @@ function render(): void {
     <div class="meta">存储：${escapeHtml(state.storagePath || '…')} · 账号 ${state.accounts.length} · <span id="toast" class="status">${escapeHtml(state.toast)}</span></div>
     <main>
       ${
-        state.accounts.length === 0
+        state.loadError
+          ? `<div class="empty">${escapeHtml(state.loadError)}</div>`
+          : state.accounts.length === 0
           ? `<div class="empty">还没有账号。点击「添加账号」扫屏二维码，或粘贴 otpauth URI / Base32 密钥。</div>`
           : `<div class="list">${state.accounts.map(renderRow).join('')}</div>`
       }
