@@ -6,6 +6,7 @@ import {
   filterNotes,
   normalizeNoteDraft,
   readNoteRecord,
+  withoutDoc,
   type NoteFilter,
   type NoteInput,
   type NoteRecord,
@@ -45,7 +46,7 @@ export class NoteStore {
 
   list(filter: NoteFilter = 'all'): { notes: NoteRecord[]; loadError: string | null } {
     return {
-      notes: this.loadError ? [] : filterNotes(this.notes, filter),
+      notes: this.loadError ? [] : filterNotes(this.notes, filter).map((note) => withoutDoc(note)),
       loadError: this.loadError
     }
   }
@@ -81,6 +82,11 @@ export class NoteStore {
 
   exportNotes(): NoteRecord[] {
     return this.notes.map((note) => ({ ...note }))
+  }
+
+  get(id: string): NoteRecord | null {
+    const note = this.find(id)
+    return note ? { ...note } : null
   }
 
   replaceNotes(notes: NoteRecord[]): void {

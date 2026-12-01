@@ -2,6 +2,7 @@ import { app, BrowserWindow, screen } from 'electron'
 import { APP_DISPLAY_NAME } from '../shared/app-name'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { guardNavigation } from './navigation-guard'
 
 type WindowBounds = { x: number; y: number; width: number; height: number }
 
@@ -115,6 +116,7 @@ export class SettingsWindowController {
       }
     })
     this.window.setMenuBarVisibility(false)
+    guardNavigation(this.window)
     let saveTimer: NodeJS.Timeout | null = null
     const scheduleSave = (): void => {
       if (saveTimer) {

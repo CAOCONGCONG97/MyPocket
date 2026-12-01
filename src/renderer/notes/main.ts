@@ -4,6 +4,8 @@ import '../shared/embed.css'
 import '../shared/toolbar.css'
 import { bindEmbedBar, embedBarHtml } from '../shared/embed'
 import { filterNotes, type NoteFilter, type NoteRecord } from '../../shared/notes'
+import { textToRichDoc, type RichNode } from '../../shared/rich-note'
+import { createRichEditor, toolbarHtml, type RichEditorHandle } from './rich-editor'
 
 type GroupChoice = { id: string; name: string }
 
@@ -28,6 +30,12 @@ const state: UiState = {
   vaultUnlocked: false,
   loadError: null,
   editingId: null
+}
+let richEditor: RichEditorHandle | null = null
+
+function destroyRichEditor(): void {
+  richEditor?.destroy()
+  richEditor = null
 }
 
 function escapeHtml(value: string): string {
@@ -82,6 +90,7 @@ function render(): void {
     ...state.groups.map((group) => ({ id: group.id, label: group.name }))
   ]
   const visible = visibleNotes()
+  destroyRichEditor()
   root.innerHTML = `
     ${embedBarHtml()}
     <header>
@@ -144,8 +153,12 @@ function render(): void {
           </div>
         </div>
         <div class="field">
-          <label for="note-body">正文</label>
-          <textarea id="note-body" maxlength="20000"></textarea>
+          <span class="label-text">正文</span>
+          <div class="rt-shell">
+            <div id="note-toolbar">${toolbarHtml()}</div>
+            <div id="note-body" class="rt-mount"></div>
+          </div>
+          <p class="rt-hint">Ctrl+Shift+V 粘贴为纯文本 · Ctrl+点击链接用浏览器打开 · 图片压缩到 1 MB 以内，会存进备忘录和云备份，让备份变大</p>
         </div>
         <p class="error" id="editor-error"></p>
         <div class="dialog-actions">
@@ -171,8 +184,20 @@ function render(): void {
     state.groupFilter = (event.target as HTMLSelectElement).value
     render()
   })
-  document.getElementById('add-note')?.addEventListener('click', () => openEditor(null))
+  document.getElementById('add-note')?.addEventListener('click', () => void openEditor(null))
   document.getElementById('editor-cancel')?.addEventListener('click', closeEditor)
+  const dialog = document.getElementById('editor') as HTMLDialogElement | null
+  dialog?.addEventListener('cancel', (event) => {
+    const linkRow = dialog.querySelector<HTMLElement>('[data-rt-link-row]')
+    if (linkRow && !linkRow.hidden) {
+      event.preventDefault()
+      linkRow.hidden = true
+    }
+  })
+  dialog?.addEventListener('close', () => {
+    destroyRichEditor()
+    state.editingId = null
+  })
   document.getElementById('create-group')?.addEventListener('click', () => {
     void createGroup()
   })
@@ -196,7 +221,7 @@ function render(): void {
         return
       }
       if (action === 'edit') {
-        openEditor(id)
+        void openEditor(id)
         return
       }
       if (action === 'delete') {
@@ -240,26 +265,57 @@ async function refresh(): Promise<void> {
   render()
 }
 
-function openEditor(id: string | null): void {
+function editorContent(note: NoteRecord | null): RichNode {
+  if (note?.doc) {
+    return note.doc
+  }
+  return textToRichDoc(note?.body ?? '')
+}
+
+async function openEditor(id: string | null): Promise<void> {
+  const error = document.getElementById('editor-error')
+  let note: NoteRecord | null = null
+  if (id) {
+    note = await window.notes.get(id)
+    if (!note) {
+      void refresh()
+      return
+    }
+  }
   state.editingId = id
-  const note = id ? state.notes.find((item) => item.id === id) : undefined
   const title = document.getElementById('editor-title')
   if (title) {
     title.textContent = note ? '编辑' : '新建'
   }
   ;(document.getElementById('note-title') as HTMLInputElement).value = note?.title ?? ''
-  ;(document.getElementById('note-body') as HTMLTextAreaElement).value = note?.body ?? ''
   ;(document.getElementById('new-group-name') as HTMLInputElement).value = ''
   fillGroupSelect(note?.groupId ?? '')
-  const error = document.getElementById('editor-error')
   if (error) {
     error.textContent = ''
   }
-  ;(document.getElementById('editor') as HTMLDialogElement).showModal()
+  destroyRichEditor()
+  const toolbar = document.getElementById('note-toolbar') as HTMLElement
+  const mount = document.getElementById('note-body') as HTMLElement
+  mount.innerHTML = ''
+  richEditor = createRichEditor({
+    toolbar,
+    mount,
+    content: editorContent(note),
+    onError: (message) => {
+      const target = document.getElementById('editor-error')
+      if (target) target.textContent = message
+    }
+  })
+  const dialog = document.getElementById('editor') as HTMLDialogElement
+  dialog.showModal()
+  if (!note) {
+    ;(document.getElementById('note-title') as HTMLInputElement).focus()
+  }
 }
 
 function closeEditor(): void {
   ;(document.getElementById('editor') as HTMLDialogElement | null)?.close()
+  destroyRichEditor()
   state.editingId = null
 }
 
@@ -288,7 +344,7 @@ async function saveEditor(): Promise<void> {
     const result = await window.notes.save({
       id: state.editingId ?? undefined,
       title: (document.getElementById('note-title') as HTMLInputElement).value,
-      body: (document.getElementById('note-body') as HTMLTextAreaElement).value,
+      doc: richEditor?.getDoc(),
       groupId: (document.getElementById('note-group') as HTMLSelectElement).value
     })
     closeEditor()
