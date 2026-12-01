@@ -5,12 +5,17 @@ import {
   phaseLabel
 } from '../../shared/haxun-autofill'
 import {
+  MAX_COUNTDOWNS,
   buildMonthGrid,
+  createCountdownId,
+  defaultCountdownTarget,
   formatClockDate,
   formatClockTime,
   formatCountdownRemaining,
+  pickPrimaryCountdown,
+  shiftMonth,
   toLunar,
-  type CountdownConfig
+  type CountdownItem
 } from '../../shared/home-widgets'
 const form = document.getElementById('form') as HTMLFormElement
 const modeFixed = document.getElementById('modeFixed') as HTMLInputElement
@@ -35,14 +40,16 @@ const homeView = document.getElementById('homeView') as HTMLElement
 const settingsView = document.getElementById('settingsView') as HTMLElement
 const backupView = document.getElementById('backupView') as HTMLElement
 const haxunView = document.getElementById('haxunView') as HTMLElement
+const calendarView = document.getElementById('calendarView') as HTMLElement
 
-type HomePane = 'home' | 'rest' | 'backup' | 'haxun'
+type HomePane = 'home' | 'rest' | 'backup' | 'haxun' | 'calendar'
 
 function showPane(pane: HomePane): void {
   homeView.hidden = pane !== 'home'
   settingsView.hidden = pane !== 'rest'
   backupView.hidden = pane !== 'backup'
   haxunView.hidden = pane !== 'haxun'
+  calendarView.hidden = pane !== 'calendar'
 }
 
 function showHome(): void {
@@ -206,20 +213,101 @@ const homeClockTime = document.getElementById('homeClockTime') as HTMLElement
 const homeClockDate = document.getElementById('homeClockDate') as HTMLElement
 const countdownTitle = document.getElementById('countdownTitle') as HTMLElement
 const countdownValue = document.getElementById('countdownValue') as HTMLElement
+const countdownHint = document.getElementById('countdownHint') as HTMLElement
 const calendarDay = document.getElementById('calendarDay') as HTMLElement
 const calendarMonthLabel = document.getElementById('calendarMonthLabel') as HTMLElement
 const calendarLunar = document.getElementById('calendarLunar') as HTMLElement
 const calendarGrid = document.getElementById('calendarGrid') as HTMLElement
 const countdownDialog = document.getElementById('countdownDialog') as HTMLDialogElement
+const countdownList = document.getElementById('countdownList') as HTMLElement
+const countdownEditId = document.getElementById('countdownEditId') as HTMLInputElement
 const countdownTitleInput = document.getElementById('countdownTitleInput') as HTMLInputElement
 const countdownTargetInput = document.getElementById('countdownTargetInput') as HTMLInputElement
+const countdownSaveBtn = document.getElementById('countdownSaveBtn') as HTMLButtonElement
+const calendarDetailToday = document.getElementById('calendarDetailToday') as HTMLElement
+const calendarDetailTitle = document.getElementById('calendarDetailTitle') as HTMLElement
+const calendarDetailGrid = document.getElementById('calendarDetailGrid') as HTMLElement
+const calendarDetailSelected = document.getElementById('calendarDetailSelected') as HTMLElement
 
-let countdownConfig: CountdownConfig = {
-  title: '距离下班还有',
-  targetIso: ''
+let countdowns: CountdownItem[] = []
+let calendarCursor = new Date()
+let selectedDateKey = ''
+
+function resetCountdownForm(now = new Date()): void {
+  countdownEditId.value = ''
+  countdownTitleInput.value = ''
+  countdownTargetInput.value = defaultCountdownTarget(now)
+  countdownSaveBtn.textContent = '添加'
 }
 
-function renderCalendar(now = new Date()): void {
+function formatTargetLabel(targetIso: string): string {
+  const at = Date.parse(targetIso)
+  if (!Number.isFinite(at)) {
+    return '未设置'
+  }
+  const date = new Date(at)
+  const y = date.getFullYear()
+  const m = String(date.getMonth() + 1).padStart(2, '0')
+  const d = String(date.getDate()).padStart(2, '0')
+  const hh = String(date.getHours()).padStart(2, '0')
+  const mm = String(date.getMinutes()).padStart(2, '0')
+  return `${y}-${m}-${d} ${hh}:${mm}`
+}
+
+function renderCountdownList(now = new Date()): void {
+  countdownList.innerHTML = ''
+  if (countdowns.length === 0) {
+    const empty = document.createElement('p')
+    empty.className = 'hint'
+    empty.textContent = '还没有倒计时，添加一条下班或纪念日吧。'
+    countdownList.appendChild(empty)
+    return
+  }
+  for (const item of countdowns) {
+    const row = document.createElement('div')
+    row.className = 'countdown-item'
+    const main = document.createElement('div')
+    main.className = 'countdown-item-main'
+    const title = document.createElement('div')
+    title.className = 'countdown-item-title'
+    title.textContent = item.title
+    const meta = document.createElement('div')
+    meta.className = 'countdown-item-meta'
+    meta.textContent = `${formatTargetLabel(item.targetIso)} · ${formatCountdownRemaining(item.targetIso, now)}`
+    main.append(title, meta)
+    const actions = document.createElement('div')
+    actions.className = 'countdown-item-actions'
+    const editBtn = document.createElement('button')
+    editBtn.type = 'button'
+    editBtn.textContent = '编辑'
+    editBtn.addEventListener('click', () => {
+      countdownEditId.value = item.id
+      countdownTitleInput.value = item.title
+      countdownTargetInput.value = item.targetIso
+      countdownSaveBtn.textContent = '保存'
+      countdownTitleInput.focus()
+    })
+    const deleteBtn = document.createElement('button')
+    deleteBtn.type = 'button'
+    deleteBtn.className = 'danger'
+    deleteBtn.textContent = '删除'
+    deleteBtn.addEventListener('click', () => {
+      void (async () => {
+        const next = countdowns.filter((entry) => entry.id !== item.id)
+        const state = await window.pocket.homeWidgetsSaveCountdowns(next)
+        countdowns = state.countdowns
+        resetCountdownForm()
+        renderCountdownList()
+        renderHomeClock()
+      })()
+    })
+    actions.append(editBtn, deleteBtn)
+    row.append(main, actions)
+    countdownList.appendChild(row)
+  }
+}
+
+function renderMiniCalendar(now = new Date()): void {
   calendarDay.textContent = String(now.getDate())
   calendarMonthLabel.textContent = `${now.getMonth() + 1}月`
   calendarLunar.textContent = toLunar(now)?.label ?? '农历'
@@ -234,17 +322,84 @@ function renderCalendar(now = new Date()): void {
   }
 }
 
+function describeSelectedDate(date: Date): string {
+  const weekday = ['日', '一', '二', '三', '四', '五', '六'][date.getDay()]
+  const lunar = toLunar(date)
+  const solar = `${date.getFullYear()}年${date.getMonth() + 1}月${date.getDate()}日 星期${weekday}`
+  return lunar ? `${solar} · ${lunar.label}` : solar
+}
+
+function renderAlmanac(): void {
+  const now = new Date()
+  if (!selectedDateKey) {
+    selectedDateKey = `${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}`
+    calendarDetailSelected.textContent = describeSelectedDate(now)
+  }
+  calendarDetailToday.textContent = `今天 ${describeSelectedDate(now)}`
+  calendarDetailTitle.textContent = `${calendarCursor.getFullYear()}年${calendarCursor.getMonth() + 1}月`
+  const { cells } = buildMonthGrid(calendarCursor, { includeLunar: true, today: now })
+  calendarDetailGrid.innerHTML = ''
+  for (const cell of cells) {
+    const button = document.createElement('button')
+    button.type = 'button'
+    button.className = 'almanac-cell'
+    if (cell.inMonth) button.classList.add('in-month')
+    if (cell.isToday) button.classList.add('is-today')
+    if (cell.dateKey && cell.dateKey === selectedDateKey) button.classList.add('is-selected')
+    const day = document.createElement('span')
+    day.className = 'day'
+    day.textContent = String(cell.day)
+    const lunar = document.createElement('span')
+    lunar.className = 'lunar'
+    lunar.textContent = cell.lunarText ?? ''
+    button.append(day, lunar)
+    button.addEventListener('click', () => {
+      if (!cell.dateKey) return
+      selectedDateKey = cell.dateKey
+      const [y, m, d] = cell.dateKey.split('-').map(Number)
+      calendarDetailSelected.textContent = describeSelectedDate(new Date(y!, m! - 1, d!))
+      renderAlmanac()
+    })
+    calendarDetailGrid.appendChild(button)
+  }
+}
+
+function showCalendar(): void {
+  const now = new Date()
+  calendarCursor = new Date(now.getFullYear(), now.getMonth(), 1)
+  selectedDateKey = `${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}`
+  calendarDetailSelected.textContent = describeSelectedDate(now)
+  renderAlmanac()
+  showPane('calendar')
+}
+
 function renderHomeClock(now = new Date()): void {
   homeClockTime.textContent = formatClockTime(now)
   homeClockDate.textContent = formatClockDate(now)
-  countdownTitle.textContent = countdownConfig.title
-  countdownValue.textContent = formatCountdownRemaining(countdownConfig.targetIso, now)
-  renderCalendar(now)
+  const primary = pickPrimaryCountdown(countdowns, now)
+  if (primary) {
+    countdownTitle.textContent = primary.title
+    countdownValue.textContent = formatCountdownRemaining(primary.targetIso, now)
+    countdownHint.textContent =
+      countdowns.length > 1 ? `共 ${countdowns.length} 条 · 点按管理` : '点按管理纪念日 / 下班倒计时'
+  } else {
+    countdownTitle.textContent = '添加倒计时'
+    countdownValue.textContent = '--'
+    countdownHint.textContent = '点按添加纪念日或下班时间'
+  }
+  renderMiniCalendar(now)
 }
 
 async function loadHomeWidgets(): Promise<void> {
   const state = await window.pocket.homeWidgetsGet()
-  countdownConfig = state.countdown
+  countdowns = state.countdowns
+  renderHomeClock()
+}
+
+async function persistCountdowns(next: CountdownItem[]): Promise<void> {
+  const state = await window.pocket.homeWidgetsSaveCountdowns(next)
+  countdowns = state.countdowns
+  renderCountdownList()
   renderHomeClock()
 }
 
@@ -513,8 +668,8 @@ window.pocket.onShowHaxun(() => {
 })
 
 document.getElementById('countdownCard')?.addEventListener('click', () => {
-  countdownTitleInput.value = countdownConfig.title
-  countdownTargetInput.value = countdownConfig.targetIso
+  resetCountdownForm()
+  renderCountdownList()
   countdownDialog.showModal()
 })
 
@@ -525,14 +680,43 @@ document.getElementById('countdownCancel')?.addEventListener('click', () => {
 document.getElementById('countdownForm')?.addEventListener('submit', (event) => {
   event.preventDefault()
   void (async () => {
-    const state = await window.pocket.homeWidgetsSaveCountdown({
-      title: countdownTitleInput.value,
-      targetIso: countdownTargetInput.value
-    })
-    countdownConfig = state.countdown
-    renderHomeClock()
-    countdownDialog.close()
+    const title = countdownTitleInput.value.trim()
+    const targetIso = countdownTargetInput.value.trim()
+    if (!title || !Number.isFinite(Date.parse(targetIso))) {
+      return
+    }
+    const editId = countdownEditId.value.trim()
+    let next: CountdownItem[]
+    if (editId) {
+      next = countdowns.map((item) => (item.id === editId ? { ...item, title, targetIso } : item))
+    } else {
+      if (countdowns.length >= MAX_COUNTDOWNS) {
+        window.alert(`最多添加 ${MAX_COUNTDOWNS} 条倒计时`)
+        return
+      }
+      next = [...countdowns, { id: createCountdownId(), title, targetIso }]
+    }
+    await persistCountdowns(next)
+    resetCountdownForm()
   })()
+})
+
+document.getElementById('calendarCard')?.addEventListener('click', () => {
+  showCalendar()
+})
+
+document.getElementById('backHomeFromCalendar')?.addEventListener('click', () => {
+  showHome()
+})
+
+document.getElementById('calendarPrevMonth')?.addEventListener('click', () => {
+  calendarCursor = shiftMonth(calendarCursor, -1)
+  renderAlmanac()
+})
+
+document.getElementById('calendarNextMonth')?.addEventListener('click', () => {
+  calendarCursor = shiftMonth(calendarCursor, 1)
+  renderAlmanac()
 })
 
 void load()

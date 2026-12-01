@@ -98,7 +98,13 @@ function registerIpc(): void {
     return { ok: true }
   })
 
-  ipcMain.handle('homeWidgets:get', () => homeWidgets?.get() ?? { countdown: { title: '距离下班还有', targetIso: '' } })
+  ipcMain.handle('homeWidgets:get', () => homeWidgets?.get() ?? { countdowns: [] })
+  ipcMain.handle('homeWidgets:saveCountdowns', (_event, items: Array<{ id?: string; title?: string; targetIso?: string }>) => {
+    if (!homeWidgets) {
+      throw new Error('首页组件尚未初始化')
+    }
+    return homeWidgets.saveCountdowns(items)
+  })
   ipcMain.handle('homeWidgets:saveCountdown', (_event, input: { title?: string; targetIso?: string }) => {
     if (!homeWidgets) {
       throw new Error('首页组件尚未初始化')

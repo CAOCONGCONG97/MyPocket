@@ -1,17 +1,26 @@
 /** 首页时钟、倒计时、月历用的纯函数。农历用精简对照表，覆盖常见年份。 */
 
-export type CountdownConfig = {
+export type CountdownItem = {
+  id: string
   title: string
-  /** 本地时间 ISO，如 2026-12-01T18:00:00 */
+  /** 本地时间，如 2026-12-01T18:00 */
   targetIso: string
 }
 
+/** @deprecated 兼容旧版单条字段，读写时会迁成 countdowns */
+export type CountdownConfig = CountdownItem
+
 export type HomeWidgetsState = {
-  countdown: CountdownConfig
+  countdowns: CountdownItem[]
 }
 
 export const HOME_WIDGETS_FILE = 'home-widgets.json'
 export const DEFAULT_COUNTDOWN_TITLE = '距离下班还有'
+export const MAX_COUNTDOWNS = 8
+
+export function createCountdownId(): string {
+  return `cd-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`
+}
 
 const WEEKDAYS = ['日', '一', '二', '三', '四', '五', '六']
 const LUNAR_MONTHS = ['正', '二', '三', '四', '五', '六', '七', '八', '九', '十', '冬', '腊']
@@ -186,11 +195,27 @@ export function defaultCountdownTarget(now = new Date()): string {
 
 export function defaultHomeWidgets(now = new Date()): HomeWidgetsState {
   return {
-    countdown: {
-      title: DEFAULT_COUNTDOWN_TITLE,
-      targetIso: defaultCountdownTarget(now)
-    }
+    countdowns: [
+      {
+        id: 'default-offwork',
+        title: DEFAULT_COUNTDOWN_TITLE,
+        targetIso: defaultCountdownTarget(now)
+      }
+    ]
   }
+}
+
+function normalizeOneCountdown(raw: unknown, fallbackId: string): CountdownItem | null {
+  if (!raw || typeof raw !== 'object') {
+    return null
+  }
+  const title = String((raw as { title?: unknown }).title ?? '').trim() || DEFAULT_COUNTDOWN_TITLE
+  const targetIso = String((raw as { targetIso?: unknown }).targetIso ?? '').trim()
+  if (!Number.isFinite(Date.parse(targetIso))) {
+    return null
+  }
+  const id = String((raw as { id?: unknown }).id ?? '').trim() || fallbackId
+  return { id, title: title.slice(0, 40), targetIso }
 }
 
 export function normalizeHomeWidgets(raw: unknown, now = new Date()): HomeWidgetsState {
@@ -198,17 +223,38 @@ export function normalizeHomeWidgets(raw: unknown, now = new Date()): HomeWidget
   if (!raw || typeof raw !== 'object') {
     return fallback
   }
-  const countdown = (raw as { countdown?: unknown }).countdown
-  if (!countdown || typeof countdown !== 'object') {
+  const list: CountdownItem[] = []
+  const countdowns = (raw as { countdowns?: unknown }).countdowns
+  if (Array.isArray(countdowns)) {
+    for (const [index, item] of countdowns.entries()) {
+      const normalized = normalizeOneCountdown(item, `migrated-${index}`)
+      if (normalized) {
+        list.push(normalized)
+      }
+    }
+  }
+  if (list.length === 0) {
+    const legacy = normalizeOneCountdown((raw as { countdown?: unknown }).countdown, 'migrated-legacy')
+    if (legacy) {
+      list.push(legacy)
+    }
+  }
+  if (list.length === 0) {
     return fallback
   }
-  const title = String((countdown as { title?: unknown }).title ?? '').trim() || DEFAULT_COUNTDOWN_TITLE
-  const targetIso = String((countdown as { targetIso?: unknown }).targetIso ?? '').trim()
-  const parsed = Date.parse(targetIso)
-  if (!Number.isFinite(parsed)) {
-    return fallback
+  return { countdowns: list.slice(0, MAX_COUNTDOWNS) }
+}
+
+/** 首页卡片优先展示最近的未来事件；若都已过期则展示第一条。 */
+export function pickPrimaryCountdown(items: CountdownItem[], now = new Date()): CountdownItem | null {
+  if (items.length === 0) {
+    return null
   }
-  return { countdown: { title: title.slice(0, 40), targetIso } }
+  const upcoming = items
+    .map((item) => ({ item, at: Date.parse(item.targetIso) }))
+    .filter((entry) => Number.isFinite(entry.at) && entry.at > now.getTime())
+    .sort((a, b) => a.at - b.at)
+  return upcoming[0]?.item ?? items[0] ?? null
 }
 
 export function toLocalInputValue(date: Date): string {
@@ -247,28 +293,58 @@ export type CalendarCell = {
   day: number
   inMonth: boolean
   isToday: boolean
+  /** 农历日短文案，如 初一；跨月格可为空 */
+  lunarText?: string
+  dateKey?: string
 }
 
-export function buildMonthGrid(now = new Date()): { year: number; month: number; cells: CalendarCell[] } {
-  const year = now.getFullYear()
-  const month = now.getMonth()
+export function shiftMonth(base: Date, delta: number): Date {
+  return new Date(base.getFullYear(), base.getMonth() + delta, 1)
+}
+
+export function buildMonthGrid(
+  viewDate = new Date(),
+  options?: { includeLunar?: boolean; today?: Date }
+): { year: number; month: number; cells: CalendarCell[] } {
+  const today = options?.today ?? new Date()
+  const year = viewDate.getFullYear()
+  const month = viewDate.getMonth()
   const first = new Date(year, month, 1)
   const startPad = (first.getDay() + 6) % 7 // 周一开始
   const daysInMonth = new Date(year, month + 1, 0).getDate()
   const prevDays = new Date(year, month, 0).getDate()
   const cells: CalendarCell[] = []
-  for (let i = 0; i < startPad; i++) {
-    cells.push({ day: prevDays - startPad + i + 1, inMonth: false, isToday: false })
-  }
-  for (let day = 1; day <= daysInMonth; day++) {
+  const withLunar = options?.includeLunar === true
+
+  const pushCell = (day: number, inMonth: boolean, cellYear: number, cellMonthIndex: number) => {
+    const isToday =
+      inMonth && day === today.getDate() && cellMonthIndex === today.getMonth() && cellYear === today.getFullYear()
+    const date = new Date(cellYear, cellMonthIndex, day)
+    const lunar = withLunar ? toLunar(date) : null
     cells.push({
       day,
-      inMonth: true,
-      isToday: day === now.getDate() && month === new Date().getMonth() && year === new Date().getFullYear()
+      inMonth,
+      isToday,
+      lunarText: lunar ? (lunar.day === 1 ? `${lunar.isLeap ? '闰' : ''}${LUNAR_MONTHS[lunar.month - 1]}月` : LUNAR_DAYS[lunar.day - 1]) : undefined,
+      dateKey: `${cellYear}-${cellMonthIndex + 1}-${day}`
     })
   }
+
+  for (let i = 0; i < startPad; i++) {
+    const day = prevDays - startPad + i + 1
+    const prev = month === 0 ? 11 : month - 1
+    const prevYear = month === 0 ? year - 1 : year
+    pushCell(day, false, prevYear, prev)
+  }
+  for (let day = 1; day <= daysInMonth; day++) {
+    pushCell(day, true, year, month)
+  }
+  let nextDay = 1
   while (cells.length % 7 !== 0) {
-    cells.push({ day: cells.length - (startPad + daysInMonth) + 1, inMonth: false, isToday: false })
+    const next = month === 11 ? 0 : month + 1
+    const nextYear = month === 11 ? year + 1 : year
+    pushCell(nextDay, false, nextYear, next)
+    nextDay += 1
   }
   return { year, month: month + 1, cells }
 }

@@ -3,9 +3,11 @@ import { join } from 'node:path'
 import { app } from 'electron'
 import {
   HOME_WIDGETS_FILE,
+  MAX_COUNTDOWNS,
+  createCountdownId,
   defaultHomeWidgets,
   normalizeHomeWidgets,
-  type CountdownConfig,
+  type CountdownItem,
   type HomeWidgetsState
 } from '../shared/home-widgets'
 
@@ -26,15 +28,34 @@ export class HomeWidgetsStore {
     return this.state
   }
 
-  saveCountdown(input: { title?: string; targetIso?: string }): HomeWidgetsState {
-    this.state = normalizeHomeWidgets({
-      countdown: {
-        title: input.title ?? this.state.countdown.title,
-        targetIso: input.targetIso ?? this.state.countdown.targetIso
-      }
-    })
+  saveCountdowns(items: Array<{ id?: string; title?: string; targetIso?: string }>): HomeWidgetsState {
+    const next = items
+      .map((item, index) => ({
+        id: String(item.id ?? '').trim() || createCountdownId(),
+        title: String(item.title ?? '').trim(),
+        targetIso: String(item.targetIso ?? '').trim()
+      }))
+      .filter((item) => item.title && Number.isFinite(Date.parse(item.targetIso)))
+      .slice(0, MAX_COUNTDOWNS)
+      .map((item, index) => ({
+        ...item,
+        title: item.title.slice(0, 40),
+        id: item.id || `cd-${index}`
+      }))
+    this.state = normalizeHomeWidgets({ countdowns: next.length > 0 ? next : defaultHomeWidgets().countdowns })
     this.write()
     return this.state
+  }
+
+  /** 兼容旧 IPC：改写第一条或新建 */
+  saveCountdown(input: { title?: string; targetIso?: string }): HomeWidgetsState {
+    const current = this.state.countdowns[0]
+    const item: CountdownItem = {
+      id: current?.id ?? createCountdownId(),
+      title: input.title ?? current?.title ?? '距离下班还有',
+      targetIso: input.targetIso ?? current?.targetIso ?? defaultHomeWidgets().countdowns[0]!.targetIso
+    }
+    return this.saveCountdowns([item, ...this.state.countdowns.slice(1)])
   }
 
   private read(): HomeWidgetsState {
@@ -54,4 +75,4 @@ export class HomeWidgetsStore {
   }
 }
 
-export type { CountdownConfig, HomeWidgetsState }
+export type { CountdownItem, HomeWidgetsState }

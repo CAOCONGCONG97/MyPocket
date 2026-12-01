@@ -28,9 +28,9 @@
           <button type="button" class="home-widget" id="countdownCard">
             <span class="home-widget-kicker" id="countdownTitle">距离下班还有</span>
             <strong class="home-widget-value" id="countdownValue">--</strong>
-            <span class="home-widget-hint">点按可设置标题和目标时间</span>
+            <span class="home-widget-hint" id="countdownHint">点按管理纪念日 / 下班倒计时</span>
           </button>
-          <div class="home-widget home-calendar" id="calendarCard">
+          <button type="button" class="home-widget home-calendar" id="calendarCard">
             <div class="home-calendar-head">
               <strong class="home-calendar-day" id="calendarDay">--</strong>
               <div class="home-calendar-meta">
@@ -42,25 +42,10 @@
               <span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span>
             </div>
             <div class="home-calendar-grid" id="calendarGrid"></div>
-          </div>
+            <span class="home-widget-hint">点按打开万年历</span>
+          </button>
         </div>
-        <dialog id="countdownDialog">
-          <form method="dialog" id="countdownForm" class="countdown-form">
-            <h2>设置倒计时</h2>
-            <div class="field">
-              <label for="countdownTitleInput">标题</label>
-              <input id="countdownTitleInput" type="text" maxlength="40" required />
-            </div>
-            <div class="field">
-              <label for="countdownTargetInput">目标时间</label>
-              <input id="countdownTargetInput" type="datetime-local" required />
-            </div>
-            <div class="cloud-actions">
-              <button type="submit" class="primary" value="save">保存</button>
-              <button type="button" id="countdownCancel">取消</button>
-            </div>
-          </form>
-        </dialog>
+        <p class="home-section-label">工具</p>
         <div class="home-grid">
           <button type="button" class="entry-card" id="openAuthenticator">
             <span class="entry-icon" aria-hidden="true">
@@ -110,6 +95,51 @@
             </span>
             <strong>设置提醒</strong>
           </button>
+        </div>
+      </section>
+
+      <dialog id="countdownDialog">
+        <div class="countdown-form">
+          <h2>倒计时</h2>
+          <p class="hint">可添加下班、纪念日等多条。首页卡片会优先显示最近的一条。</p>
+          <div id="countdownList" class="countdown-list"></div>
+          <form id="countdownForm">
+            <input type="hidden" id="countdownEditId" value="" />
+            <div class="field">
+              <label for="countdownTitleInput">标题</label>
+              <input id="countdownTitleInput" type="text" maxlength="40" placeholder="例如：距离纪念日还有" required />
+            </div>
+            <div class="field">
+              <label for="countdownTargetInput">目标时间</label>
+              <input id="countdownTargetInput" type="datetime-local" required />
+            </div>
+            <div class="cloud-actions">
+              <button type="submit" class="primary" id="countdownSaveBtn">添加</button>
+              <button type="button" id="countdownCancel">完成</button>
+            </div>
+          </form>
+        </div>
+      </dialog>
+
+      <section id="calendarView" hidden>
+        <div class="embed-bar window-bar">
+          <button type="button" id="backHomeFromCalendar">返回</button>
+        </div>
+        <header class="hero">
+          <h1>万年历</h1>
+          <p class="hint" id="calendarDetailToday">今天</p>
+        </header>
+        <div class="almanac-card">
+          <div class="almanac-nav">
+            <button type="button" id="calendarPrevMonth">上一月</button>
+            <strong id="calendarDetailTitle">2026年12月</strong>
+            <button type="button" id="calendarNextMonth">下一月</button>
+          </div>
+          <div class="home-calendar-weekdays almanac-weekdays" aria-hidden="true">
+            <span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span>
+          </div>
+          <div class="almanac-grid" id="calendarDetailGrid"></div>
+          <p class="hint" id="calendarDetailSelected">选择日期查看农历</p>
         </div>
       </section>
 
