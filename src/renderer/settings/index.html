@@ -122,7 +122,14 @@
         </div>
         <div class="field">
           <label for="haxunHotkey">填写快捷键</label>
-          <input id="haxunHotkey" type="text" maxlength="64" spellcheck="false" placeholder="CommandOrControl+Shift+I" />
+          <input
+            id="haxunHotkey"
+            type="text"
+            readonly
+            spellcheck="false"
+            placeholder="点这里，然后按下新的组合键"
+          />
+          <p class="hint">点一下输入框，直接按你想用的键（例如 Ctrl+Alt+P）。按 Esc 取消。</p>
         </div>
         <div class="field">
           <label for="haxunTotpAccount">动态验证码账号</label>

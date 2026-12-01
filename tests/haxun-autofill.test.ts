@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   HAXUN_DEFAULT_HOTKEY,
+  acceleratorFromKeyboardEvent,
   checkAccount,
   checkPassword,
   formatHotkeyLabel,
@@ -44,6 +45,48 @@ describe('haxun autofill', () => {
     })
     expect(formatHotkeyLabel(HAXUN_DEFAULT_HOTKEY)).toBe('Ctrl+Shift+I')
     expect(normalizeHotkey('oops')).toBe(HAXUN_DEFAULT_HOTKEY)
+  })
+
+  it('recognizes a real key combination from the keyboard', () => {
+    expect(
+      acceleratorFromKeyboardEvent({
+        key: 'p',
+        code: 'KeyP',
+        ctrlKey: true,
+        metaKey: false,
+        altKey: true,
+        shiftKey: false
+      })
+    ).toBe('CommandOrControl+Alt+P')
+    expect(
+      acceleratorFromKeyboardEvent({
+        key: 'I',
+        code: 'KeyI',
+        ctrlKey: true,
+        metaKey: false,
+        altKey: false,
+        shiftKey: true
+      })
+    ).toBe('CommandOrControl+Shift+I')
+    expect(
+      acceleratorFromKeyboardEvent({
+        key: 'Control',
+        ctrlKey: true,
+        metaKey: false,
+        altKey: false,
+        shiftKey: false
+      })
+    ).toBeNull()
+    expect(
+      acceleratorFromKeyboardEvent({
+        key: 'a',
+        code: 'KeyA',
+        ctrlKey: false,
+        metaKey: false,
+        altKey: false,
+        shiftKey: false
+      })
+    ).toBeNull()
   })
 
   it('accepts a company email and rejects a blank or spaced account', () => {

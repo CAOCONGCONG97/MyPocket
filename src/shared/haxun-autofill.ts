@@ -128,6 +128,115 @@ export function formatHotkeyLabel(accelerator: string): string {
     .replace(/Super/g, 'Win')
 }
 
+export type HotkeyKeyboardLike = {
+  key: string
+  code?: string
+  ctrlKey: boolean
+  metaKey: boolean
+  altKey: boolean
+  shiftKey: boolean
+}
+
+const MODIFIER_KEYS = new Set([
+  'Control',
+  'Shift',
+  'Alt',
+  'Meta',
+  'OS',
+  'ControlLeft',
+  'ControlRight',
+  'ShiftLeft',
+  'ShiftRight',
+  'AltLeft',
+  'AltRight',
+  'MetaLeft',
+  'MetaRight'
+])
+
+function keyTokenFromEvent(event: HotkeyKeyboardLike): string | null {
+  if (MODIFIER_KEYS.has(event.key)) {
+    return null
+  }
+  if (/^F([1-9]|1[0-2])$/i.test(event.key)) {
+    return event.key.toUpperCase()
+  }
+  if (/^[a-z]$/i.test(event.key)) {
+    return event.key.toUpperCase()
+  }
+  if (/^[0-9]$/.test(event.key)) {
+    return event.key
+  }
+  const code = event.code ?? ''
+  if (/^Digit[0-9]$/.test(code)) {
+    return code.slice(5)
+  }
+  if (/^Key[A-Z]$/.test(code)) {
+    return code.slice(3)
+  }
+  const named: Record<string, string> = {
+    Space: 'Space',
+    ' ': 'Space',
+    Tab: 'Tab',
+    Enter: 'Enter',
+    Escape: 'Esc',
+    Esc: 'Esc',
+    Backspace: 'Backspace',
+    Delete: 'Delete',
+    Insert: 'Insert',
+    Home: 'Home',
+    End: 'End',
+    PageUp: 'PageUp',
+    PageDown: 'PageDown',
+    ArrowUp: 'Up',
+    ArrowDown: 'Down',
+    ArrowLeft: 'Left',
+    ArrowRight: 'Right',
+    '`': '`',
+    '-': '-',
+    '=': '=',
+    '[': '[',
+    ']': ']',
+    '\\': '\\',
+    ';': ';',
+    "'": "'",
+    ',': ',',
+    '.': '.',
+    '/': '/'
+  }
+  if (named[event.key]) {
+    return named[event.key]
+  }
+  if (event.key.length === 1) {
+    return event.key.toUpperCase()
+  }
+  return null
+}
+
+/**
+ * 把一次真实按键转成 Electron accelerator。
+ * 只按修饰键、或没有 Ctrl/Alt/Win 时返回 null（还在组合中或不合格）。
+ */
+export function acceleratorFromKeyboardEvent(event: HotkeyKeyboardLike): string | null {
+  const key = keyTokenFromEvent(event)
+  if (!key) {
+    return null
+  }
+  const mods: string[] = []
+  if (event.ctrlKey || event.metaKey) {
+    mods.push('CommandOrControl')
+  }
+  if (event.altKey) {
+    mods.push('Alt')
+  }
+  if (event.shiftKey) {
+    mods.push('Shift')
+  }
+  if (mods.length === 0) {
+    return null
+  }
+  return normalizeHotkey([...mods, key].join('+'))
+}
+
 export function checkAccount(value: string): { ok: true; account: string } | { ok: false; message: string } {
   const account = value.trim()
   if (!account || account.length > 254 || !account.includes('@') || /\s/.test(account)) {

@@ -1,4 +1,9 @@
-import { HAXUN_DEFAULT_HOTKEY, phaseLabel } from '../../shared/haxun-autofill'
+import {
+  HAXUN_DEFAULT_HOTKEY,
+  acceleratorFromKeyboardEvent,
+  formatHotkeyLabel,
+  phaseLabel
+} from '../../shared/haxun-autofill'
 const form = document.getElementById('form') as HTMLFormElement
 const modeFixed = document.getElementById('modeFixed') as HTMLInputElement
 const modeCumulative = document.getElementById('modeCumulative') as HTMLInputElement
@@ -278,6 +283,14 @@ const haxunPasswordConfirm = document.getElementById('haxunPasswordConfirm') as 
 const haxunState = document.getElementById('haxunState') as HTMLElement
 const haxunMessage = document.getElementById('haxunMessage') as HTMLElement
 
+let haxunHotkeyAccelerator = HAXUN_DEFAULT_HOTKEY
+let haxunHotkeyCapturing = false
+
+function showHotkeyLabel(accelerator: string): void {
+  haxunHotkeyAccelerator = accelerator || HAXUN_DEFAULT_HOTKEY
+  haxunHotkey.value = formatHotkeyLabel(haxunHotkeyAccelerator)
+}
+
 function renderHaxunState(state: {
   phase: Parameters<typeof phaseLabel>[0]
   enabled: boolean
@@ -311,8 +324,8 @@ async function fillTotpAccountOptions(selectedId: string): Promise<void> {
 async function loadHaxun(): Promise<void> {
   const state = await window.pocket.haxunRefresh()
   haxunEnabled.checked = state.enabled
-  if (document.activeElement !== haxunHotkey) {
-    haxunHotkey.value = state.hotkey || HAXUN_DEFAULT_HOTKEY
+  if (!haxunHotkeyCapturing) {
+    showHotkeyLabel(state.hotkey || HAXUN_DEFAULT_HOTKEY)
   }
   await fillTotpAccountOptions(state.totpAccountId)
   if (document.activeElement !== haxunAccount) {
@@ -339,17 +352,49 @@ haxunEnabled.addEventListener('change', () => {
   })()
 })
 
-haxunHotkey.addEventListener('change', () => {
+haxunHotkey.addEventListener('focus', () => {
+  haxunHotkeyCapturing = true
+  haxunHotkey.value = '请按下新的组合键…'
+  haxunMessage.className = 'hint'
+  haxunMessage.textContent = '正在录制快捷键，按 Esc 取消'
+})
+
+haxunHotkey.addEventListener('blur', () => {
+  if (!haxunHotkeyCapturing) {
+    return
+  }
+  haxunHotkeyCapturing = false
+  showHotkeyLabel(haxunHotkeyAccelerator)
+})
+
+haxunHotkey.addEventListener('keydown', (event) => {
+  event.preventDefault()
+  event.stopPropagation()
+  if (event.key === 'Escape') {
+    haxunHotkeyCapturing = false
+    showHotkeyLabel(haxunHotkeyAccelerator)
+    haxunHotkey.blur()
+    haxunMessage.textContent = ''
+    return
+  }
+  const accelerator = acceleratorFromKeyboardEvent(event)
+  if (!accelerator) {
+    return
+  }
+  haxunHotkeyCapturing = false
   void (async () => {
     haxunMessage.textContent = ''
     try {
-      const state = await window.pocket.haxunSetHotkey(haxunHotkey.value)
-      haxunHotkey.value = state.hotkey
+      const state = await window.pocket.haxunSetHotkey(accelerator)
+      showHotkeyLabel(state.hotkey)
       renderHaxunState(state)
       haxunMessage.className = 'ok'
       haxunMessage.textContent = `快捷键已设为 ${state.hotkeyLabel}`
+      haxunHotkey.blur()
     } catch (error) {
+      showHotkeyLabel(haxunHotkeyAccelerator)
       showHaxunError(error)
+      haxunHotkey.blur()
     }
   })()
 })
@@ -378,7 +423,7 @@ document.getElementById('saveHaxun')?.addEventListener('click', () => {
       haxunPassword.value = ''
       haxunPasswordConfirm.value = ''
       haxunEnabled.checked = state.enabled
-      haxunHotkey.value = state.hotkey
+      showHotkeyLabel(state.hotkey)
       renderHaxunState(state)
       haxunMessage.className = 'ok'
       haxunMessage.textContent = `已保存。按 ${state.hotkeyLabel} 开始限时填写`
