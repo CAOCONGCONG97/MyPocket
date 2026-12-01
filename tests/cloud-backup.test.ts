@@ -3,7 +3,7 @@ import { backupEndpoint, openCloudBundle, sealCloudBundle, type PocketCloudBundl
 import { DEFAULT_SETTINGS } from '../src/core/types'
 
 const bundle: PocketCloudBundle = {
-  app: 'remind-pocket',
+  app: 'mypocket',
   format: 1,
   settings: { ...DEFAULT_SETTINGS, workMinutes: 45 },
   notes: [],
@@ -33,7 +33,7 @@ describe('cloud backup', () => {
   it('encrypts the bundle so the server file has no plaintext secret', () => {
     const cipher = sealCloudBundle(bundle, 'backup-pass-与紧急密码不同')
     const serialized = JSON.stringify(cipher)
-    expect(cipher.app).toBe('remind-pocket-cloud')
+    expect(cipher.app).toBe('mypocket-cloud')
     expect(serialized.includes('PLAINTEXTSECRET')).toBe(false)
     expect(serialized.includes('backup-pass')).toBe(false)
     const opened = openCloudBundle(cipher, 'backup-pass-与紧急密码不同')

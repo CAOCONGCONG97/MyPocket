@@ -17,12 +17,12 @@ function formatMs(ms: number): string {
   return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`
 }
 
-window.remind.onPreRestState((payload) => {
+window.pocket.onPreRestState((payload) => {
   remainEl.textContent = `剩余 ${formatMs(payload.remainingMs)}`
 })
 
 ackBtn.addEventListener('click', () => {
-  void window.remind.dismissPreRestToast()
+  void window.pocket.dismissPreRestToast()
 })
 
 extendBtn.addEventListener('click', () => {
@@ -31,7 +31,7 @@ extendBtn.addEventListener('click', () => {
   extendForm.hidden = false
   errorEl.textContent = ''
   passwordInput.value = ''
-  void window.remind.setPreRestLayout('extend')
+  void window.pocket.setPreRestLayout('extend')
   passwordInput.focus()
 })
 
@@ -40,7 +40,7 @@ backBtn.addEventListener('click', () => {
   hintEl.hidden = false
   mainActions.hidden = false
   errorEl.textContent = ''
-  void window.remind.setPreRestLayout('main')
+  void window.pocket.setPreRestLayout('main')
 })
 
 extendForm.addEventListener('click', (event) => {
@@ -52,7 +52,7 @@ extendForm.addEventListener('click', (event) => {
 
 extendForm.addEventListener('submit', async (event) => {
   event.preventDefault()
-  const result = await window.remind.extendWorkWithPassword(pendingMinutes, passwordInput.value)
+  const result = await window.pocket.extendWorkWithPassword(pendingMinutes, passwordInput.value)
   if (!result.ok) {
     errorEl.textContent = result.message ?? '延长失败'
     return
@@ -60,5 +60,5 @@ extendForm.addEventListener('submit', async (event) => {
   extendForm.hidden = true
   hintEl.hidden = false
   mainActions.hidden = false
-  void window.remind.setPreRestLayout('main')
+  void window.pocket.setPreRestLayout('main')
 })

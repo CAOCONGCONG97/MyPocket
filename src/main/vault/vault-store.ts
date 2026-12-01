@@ -501,9 +501,10 @@ export class VaultStore {
       }
       const json = disk.dpapi ? this.unwrapDpapi(disk.payload) : disk.payload
       this.sealed = readVaultCipher(JSON.parse(json) as unknown)
-    } catch (error) {
+    } catch {
       this.sealed = null
-      this.loadError = error instanceof Error ? error.message : '保险库读取失败'
+      this.loadError = '密码库外层暂时解不开，原文件已保留。'
+      console.warn('[vault] load failed')
     }
   }
 

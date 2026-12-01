@@ -8,8 +8,8 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
-const exe = join(root, 'release', 'win-unpacked', '强制休息提醒.exe')
-const valueName = 'RemindForcedRest'
+const exe = join(root, 'release', 'win-unpacked', '私人口袋.exe')
+const valueName = '私人口袋'
 
 if (!existsSync(exe)) {
   console.error('missing unpacked exe, run npm run pack:win first:', exe)
@@ -22,7 +22,7 @@ const probe = `
 const { app } = require('electron');
 const { execFileSync } = require('child_process');
 const path = ${JSON.stringify(exe)};
-app.setAppUserModelId('com.chaopin.remind');
+app.setAppUserModelId('com.chaopin.mypocket');
 app.whenReady().then(() => {
   app.setLoginItemSettings({
     openAtLogin: true,

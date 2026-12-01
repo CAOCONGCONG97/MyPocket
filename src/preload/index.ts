@@ -11,7 +11,7 @@ export type PublicSettings = Omit<AppSettings, 'passwordHash'> & {
 const authenticatorApi = {
   listAccounts: (): Promise<AccountPublic[]> => ipcRenderer.invoke('accounts:list'),
   liveCodes: (): Promise<TotpLiveCode[]> => ipcRenderer.invoke('accounts:codes'),
-  meta: (): Promise<{ encryptionAvailable: boolean; storagePath: string; count: number }> =>
+  meta: (): Promise<{ encryptionAvailable: boolean; storagePath: string; count: number; loadError: string | null }> =>
     ipcRenderer.invoke('accounts:meta'),
   addAccount: (input: AddAccountInput): Promise<AccountPublic> => ipcRenderer.invoke('accounts:add', input),
   removeAccounts: (ids: string[]): Promise<{ removed: number; cancelled?: boolean }> =>
@@ -250,14 +250,14 @@ const devboxApi = {
   }
 }
 
-contextBridge.exposeInMainWorld('remind', api)
+contextBridge.exposeInMainWorld('pocket', api)
 contextBridge.exposeInMainWorld('devbox', devboxApi)
 contextBridge.exposeInMainWorld('authenticator', authenticatorApi)
 contextBridge.exposeInMainWorld('vault', vaultApi)
 contextBridge.exposeInMainWorld('notes', notesApi)
 contextBridge.exposeInMainWorld('clipboardHistory', clipboardHistoryApi)
 
-export type RemindApi = typeof api
+export type PocketApi = typeof api
 export type AuthenticatorApi = typeof authenticatorApi
 export type VaultApi = typeof vaultApi
 export type NotesApi = typeof notesApi
@@ -265,7 +265,7 @@ export type ClipboardHistoryApi = typeof clipboardHistoryApi
 
 declare global {
   interface Window {
-    remind: RemindApi
+    pocket: PocketApi
     authenticator: AuthenticatorApi
     vault: VaultApi
     notes: NotesApi

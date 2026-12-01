@@ -27,7 +27,7 @@ function pageUrl(name: string): string {
 }
 
 /**
- * remind 同进程认证器：主窗口列表 + 框选扫码层。
+ * 同进程认证器：主窗口列表 + 框选扫码层。
  * 数据落在 userData/authenticator/，与休息设置 JSON 分离。
  */
 export class AuthenticatorController {
@@ -37,6 +37,13 @@ export class AuthenticatorController {
   private ipcRegistered = false
 
   constructor(private readonly preloadPath: string) {}
+
+  startupCheck(): { count: number; unreadable: boolean } {
+    return {
+      count: this.store?.listPublic().length ?? 0,
+      unreadable: Boolean(this.store?.getLoadError())
+    }
+  }
 
   /** 应用就绪后调用一次：初始化存储并挂 IPC */
   init(): void {
@@ -156,7 +163,8 @@ export class AuthenticatorController {
       return {
         encryptionAvailable: store.encryptionAvailable(),
         storagePath: store.storagePath(),
-        count: store.listPublic().length
+        count: store.listPublic().length,
+        loadError: store.getLoadError()
       }
     })
     ipcMain.handle('accounts:add', (_event, input: AddAccountInput) => this.requireStore().add(input))
@@ -268,7 +276,7 @@ export class AuthenticatorController {
         JSON.stringify(
           {
             exportedAt: new Date().toISOString(),
-            app: 'remind-authenticator',
+            app: 'mypocket-authenticator',
             warning: '含明文 TOTP 密钥，请妥善保管。',
             accounts: payload.accounts
           },

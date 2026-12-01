@@ -20,6 +20,7 @@ type CloudFile = {
  */
 export class CloudConfigStore {
   private config: CloudConfig = { serverUrl: '', accessToken: '', backupPassword: '' }
+  private loadError: string | null = null
   private readonly filePath: string
 
   constructor() {
@@ -29,6 +30,10 @@ export class CloudConfigStore {
     }
     this.filePath = join(dir, 'config.enc.json')
     this.load()
+  }
+
+  getLoadError(): string | null {
+    return this.loadError
   }
 
   view(): { serverUrl: string; hasToken: boolean; hasBackupPassword: boolean } {
@@ -69,6 +74,7 @@ export class CloudConfigStore {
   }
 
   private load(): void {
+    this.loadError = null
     if (!existsSync(this.filePath)) {
       return
     }
@@ -87,11 +93,15 @@ export class CloudConfigStore {
         backupPassword: typeof parsed.backupPassword === 'string' ? parsed.backupPassword : ''
       }
     } catch {
+      this.loadError = '云备份连接暂时解不开，原文件已保留。'
       console.warn('[cloud] config load failed')
     }
   }
 
   private persist(): void {
+    if (this.loadError) {
+      throw new Error(this.loadError)
+    }
     const json = JSON.stringify(this.config)
     let stored: CloudFile
     if (safeStorage.isEncryptionAvailable()) {

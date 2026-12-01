@@ -26,6 +26,7 @@ import {
   sealCloudBundle,
   type PocketCloudBundle
 } from '../shared/cloud-backup'
+import { migrateFromLegacyInstall, prepareLegacyProfile } from './legacy-migrate'
 
 let engineHost: EngineHost | null = null
 let shutdownScheduler: ShutdownScheduler | null = null
@@ -316,7 +317,7 @@ function registerIpc(): void {
 
 function currentCloudBundle(): PocketCloudBundle {
   return {
-    app: 'remind-pocket',
+    app: 'mypocket',
     format: 1,
     settings: loadSettings(),
     notes: notes?.exportNotes() ?? [],
@@ -491,8 +492,10 @@ function startRuntime(settings: AppSettings): void {
 }
 
 async function bootstrap(): Promise<void> {
-  // 稳定 AUMID，避免 Run 键落到 electron.app.Electron
-  app.setAppUserModelId('com.chaopin.remind')
+  // 名字决定 userData 目录。必须在 ready 之前定下来，再把旧目录迁过来。
+  app.setName('mypocket')
+  app.setAppUserModelId('com.chaopin.mypocket')
+  prepareLegacyProfile(app.getPath('appData'), app.getPath('userData'))
 
   const gotLock = app.requestSingleInstanceLock()
   if (!gotLock) {
@@ -504,24 +507,37 @@ async function bootstrap(): Promise<void> {
   })
 
   await app.whenReady()
+  migrateFromLegacyInstall()
   cloudConfig = new CloudConfigStore()
   registerIpc()
 
   // 认证器 IPC 尽早挂上，首次设密引导阶段也可从托盘外调用（托盘在 startRuntime 后才有）
   authenticator = new AuthenticatorController(preloadPath)
-  authenticator.init()
+  try {
+    authenticator.init()
+  } catch {
+    console.warn('[authenticator] init failed')
+  }
   ipcMain.handle('authenticator:open', () => {
     authenticator?.open()
   })
 
   vault = new VaultController(preloadPath)
-  vault.init()
+  try {
+    vault.init()
+  } catch {
+    console.warn('[vault] init failed')
+  }
   ipcMain.handle('vault:open', () => {
     vault?.open()
   })
 
   notes = new NotesController(preloadPath)
-  notes.init()
+  try {
+    notes.init()
+  } catch {
+    console.warn('[notes] init failed')
+  }
   ipcMain.handle('notes:open', () => {
     notes?.open()
   })
@@ -546,6 +562,30 @@ async function bootstrap(): Promise<void> {
 
   setupWindow = new SetupWindowController(preloadPath)
   const settings = loadSettings()
+
+  if (process.env.MYPOCKET_VERIFY === '1') {
+    const cloudView = cloudConfig?.view()
+    console.log(
+      JSON.stringify({
+        hasPassword: Boolean(settings.passwordHash),
+        workMinutes: settings.workMinutes,
+        dailyShutdown: settings.dailyShutdownEnabled,
+        notes: notes?.startupCheck() ?? null,
+        authenticator: authenticator?.startupCheck() ?? null,
+        vault: vault?.startupCheck() ?? null,
+        cloud: cloudView
+          ? {
+              hasServer: cloudView.serverUrl.length > 0,
+              hasToken: cloudView.hasToken,
+              hasBackupPassword: cloudView.hasBackupPassword,
+              unreadable: Boolean(cloudConfig?.getLoadError())
+            }
+          : null
+      })
+    )
+    app.exit(0)
+    return
+  }
 
   if (!hasPasswordConfigured(settings)) {
     await setupWindow.openAndWait()

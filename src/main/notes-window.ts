@@ -62,6 +62,11 @@ export class NotesController {
     return this.requireStore().exportNotes()
   }
 
+  startupCheck(): { count: number; unreadable: boolean } {
+    const listed = this.requireStore().list('all')
+    return { count: listed.notes.length, unreadable: listed.loadError !== null }
+  }
+
   replaceNotes(notes: NoteRecord[]): void {
     this.requireStore().replaceNotes(notes)
     this.publishChanged()

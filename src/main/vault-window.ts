@@ -45,6 +45,14 @@ export class VaultController {
     return this.store?.isUnlocked() ?? false
   }
 
+  startupCheck(): { entryCount: number; unreadable: boolean } {
+    const status = this.store?.status(false)
+    return {
+      entryCount: status?.entryCount ?? 0,
+      unreadable: Boolean(status?.loadError)
+    }
+  }
+
   /** 刚由密码箱写入剪贴板的密码，历史记录不要保存。 */
   ownsClipboardText(text: string): boolean {
     return this.ownedClipboard !== null && this.ownedClipboard === text

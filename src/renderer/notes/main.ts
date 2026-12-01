@@ -155,7 +155,7 @@ function render(): void {
       </form>
     </dialog>
   `
-  bindEmbedBar(() => window.remind.openNotes())
+  bindEmbedBar(() => window.pocket.openNotes())
   document.querySelectorAll('button[data-filter]').forEach((node) => {
     node.addEventListener('click', () => {
       const filter = (node as HTMLButtonElement).dataset.filter

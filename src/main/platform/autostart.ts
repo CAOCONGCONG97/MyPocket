@@ -2,17 +2,10 @@ import { execFileSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { app } from 'electron'
 import { isEphemeralTempPath, resolveAutoStartTarget, type AutoStartTarget } from '../../core/autostart-path'
+import { LEGACY_RUN_VALUES } from '../../shared/legacy-names'
 
-/** 启动项在 Windows「应用 → 启动」里显示的名字。仓库和 AUMID 仍是 remind。 */
+/** 启动项在 Windows「应用 → 启动」里显示的名字。 */
 export const AUTOSTART_RUN_VALUE = '私人口袋'
-/** 改名前的 Run 值。写入新项之前删掉，避免设置里留下两条。 */
-const LEGACY_RUN_VALUES = [
-  'electron.app.Electron',
-  'electron.app.remind',
-  '强制休息提醒',
-  'RemindForcedRest',
-  'remind'
-]
 
 export type AutoStartResult = {
   ok: boolean

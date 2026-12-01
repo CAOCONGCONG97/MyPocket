@@ -1,4 +1,5 @@
 import { createCipheriv, createDecipheriv, randomBytes, scryptSync } from 'node:crypto'
+import { LEGACY_VAULT_APP } from './legacy-names'
 import { VaultDecryptError, VaultFormatError } from './vault-types'
 
 /** 与紧急密码哈希同一档 scrypt，避免解锁时再引入另一套无法说明的参数。 */
@@ -10,7 +11,7 @@ const SALT_BYTES = 16
 const IV_BYTES = 12
 const TAG_BYTES = 16
 
-export const VAULT_APP = 'remind-vault'
+export const VAULT_APP = 'mypocket-vault'
 export const VAULT_FORMAT = 1
 
 /**
@@ -54,7 +55,7 @@ export function readVaultCipher(value: unknown): VaultCipher {
     throw new VaultFormatError('备份不是 JSON 对象')
   }
   const record = value as Record<string, unknown>
-  if (record.app !== VAULT_APP || record.format !== VAULT_FORMAT || record.kdf !== 'scrypt') {
+  if ((record.app !== VAULT_APP && record.app !== LEGACY_VAULT_APP) || record.format !== VAULT_FORMAT || record.kdf !== 'scrypt') {
     throw new VaultFormatError('不是密码工具箱 v1 备份')
   }
   if (record.N !== SCRYPT_N || record.r !== SCRYPT_R || record.p !== SCRYPT_P) {

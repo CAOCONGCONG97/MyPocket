@@ -3,13 +3,14 @@ import { readVaultCipher, type VaultCipher } from './vault-crypto'
 import type { AccountRecord } from './authenticator-types'
 import type { NoteRecord } from './notes'
 import type { AppSettings } from '../core/types'
+import { LEGACY_BUNDLE_APP, LEGACY_CLOUD_APP } from './legacy-names'
 import { VaultDecryptError, VaultFormatError } from './vault-types'
 
 const SCRYPT_N = 16384
 const SCRYPT_R = 8
 const SCRYPT_P = 1
 
-export const CLOUD_APP = 'remind-pocket-cloud'
+export const CLOUD_APP = 'mypocket-cloud'
 export const CLOUD_FORMAT = 1
 
 /** 上传到服务器的只有这一层密文。服务器看不到备份密码和业务明文。 */
@@ -27,7 +28,7 @@ export type CloudCipher = {
 }
 
 export type PocketCloudBundle = {
-  app: 'remind-pocket'
+  app: 'mypocket'
   format: 1
   settings?: AppSettings
   notes?: NoteRecord[]
@@ -120,7 +121,7 @@ export function parseCloudCipher(value: unknown): CloudCipher {
     throw new VaultFormatError('云端响应不是备份文件')
   }
   const record = value as Record<string, unknown>
-  if (record.app !== CLOUD_APP || record.format !== CLOUD_FORMAT) {
+  if ((record.app !== CLOUD_APP && record.app !== LEGACY_CLOUD_APP) || record.format !== CLOUD_FORMAT) {
     throw new VaultFormatError('不是私人口袋云端备份')
   }
   return {
@@ -142,7 +143,7 @@ function parsePocketBundle(value: unknown): PocketCloudBundle {
     throw new VaultFormatError('云端备份内容无效')
   }
   const record = value as Record<string, unknown>
-  if (record.app !== 'remind-pocket' || record.format !== 1) {
+  if ((record.app !== 'mypocket' && record.app !== LEGACY_BUNDLE_APP) || record.format !== 1) {
     throw new VaultFormatError('云端备份内容无效')
   }
   const hasSettings = Object.prototype.hasOwnProperty.call(record, 'settings')
@@ -159,7 +160,7 @@ function parsePocketBundle(value: unknown): PocketCloudBundle {
     throw new VaultFormatError('云端备份里的认证器无效')
   }
   return {
-    app: 'remind-pocket',
+    app: 'mypocket',
     format: 1,
     settings: hasSettings ? (record.settings as AppSettings) : undefined,
     notes: hasNotes ? (record.notes as NoteRecord[]) : undefined,

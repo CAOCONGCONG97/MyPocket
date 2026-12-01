@@ -44,7 +44,7 @@ function render(): void {
       }
     </main>
   `
-  bindEmbedBar(() => window.remind.openClipboard())
+  bindEmbedBar(() => window.pocket.openClipboard())
   document.getElementById('clear-history')?.addEventListener('click', () => {
     void window.clipboardHistory.clear().then((result) => {
       if (!result.cancelled) {

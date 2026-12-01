@@ -273,7 +273,7 @@ function renderLocked(): void {
       </div>
     </div>
   `
-  bindEmbedBar(() => window.remind.openVault())
+  bindEmbedBar(() => window.pocket.openVault())
   document.getElementById('ack-warning')?.addEventListener('click', () => {
     void acknowledgeWarning()
   })
@@ -517,7 +517,7 @@ function renderUnlocked(): void {
   paintFilters()
   paintGroupDialog()
   paintList()
-  bindEmbedBar(() => window.remind.openVault())
+  bindEmbedBar(() => window.pocket.openVault())
   document.getElementById('manage-groups')?.addEventListener('click', () => {
     renamingGroupId = null
     const nameInput = document.getElementById('group-name') as HTMLInputElement

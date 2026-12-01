@@ -32,7 +32,7 @@ function openForm(mode: 'cancel' | 'defer'): void {
   deferChoices.hidden = mode !== 'defer'
   formHint.textContent = mode === 'cancel' ? '取消范围' : '推迟多久'
   pendingAction = mode === 'cancel' ? 'cancel-once' : 'defer-15'
-  void window.remind.setShutdownLayout('form')
+  void window.pocket.setShutdownLayout('form')
   passwordInput.focus()
 }
 
@@ -40,10 +40,10 @@ function closeForm(): void {
   actionForm.hidden = true
   mainActions.hidden = false
   errorEl.textContent = ''
-  void window.remind.setShutdownLayout('main')
+  void window.pocket.setShutdownLayout('main')
 }
 
-window.remind.onShutdownState((payload) => {
+window.pocket.onShutdownState((payload) => {
   titleEl.textContent = payload.deferred ? '已推迟关机' : '即将关机'
   summaryEl.textContent = `${payload.deferred ? '推迟至' : '计划关机时刻'} ${payload.shutdownAtLabel}`
   remainEl.textContent = `剩余 ${formatMs(payload.remainingMs)}`
@@ -53,7 +53,7 @@ cancelBtn.addEventListener('click', () => openForm('cancel'))
 deferBtn.addEventListener('click', () => openForm('defer'))
 
 ackBtn.addEventListener('click', () => {
-  void window.remind.dismissShutdownToast()
+  void window.pocket.dismissShutdownToast()
 })
 
 backBtn.addEventListener('click', () => {
@@ -72,12 +72,12 @@ actionForm.addEventListener('submit', async (event) => {
   const password = passwordInput.value
   let result: { ok: boolean; message?: string }
   if (pendingAction === 'cancel-once' || pendingAction === 'cancel-today') {
-    result = await window.remind.cancelShutdown(
+    result = await window.pocket.cancelShutdown(
       password,
       pendingAction === 'cancel-today' ? 'today' : 'once'
     )
   } else {
-    result = await window.remind.deferShutdown(password, pendingAction === 'defer-30' ? 30 : 15)
+    result = await window.pocket.deferShutdown(password, pendingAction === 'defer-30' ? 30 : 15)
   }
   if (!result.ok) {
     errorEl.textContent = result.message ?? '操作失败'
