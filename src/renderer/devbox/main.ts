@@ -226,7 +226,7 @@ function subtabs(drafts: DevboxDrafts): string {
 }
 
 function bind(): void {
-  bindEmbedBar(() => window.remind.openDevbox())
+  bindEmbedBar(() => window.pocket.openDevbox())
   root.querySelectorAll<HTMLButtonElement>('[data-tab]').forEach((button) => {
     button.addEventListener('click', () => {
       void patch({ tab: button.dataset.tab as DevboxTab })

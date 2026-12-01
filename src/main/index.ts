@@ -26,6 +26,7 @@ import {
   sealCloudBundle,
   type PocketCloudBundle
 } from '../shared/cloud-backup'
+import { migrateFromLegacyInstall } from './legacy-migrate'
 
 let engineHost: EngineHost | null = null
 let shutdownScheduler: ShutdownScheduler | null = null
@@ -316,7 +317,7 @@ function registerIpc(): void {
 
 function currentCloudBundle(): PocketCloudBundle {
   return {
-    app: 'remind-pocket',
+    app: 'mypocket',
     format: 1,
     settings: loadSettings(),
     notes: notes?.exportNotes() ?? [],
@@ -491,8 +492,9 @@ function startRuntime(settings: AppSettings): void {
 }
 
 async function bootstrap(): Promise<void> {
-  // 稳定 AUMID，避免 Run 键落到 electron.app.Electron
-  app.setAppUserModelId('com.chaopin.remind')
+  // 名字决定 userData 目录。必须在 ready 之前定下来，再把旧目录迁过来。
+  app.setName('mypocket')
+  app.setAppUserModelId('com.chaopin.mypocket')
 
   const gotLock = app.requestSingleInstanceLock()
   if (!gotLock) {
@@ -504,6 +506,7 @@ async function bootstrap(): Promise<void> {
   })
 
   await app.whenReady()
+  migrateFromLegacyInstall()
   cloudConfig = new CloudConfigStore()
   registerIpc()
 

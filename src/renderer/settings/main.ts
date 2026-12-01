@@ -71,7 +71,7 @@ function formatShutdownTime(): string {
 }
 
 async function load(): Promise<void> {
-  const settings = await window.remind.getSettings()
+  const settings = await window.pocket.getSettings()
   modeFixed.checked = settings.triggerMode !== 'cumulative'
   modeCumulative.checked = settings.triggerMode === 'cumulative'
   workMinutes.value = String(settings.workMinutes)
@@ -99,7 +99,7 @@ form.addEventListener('submit', async (event) => {
   errorEl.textContent = ''
   okEl.textContent = ''
   try {
-    await window.remind.saveSettings({
+    await window.pocket.saveSettings({
       triggerMode: selectedTriggerMode(),
       workMinutes: Number(workMinutes.value),
       restMinutes: Number(restMinutes.value),
@@ -129,7 +129,7 @@ document.getElementById('backHome')?.addEventListener('click', () => {
 })
 
 document.getElementById('popRest')?.addEventListener('click', () => {
-  void window.remind.openRestSettings().then(() => {
+  void window.pocket.openRestSettings().then(() => {
     showHome()
   })
 })
@@ -172,7 +172,7 @@ document.getElementById('openClipboard')?.addEventListener('click', () => {
 })
 
 async function refreshHome(): Promise<void> {
-  const summary = await window.remind.pocketSummary()
+  const summary = await window.pocket.pocketSummary()
   const restStatus = document.getElementById('restStatus')
   const vaultStatus = document.getElementById('vaultStatus')
   if (restStatus) {
@@ -195,14 +195,14 @@ function showCloudState(view: { serverUrl: string; hasToken: boolean; hasBackupP
 }
 
 async function loadCloud(): Promise<void> {
-  showCloudState(await window.remind.cloudGet())
+  showCloudState(await window.pocket.cloudGet())
 }
 
 document.getElementById('saveCloud')?.addEventListener('click', () => {
   void (async () => {
     cloudMessage.textContent = ''
     try {
-      const view = await window.remind.cloudSave({
+      const view = await window.pocket.cloudSave({
         serverUrl: cloudServer.value,
         accessToken: cloudToken.value,
         backupPassword: cloudBackupPassword.value
@@ -223,7 +223,7 @@ document.getElementById('backupNow')?.addEventListener('click', () => {
   void (async () => {
     cloudMessage.textContent = ''
     try {
-      await window.remind.cloudBackup()
+      await window.pocket.cloudBackup()
       cloudMessage.className = 'ok'
       cloudMessage.textContent = '已上传加密备份'
     } catch (error) {
@@ -237,7 +237,7 @@ document.getElementById('restoreCloud')?.addEventListener('click', () => {
   void (async () => {
     cloudMessage.textContent = ''
     try {
-      const result = await window.remind.cloudRestore()
+      const result = await window.pocket.cloudRestore()
       if (result.cancelled) {
         return
       }

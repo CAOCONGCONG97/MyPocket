@@ -64,7 +64,7 @@ function render(snapshot: EngineSnapshot): void {
 }
 
 continueBtn.addEventListener('click', () => {
-  void window.remind.continueWork()
+  void window.pocket.continueWork()
 })
 
 emergencyBtn.addEventListener('click', () => {
@@ -81,7 +81,7 @@ cancelEmergency.addEventListener('click', () => {
 
 emergencyForm.addEventListener('submit', async (event) => {
   event.preventDefault()
-  const result = await window.remind.emergencySkip(passwordInput.value)
+  const result = await window.pocket.emergencySkip(passwordInput.value)
   if (!result.ok) {
     emergencyError.textContent = result.message ?? '密码错误'
     return
@@ -89,4 +89,4 @@ emergencyForm.addEventListener('submit', async (event) => {
   emergencyForm.hidden = true
 })
 
-window.remind.onOverlayState(render)
+window.pocket.onOverlayState(render)

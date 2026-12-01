@@ -1,7 +1,11 @@
 {
-  "name": "remind",
-  "version": "0.1.27",
-  "description": "私人口袋：Win11 离线休息提醒、认证器、密码工具箱与备忘录",
+  "name": "mypocket",
+  "version": "0.1.28",
+  "description": "私人口袋 MyPocket：休息提醒、每日关机、认证器、密码库、备忘录、剪贴板与开发工具箱",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/CAOCONGCONG97/MyPocket.git"
+  },
   "main": "./out/main/index.js",
   "author": "CAOCONGCONG97",
   "license": "Apache-2.0",
@@ -35,7 +39,7 @@
     "vitest": "^2.1.8"
   },
   "build": {
-    "appId": "com.chaopin.remind",
+    "appId": "com.chaopin.mypocket",
     "productName": "私人口袋",
     "afterPack": "./build/afterPack.cjs",
     "directories": {

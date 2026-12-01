@@ -246,7 +246,7 @@ function escapeHtml(value: string): string {
 }
 
 function bindMainEvents(): void {
-  bindEmbedBar(() => window.remind.openAuthenticator())
+  bindEmbedBar(() => window.pocket.openAuthenticator())
   document.getElementById('btn-add')?.addEventListener('click', () => openDialog('add-dialog'))
   document.getElementById('add-cancel')?.addEventListener('click', () => closeDialog('add-dialog'))
 

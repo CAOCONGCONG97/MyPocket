@@ -40,7 +40,7 @@ backBtn.addEventListener('click', () => {
 async function finish(restEnabled: boolean): Promise<void> {
   errorEl.textContent = ''
   try {
-    await window.remind.completeOnboarding({
+    await window.pocket.completeOnboarding({
       restEnabled,
       triggerMode: modeCumulative.checked ? 'cumulative' : 'fixed',
       workMinutes: Number(workMinutes.value) || 60,

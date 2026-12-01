@@ -41,7 +41,7 @@ export class AccountStore {
   private readonly filePath: string
 
   constructor(filePath?: string) {
-    // 与休息设置分离，避免混在同一 JSON；仍落在 remind userData 下
+    // 与休息设置分开存放，仍在本应用的 userData 里
     const dir = join(app.getPath('userData'), 'authenticator')
     if (!existsSync(dir)) {
       mkdirSync(dir, { recursive: true })

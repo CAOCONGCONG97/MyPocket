@@ -41,7 +41,7 @@ describe('vault crypto', () => {
     expect(serialized.includes('super-secret')).toBe(false)
     expect(serialized.includes('紧急口令')).toBe(false)
     expect(serialized.includes('机密分组')).toBe(false)
-    expect(cipher.app).toBe('remind-vault')
+    expect(cipher.app).toBe('mypocket-vault')
     expect(cipher.format).toBe(1)
     const opened = deserializeVaultPayload(openVault(cipher, '紧急口令-测试'))
     expect(opened.entries).toEqual(entries)
@@ -65,7 +65,7 @@ describe('vault crypto', () => {
     expect(() =>
       parseVaultBackup(
         JSON.stringify({
-          app: 'remind-authenticator',
+          app: 'mypocket-authenticator',
           format: 1,
           kdf: 'scrypt',
           N: 16384,

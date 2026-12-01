@@ -27,7 +27,7 @@ function pageUrl(name: string): string {
 }
 
 /**
- * remind 同进程认证器：主窗口列表 + 框选扫码层。
+ * 同进程认证器：主窗口列表 + 框选扫码层。
  * 数据落在 userData/authenticator/，与休息设置 JSON 分离。
  */
 export class AuthenticatorController {
@@ -268,7 +268,7 @@ export class AuthenticatorController {
         JSON.stringify(
           {
             exportedAt: new Date().toISOString(),
-            app: 'remind-authenticator',
+            app: 'mypocket-authenticator',
             warning: '含明文 TOTP 密钥，请妥善保管。',
             accounts: payload.accounts
           },
