@@ -13,6 +13,8 @@ export type TrayActions = {
   openDevbox: () => void
   startRestNow: () => void
   extendWork: (minutes: number) => void
+  listTotpAccounts: () => Array<{ id: string; name: string; isDefault: boolean }>
+  copyTotp: (accountId?: string) => { ok: true; name: string; remainingSec: number } | { ok: false; message: string }
   showAbout: () => void
   quit: () => void
 }
@@ -22,31 +24,42 @@ export type TrayStatus = {
   triggerMode: TriggerMode
 }
 
-/** 开发时指向仓库 resources；打包后指向 resources 旁路目录 */
-export function resolveTrayIconPath(): string {
+function loadTrayPng(fileName: string): Electron.NativeImage | null {
   const candidates = [
-    join(process.resourcesPath, 'tray.png'),
-    join(app.getAppPath(), 'resources', 'tray.png'),
-    join(__dirname, '../../resources/tray.png'),
-    join(__dirname, '../../../resources/tray.png')
+    join(process.resourcesPath, fileName),
+    join(app.getAppPath(), 'resources', fileName),
+    join(__dirname, '../../resources', fileName),
+    join(__dirname, '../../../resources', fileName)
   ]
   for (const candidate of candidates) {
-    if (existsSync(candidate)) {
-      return candidate
+    if (!existsSync(candidate)) {
+      continue
+    }
+    const image = nativeImage.createFromPath(candidate)
+    if (!image.isEmpty()) {
+      return image
     }
   }
-  return candidates[2]
+  return null
 }
 
+/** 16、24、32 各有单独绘制的 PNG，按缩放比例直接挂上，不在运行时缩放。 */
 function createTrayIcon(): Electron.NativeImage {
-  const iconPath = resolveTrayIconPath()
-  if (existsSync(iconPath)) {
-    const fromFile = nativeImage.createFromPath(iconPath)
-    if (!fromFile.isEmpty()) {
-      return fromFile.resize({ width: 16, height: 16 })
+  const sources = [
+    { scaleFactor: 1, size: 16, image: loadTrayPng('tray-16.png') },
+    { scaleFactor: 1.5, size: 24, image: loadTrayPng('tray-24.png') },
+    { scaleFactor: 2, size: 32, image: loadTrayPng('tray.png') }
+  ]
+  const sized = nativeImage.createEmpty()
+  for (const { scaleFactor, size, image } of sources) {
+    if (image && !image.isEmpty()) {
+      sized.addRepresentation({ scaleFactor, width: size, height: size, buffer: image.toPNG() })
     }
   }
-  return nativeImage.createEmpty()
+  if (!sized.isEmpty()) {
+    return sized
+  }
+  return sources.find((source) => source.image && !source.image.isEmpty())?.image ?? nativeImage.createEmpty()
 }
 
 function statusLabel(status: TrayStatus): string {
@@ -86,6 +99,45 @@ export class AppTrayController {
     this.tray.destroy()
   }
 
+  private notify(body: string): void {
+    this.tray.displayBalloon({
+      title: APP_DISPLAY_NAME,
+      content: body,
+      iconType: 'info'
+    })
+  }
+
+  private copyAndNotify(accountId?: string): void {
+    const result = this.actions.copyTotp(accountId)
+    if (!result.ok) {
+      this.notify(result.message)
+      return
+    }
+    this.notify(`已复制 ${result.name} 的验证码，剩余 ${result.remainingSec} 秒`)
+  }
+
+  private totpMenuItem(): Electron.MenuItemConstructorOptions {
+    const accounts = this.actions.listTotpAccounts()
+    if (accounts.length === 0) {
+      return { label: '复制验证码', enabled: false }
+    }
+    const marked = accounts.find((account) => account.isDefault)
+    if (marked || accounts.length === 1) {
+      const target = marked ?? accounts[0]
+      return {
+        label: '复制验证码',
+        click: () => this.copyAndNotify(target?.id)
+      }
+    }
+    return {
+      label: '复制验证码',
+      submenu: accounts.map((account) => ({
+        label: account.name,
+        click: () => this.copyAndNotify(account.id)
+      }))
+    }
+  }
+
   private rebuildMenu(): void {
     const statusText = this.lastStatus ? statusLabel(this.lastStatus) : '状态加载中…'
     const canExtend = this.lastStatus?.snapshot.phase === 'working'
@@ -97,8 +149,10 @@ export class AppTrayController {
           enabled: false
         },
         { type: 'separator' },
+        this.totpMenuItem(),
+        { type: 'separator' },
         {
-          label: '私人口袋…',
+          label: `${APP_DISPLAY_NAME}…`,
           click: () => this.actions.openSettings()
         },
         {

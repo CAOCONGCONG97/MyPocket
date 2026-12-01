@@ -8,6 +8,8 @@ export type AccountPublic = {
   period: number
   createdAt: number
   updatedAt: number
+  /** 托盘「复制验证码」优先用这个账号。同时只能有一个。 */
+  isDefault?: boolean
 }
 
 export type TotpAlgorithm = 'SHA1' | 'SHA256' | 'SHA512'

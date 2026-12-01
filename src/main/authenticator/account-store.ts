@@ -2,6 +2,7 @@ import { app, safeStorage } from 'electron'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
+import { withSingleDefault } from '../../shared/authenticator-default'
 import { buildOtpAuthUri, parseOtpAuthUri } from '../../shared/otpauth'
 import { generateTotp, normalizeBase32 } from '../../shared/totp'
 import type {
@@ -32,7 +33,8 @@ function toPublic(account: AccountRecord): AccountPublic {
     digits: account.digits,
     period: account.period,
     createdAt: account.createdAt,
-    updatedAt: account.updatedAt
+    updatedAt: account.updatedAt,
+    isDefault: account.isDefault === true
   }
 }
 
@@ -129,6 +131,21 @@ export class AccountStore {
     return toPublic(record)
   }
 
+  setDefault(id: string): AccountPublic {
+    if (this.loadError) {
+      throw new Error(this.loadError)
+    }
+    this.accounts = withSingleDefault(this.accounts, id).map((account) =>
+      account.id === id ? { ...account, updatedAt: Date.now() } : account
+    )
+    this.save()
+    const updated = this.getById(id)
+    if (!updated) {
+      throw new Error('账号不存在')
+    }
+    return toPublic(updated)
+  }
+
   remove(ids: string[]): number {
     const idSet = new Set(ids)
     const before = this.accounts.length
@@ -145,7 +162,14 @@ export class AccountStore {
   }
 
   replaceAccounts(records: AccountRecord[]): void {
-    this.accounts = records.map((account) => ({ ...account }))
+    let defaultSeen = false
+    this.accounts = records.map((account) => {
+      const isDefault = account.isDefault === true && !defaultSeen
+      if (account.isDefault === true) {
+        defaultSeen = true
+      }
+      return { ...account, isDefault }
+    })
     this.save()
   }
 

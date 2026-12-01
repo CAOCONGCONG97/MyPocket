@@ -19,6 +19,7 @@ const authenticatorApi = {
   revealSecret: (id: string): Promise<{ secret?: string; cancelled?: boolean }> =>
     ipcRenderer.invoke('accounts:reveal-secret', id),
   copyCode: (id: string): Promise<{ ok: boolean; code: string }> => ipcRenderer.invoke('accounts:copy-code', id),
+  setDefault: (id: string): Promise<{ ok: boolean }> => ipcRenderer.invoke('accounts:set-default', id),
   copySecret: (id: string): Promise<{ ok?: boolean; cancelled?: boolean }> =>
     ipcRenderer.invoke('accounts:copy-secret', id),
   otpauthUri: (id: string): Promise<string> => ipcRenderer.invoke('accounts:otpauth', id),

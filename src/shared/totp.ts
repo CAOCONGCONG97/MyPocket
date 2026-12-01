@@ -99,3 +99,37 @@ export function generateTotp(
     period
   }
 }
+
+/**
+ * 托盘复制用。当前码剩余不足 5 秒时改发下一周期的码，避免刚贴上就过期。
+ * remainingSec 是从现在起，这枚码还能用多久。
+ */
+export function codeForClipboard(
+  secretBase32: string,
+  options?: {
+    algorithm?: TotpAlgorithm
+    digits?: number
+    period?: number
+    nowMs?: number
+    minRemaining?: number
+  }
+): { code: string; remainingSec: number; rolledForward: boolean; period: number } {
+  const minRemaining = options?.minRemaining ?? 5
+  const nowMs = options?.nowMs ?? Date.now()
+  const current = generateTotp(secretBase32, { ...options, nowMs })
+  if (current.remainingSec >= minRemaining) {
+    return {
+      code: current.code,
+      remainingSec: current.remainingSec,
+      rolledForward: false,
+      period: current.period
+    }
+  }
+  const next = generateTotp(secretBase32, { ...options, nowMs: nowMs + current.remainingSec * 1000 })
+  return {
+    code: next.code,
+    remainingSec: current.remainingSec + next.remainingSec,
+    rolledForward: true,
+    period: current.period
+  }
+}

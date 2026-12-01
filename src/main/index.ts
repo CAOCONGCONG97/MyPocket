@@ -456,6 +456,8 @@ function startRuntime(settings: AppSettings): void {
       openNotes: () => notes?.open(),
       openClipboard: () => clipboardHistory?.open(),
       openDevbox: () => devbox?.open(),
+      listTotpAccounts: () => authenticator?.listCopyTargets() ?? [],
+      copyTotp: (accountId) => authenticator?.copyCodeToClipboard(accountId) ?? { ok: false, message: '认证器还没准备好' },
       startRestNow: () => engineHost?.startRestNow(),
       extendWork: (minutes) => confirmExtend(minutes),
       showAbout: () => {
@@ -542,7 +544,10 @@ async function bootstrap(): Promise<void> {
     notes?.open()
   })
 
-  clipboardHistory = new ClipboardHistoryController(preloadPath, (text) => vault?.ownsClipboardText(text) ?? false)
+  clipboardHistory = new ClipboardHistoryController(
+    preloadPath,
+    (text) => (vault?.ownsClipboardText(text) ?? false) || (authenticator?.ownsClipboardText(text) ?? false)
+  )
   clipboardHistory.init()
   ipcMain.handle('clipboard:open', () => {
     clipboardHistory?.open()

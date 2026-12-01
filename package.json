@@ -1,7 +1,7 @@
 {
   "name": "mypocket",
-  "version": "0.1.29",
-  "description": "私人口袋 MyPocket：休息提醒、每日关机、认证器、密码库、备忘录、剪贴板与开发工具箱",
+  "version": "0.1.32",
+  "description": "私人口袋：休息提醒、每日关机、认证器、密码库、备忘录、剪贴板与开发工具箱",
   "repository": {
     "type": "git",
     "url": "https://github.com/CAOCONGCONG97/MyPocket.git"
@@ -17,6 +17,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
+    "icons": "node scripts/build-icons.mjs A",
     "pack:win": "npm run build && electron-builder --win --x64",
     "dist": "npm run pack:win"
   },
@@ -27,6 +28,7 @@
     "qrcode": "^1.5.4"
   },
   "devDependencies": {
+    "@resvg/resvg-js": "^2.6.2",
     "@types/bcryptjs": "^2.4.6",
     "@types/node": "^22.10.2",
     "@types/qrcode": "^1.5.6",
@@ -54,6 +56,14 @@
       {
         "from": "resources/tray.png",
         "to": "tray.png"
+      },
+      {
+        "from": "resources/tray-16.png",
+        "to": "tray-16.png"
+      },
+      {
+        "from": "resources/tray-24.png",
+        "to": "tray-24.png"
       },
       {
         "from": "resources/icon.ico",

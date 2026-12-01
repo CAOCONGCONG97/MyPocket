@@ -134,6 +134,16 @@ main {
   border-radius: 12px;
 }
 
+.row.is-default {
+  border-color: #3e5c76;
+  background: #e7eef4;
+}
+
+.row.is-default .title {
+  color: #243140;
+  font-weight: 700;
+}
+
 .row .title {
   font-weight: 600;
   font-size: 14px;
