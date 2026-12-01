@@ -13,6 +13,8 @@ export type TrayActions = {
   openDevbox: () => void
   startRestNow: () => void
   extendWork: (minutes: number) => void
+  listTotpAccounts: () => Array<{ id: string; name: string; isDefault: boolean }>
+  copyTotp: (accountId?: string) => { ok: true; name: string; remainingSec: number } | { ok: false; message: string }
   showAbout: () => void
   quit: () => void
 }
@@ -22,31 +24,47 @@ export type TrayStatus = {
   triggerMode: TriggerMode
 }
 
-/** 开发时指向仓库 resources；打包后指向 resources 旁路目录 */
-export function resolveTrayIconPath(): string {
+function loadTrayPng(fileName: string): Electron.NativeImage | null {
   const candidates = [
-    join(process.resourcesPath, 'tray.png'),
-    join(app.getAppPath(), 'resources', 'tray.png'),
-    join(__dirname, '../../resources/tray.png'),
-    join(__dirname, '../../../resources/tray.png')
+    join(process.resourcesPath, fileName),
+    join(app.getAppPath(), 'resources', fileName),
+    join(__dirname, '../../resources', fileName),
+    join(__dirname, '../../../resources', fileName)
   ]
   for (const candidate of candidates) {
-    if (existsSync(candidate)) {
-      return candidate
+    if (!existsSync(candidate)) {
+      continue
+    }
+    const image = nativeImage.createFromPath(candidate)
+    if (!image.isEmpty()) {
+      return image
     }
   }
-  return candidates[2]
+  return null
 }
 
 function createTrayIcon(): Electron.NativeImage {
-  const iconPath = resolveTrayIconPath()
-  if (existsSync(iconPath)) {
-    const fromFile = nativeImage.createFromPath(iconPath)
-    if (!fromFile.isEmpty()) {
-      return fromFile.resize({ width: 16, height: 16 })
-    }
+  const source32 = loadTrayPng('tray.png')
+  const source16 = loadTrayPng('tray-16.png')
+  if (!source32 && !source16) {
+    return nativeImage.createEmpty()
   }
-  return nativeImage.createEmpty()
+  const sized = nativeImage.createEmpty()
+  const image16 = source16 ?? source32?.resize({ width: 16, height: 16 })
+  const image32 = source32 ?? source16?.resize({ width: 32, height: 32 })
+  if (image16 && !image16.isEmpty()) {
+    sized.addRepresentation({ scaleFactor: 1, width: 16, height: 16, buffer: image16.toPNG() })
+  }
+  if (image32 && !image32.isEmpty()) {
+    sized.addRepresentation({
+      scaleFactor: 1.5,
+      width: 24,
+      height: 24,
+      buffer: image32.resize({ width: 24, height: 24 }).toPNG()
+    })
+    sized.addRepresentation({ scaleFactor: 2, width: 32, height: 32, buffer: image32.resize({ width: 32, height: 32 }).toPNG() })
+  }
+  return sized.isEmpty() ? (source32 ?? source16 ?? nativeImage.createEmpty()) : sized
 }
 
 function statusLabel(status: TrayStatus): string {
@@ -86,6 +104,45 @@ export class AppTrayController {
     this.tray.destroy()
   }
 
+  private notify(body: string): void {
+    this.tray.displayBalloon({
+      title: APP_DISPLAY_NAME,
+      content: body,
+      iconType: 'info'
+    })
+  }
+
+  private copyAndNotify(accountId?: string): void {
+    const result = this.actions.copyTotp(accountId)
+    if (!result.ok) {
+      this.notify(result.message)
+      return
+    }
+    this.notify(`已复制 ${result.name} 的验证码，剩余 ${result.remainingSec} 秒`)
+  }
+
+  private totpMenuItem(): Electron.MenuItemConstructorOptions {
+    const accounts = this.actions.listTotpAccounts()
+    if (accounts.length === 0) {
+      return { label: '复制验证码', enabled: false }
+    }
+    const marked = accounts.find((account) => account.isDefault)
+    if (marked || accounts.length === 1) {
+      const target = marked ?? accounts[0]
+      return {
+        label: '复制验证码',
+        click: () => this.copyAndNotify(target?.id)
+      }
+    }
+    return {
+      label: '复制验证码',
+      submenu: accounts.map((account) => ({
+        label: account.name,
+        click: () => this.copyAndNotify(account.id)
+      }))
+    }
+  }
+
   private rebuildMenu(): void {
     const statusText = this.lastStatus ? statusLabel(this.lastStatus) : '状态加载中…'
     const canExtend = this.lastStatus?.snapshot.phase === 'working'
@@ -97,8 +154,10 @@ export class AppTrayController {
           enabled: false
         },
         { type: 'separator' },
+        this.totpMenuItem(),
+        { type: 'separator' },
         {
-          label: '私人口袋…',
+          label: 'MyPocket…',
           click: () => this.actions.openSettings()
         },
         {

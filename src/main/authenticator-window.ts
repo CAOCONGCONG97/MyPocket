@@ -10,6 +10,7 @@ import {
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import QRCode from 'qrcode'
+import { APP_DISPLAY_NAME } from '../shared/app-name'
 import { AccountStore } from './authenticator/account-store'
 import { notifyIfWindowOpen } from '../shared/window-refresh'
 import {
@@ -17,7 +18,15 @@ import {
   scanImageBufferForOtpAuth,
   scanRegionForOtpAuth
 } from './authenticator/screen-scan'
+import { codeForClipboard } from '../shared/totp'
+import { resolveCopyAccount } from '../shared/authenticator-default'
+import { shouldClearOwnedClipboard } from '../shared/vault-entries'
 import type { AccountRecord, AddAccountInput } from '../shared/authenticator-types'
+
+function accountName(account: { issuer: string; label: string }): string {
+  const name = [account.issuer, account.label].filter((part) => part.trim().length > 0).join(' ')
+  return name || '未命名账号'
+}
 
 function pageUrl(name: string): string {
   if (process.env.ELECTRON_RENDERER_URL) {
@@ -35,8 +44,69 @@ export class AuthenticatorController {
   private mainWindow: BrowserWindow | null = null
   private captureWindow: BrowserWindow | null = null
   private ipcRegistered = false
+  private ownedCode: string | null = null
+  private clearTimer: NodeJS.Timeout | null = null
 
   constructor(private readonly preloadPath: string) {}
+
+  listCopyTargets(): Array<{ id: string; name: string; isDefault: boolean }> {
+    if (!this.store || this.store.getLoadError()) {
+      return []
+    }
+    return this.store.snapshotAccounts().map((account) => ({
+      id: account.id,
+      name: accountName(account),
+      isDefault: account.isDefault === true
+    }))
+  }
+
+  copyCodeToClipboard(accountId?: string): { ok: true; name: string; remainingSec: number } | { ok: false; message: string } {
+    if (!this.store) {
+      return { ok: false, message: '认证器还没准备好' }
+    }
+    if (this.store.getLoadError()) {
+      return { ok: false, message: '认证器数据暂时解不开' }
+    }
+    const accounts = this.store.snapshotAccounts()
+    const account = resolveCopyAccount(accounts, accountId)
+    if (!account) {
+      return { ok: false, message: accounts.length === 0 ? '还没有认证器账号' : '请先选择要复制的账号' }
+    }
+    const picked = codeForClipboard(account.secret, {
+      algorithm: account.algorithm,
+      digits: account.digits,
+      period: account.period
+    })
+    clipboard.writeText(picked.code)
+    this.armOwnedCode(picked.code)
+    return { ok: true, name: accountName(account), remainingSec: picked.remainingSec }
+  }
+
+  ownsClipboardText(text: string): boolean {
+    return this.ownedCode !== null && this.ownedCode === text
+  }
+
+  private armOwnedCode(code: string): void {
+    this.ownedCode = code
+    if (this.clearTimer) {
+      clearTimeout(this.clearTimer)
+    }
+    this.clearTimer = setTimeout(() => {
+      const owned = this.ownedCode
+      this.ownedCode = null
+      this.clearTimer = null
+      if (!owned) {
+        return
+      }
+      try {
+        if (shouldClearOwnedClipboard(clipboard.readText(), owned)) {
+          clipboard.clear()
+        }
+      } catch {
+        console.warn('[authenticator] clipboard clear skipped')
+      }
+    }, 30_000)
+  }
 
   startupCheck(): { count: number; unreadable: boolean } {
     return {
@@ -66,7 +136,7 @@ export class AuthenticatorController {
       minWidth: 560,
       minHeight: 480,
       show: false,
-      title: '私人口袋 — 认证器',
+      title: `${APP_DISPLAY_NAME} — 认证器`,
       autoHideMenuBar: true,
       backgroundColor: '#f4f6f8',
       webPreferences: {
@@ -202,6 +272,11 @@ export class AuthenticatorController {
         return { cancelled: true }
       }
       return { secret: this.requireStore().revealSecret(id) }
+    })
+
+    ipcMain.handle('accounts:set-default', (_event, id: string) => {
+      this.requireStore().setDefault(id)
+      return { ok: true }
     })
 
     ipcMain.handle('accounts:copy-code', (_event, id: string) => {

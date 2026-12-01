@@ -1,4 +1,5 @@
 import { BrowserWindow } from 'electron'
+import { APP_DISPLAY_NAME } from '../shared/app-name'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 
@@ -45,7 +46,7 @@ export class OnboardingWindowController {
         minimizable: false,
         maximizable: false,
         closable: false,
-        title: '私人口袋 — 设置提醒',
+        title: `${APP_DISPLAY_NAME} — 设置提醒`,
         show: false,
         backgroundColor: '#eef2f6',
         icon: windowIconPath(),

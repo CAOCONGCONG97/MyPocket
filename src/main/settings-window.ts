@@ -1,4 +1,5 @@
 import { app, BrowserWindow, screen } from 'electron'
+import { APP_DISPLAY_NAME } from '../shared/app-name'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
@@ -102,7 +103,7 @@ export class SettingsWindowController {
       resizable: true,
       minimizable: true,
       maximizable: false,
-      title: '私人口袋',
+      title: APP_DISPLAY_NAME,
       show: false,
       backgroundColor: '#eef2f6',
       icon: windowIconPath(),
@@ -165,7 +166,7 @@ export class SettingsWindowController {
       resizable: true,
       minimizable: true,
       maximizable: false,
-      title: '私人口袋 — 设置提醒',
+      title: `${APP_DISPLAY_NAME} — 设置提醒`,
       show: false,
       autoHideMenuBar: true,
       backgroundColor: '#eef2f6',
@@ -212,7 +213,7 @@ export class SetupWindowController {
         minimizable: false,
         maximizable: false,
         closable: false,
-        title: '私人口袋 — 首次设置紧急密码',
+        title: `${APP_DISPLAY_NAME} — 首次设置紧急密码`,
         show: false,
         backgroundColor: '#eef2f6',
         icon: windowIconPath(),

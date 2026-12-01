@@ -126,7 +126,7 @@ function render(): void {
     <header>
       <div>
         <h1>认证器</h1>
-        <p class="sub">私人口袋 · 本地 TOTP · 无网络</p>
+        <p class="sub">MyPocket · 本地 TOTP · 无网络</p>
       </div>
       <div class="toolbar">
         <button class="primary" id="btn-add">添加账号</button>
@@ -223,12 +223,13 @@ function renderRow(account: AccountPublic): string {
   const period = live?.period ?? account.period
   const ratio = live ? Math.max(0, Math.min(1, live.remainingSec / period)) : 0
   return `
-    <div class="row" data-id="${account.id}">
+    <div class="row${account.isDefault ? ' is-default' : ''}" data-id="${account.id}">
       <input type="checkbox" data-select="${account.id}" ${checked} />
       <div>
-        <div class="title">${escapeHtml(account.issuer || '未命名')}</div>
+        <div class="title">${account.isDefault ? '★ ' : ''}${escapeHtml(account.issuer || '未命名')}</div>
         <div class="label">${escapeHtml(account.label)} · ${account.algorithm} · ${account.digits}位 / ${account.period}s</div>
         <div class="row-actions">
+          <button type="button" data-action="default" data-id="${account.id}">${account.isDefault ? '当前默认' : '设为默认'}</button>
           <button type="button" data-action="qr" data-id="${account.id}">显示二维码</button>
           <button type="button" data-action="secret" data-id="${account.id}">查看密钥</button>
         </div>
@@ -366,6 +367,18 @@ function bindMainEvents(): void {
       const id = (node as HTMLElement).dataset.code!
       const result = await window.authenticator.copyCode(id)
       setToast(`已复制 ${formatCode(result.code)}`)
+    })
+  })
+
+  document.querySelectorAll('[data-action="default"]').forEach((node) => {
+    node.addEventListener('click', async () => {
+      const id = (node as HTMLElement).dataset.id
+      if (!id) {
+        return
+      }
+      await window.authenticator.setDefault(id)
+      await refreshAccounts()
+      await refreshCodes()
     })
   })
 

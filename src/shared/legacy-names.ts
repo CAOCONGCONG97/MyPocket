@@ -8,13 +8,14 @@ export const LEGACY_USER_DATA_DIR_NAMES = ['remind', '私人口袋']
 export const LEGACY_APP_ID = 'com.chaopin.remind'
 export const LEGACY_AUMID = 'com.chaopin.remind'
 
-/** 旧开机启动项的值名。当前项名是「私人口袋」，这些只在启动时删掉。 */
+/** 旧开机启动项的值名。当前项名是 MyPocket，这些只在启动时删掉。 */
 export const LEGACY_RUN_VALUES = [
   'electron.app.Electron',
   'electron.app.remind',
   '强制休息提醒',
   'RemindForcedRest',
-  'remind'
+  'remind',
+  '私人口袋'
 ]
 
 export const LEGACY_VAULT_APP = 'remind-vault'

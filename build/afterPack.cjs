@@ -25,10 +25,10 @@ exports.default = async function afterPack(context) {
     'file-version': version,
     'product-version': version,
     'version-string': {
-      FileDescription: '私人口袋',
-      ProductName: '私人口袋',
-      InternalName: '私人口袋',
-      OriginalFilename: '私人口袋.exe'
+      FileDescription: 'MyPocket',
+      ProductName: 'MyPocket',
+      InternalName: 'MyPocket',
+      OriginalFilename: 'MyPocket.exe'
     }
   })
   console.log(`[afterPack] embedded icon and display name into ${exePath}`)

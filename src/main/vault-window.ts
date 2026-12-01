@@ -1,6 +1,7 @@
 import { app, BrowserWindow, clipboard, dialog, ipcMain, powerMonitor, shell } from 'electron'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
+import { APP_DISPLAY_NAME } from '../shared/app-name'
 import { parseVaultBackup, type VaultCipher } from '../shared/vault-crypto'
 import { shouldAutoLock, shouldClearOwnedClipboard, toBrowserUrl } from '../shared/vault-entries'
 import { generateVaultPassword } from '../shared/vault-password'
@@ -112,7 +113,7 @@ export class VaultController {
       minWidth: 560,
       minHeight: 480,
       show: false,
-      title: '私人口袋 — 密码工具箱',
+      title: `${APP_DISPLAY_NAME} — 密码工具箱`,
       autoHideMenuBar: true,
       backgroundColor: '#f4f6f8',
       webPreferences: {
