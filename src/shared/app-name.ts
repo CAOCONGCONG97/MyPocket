@@ -1,2 +1,2 @@
-/** 安装包、窗口、托盘和关于页使用的产品名。 */
-export const APP_DISPLAY_NAME = 'MyPocket'
+/** 窗口、托盘、关于页和安装后用户能看到的产品名。内部目录名仍是 mypocket。 */
+export const APP_DISPLAY_NAME = '私人口袋'

@@ -429,7 +429,7 @@ function renderUnlocked(): void {
       <header>
         <div>
           <h1>密码工具箱</h1>
-          <p class="sub">MyPocket · 无网络 · <span id="entry-count">${state.entryCount}</span> 条</p>
+          <p class="sub">私人口袋 · 无网络 · <span id="entry-count">${state.entryCount}</span> 条</p>
         </div>
         <div class="toolbar">
           <label class="idle-field">

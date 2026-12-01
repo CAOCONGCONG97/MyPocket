@@ -1,7 +1,7 @@
 {
   "name": "mypocket",
-  "version": "0.1.30",
-  "description": "私人口袋 MyPocket：休息提醒、每日关机、认证器、密码库、备忘录、剪贴板与开发工具箱",
+  "version": "0.1.31",
+  "description": "私人口袋：休息提醒、每日关机、认证器、密码库、备忘录、剪贴板与开发工具箱",
   "repository": {
     "type": "git",
     "url": "https://github.com/CAOCONGCONG97/MyPocket.git"
@@ -40,7 +40,7 @@
   },
   "build": {
     "appId": "com.chaopin.mypocket",
-    "productName": "MyPocket",
+    "productName": "私人口袋",
     "afterPack": "./build/afterPack.cjs",
     "directories": {
       "output": "release"
@@ -89,8 +89,8 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "MyPocket",
-      "uninstallDisplayName": "MyPocket",
+      "shortcutName": "私人口袋",
+      "uninstallDisplayName": "私人口袋",
       "artifactName": "私人口袋-${version}-setup.${ext}"
     },
     "portable": {

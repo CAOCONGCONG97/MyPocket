@@ -5,7 +5,7 @@ import { isEphemeralTempPath, resolveAutoStartTarget, type AutoStartTarget } fro
 import { LEGACY_RUN_VALUES } from '../../shared/legacy-names'
 
 /** 启动项在 Windows「应用 → 启动」里显示的名字。 */
-export const AUTOSTART_RUN_VALUE = 'MyPocket'
+export const AUTOSTART_RUN_VALUE = '私人口袋'
 
 export type AutoStartResult = {
   ok: boolean
@@ -108,7 +108,7 @@ export function setAutoStartEnabled(enabled: boolean): AutoStartResult {
           enabled: false,
           path: target.path,
           message:
-            '当前运行在临时目录（常见于便携版解压），无法可靠开机自启。请先安装 MyPocket 后再开启。'
+            '当前运行在临时目录（常见于便携版解压），无法可靠开机自启。请先安装私人口袋后再开启。'
         }
       }
     }
@@ -137,7 +137,7 @@ export function setAutoStartEnabled(enabled: boolean): AutoStartResult {
         enabled: false,
         path: target.path,
         message:
-          '写入启动项后读取仍为关闭。请到「Windows 设置 → 应用 → 启动」中允许「MyPocket」。'
+          '写入启动项后读取仍为关闭。请到「Windows 设置 → 应用 → 启动」中允许「私人口袋」。'
       }
     }
 

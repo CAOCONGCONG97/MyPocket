@@ -157,7 +157,7 @@ export class AppTrayController {
         this.totpMenuItem(),
         { type: 'separator' },
         {
-          label: 'MyPocket…',
+          label: `${APP_DISPLAY_NAME}…`,
           click: () => this.actions.openSettings()
         },
         {
