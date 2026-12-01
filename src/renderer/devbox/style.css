@@ -169,6 +169,35 @@ mark.current { background: #ffd166; }
   cursor: pointer;
 }
 #panel-json:fullscreen { background: #eef2f6; padding: 8px; }
+#panel-stack.panel.active {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  min-height: 0;
+}
+#panel-stack .stack-hint {
+  margin: 0 0 6px;
+  color: #66788a;
+  font-size: 12px;
+}
+#panel-stack .stack-editor {
+  flex: 1;
+  height: auto;
+  min-height: 0;
+  grid-template-rows: minmax(0, 1fr);
+}
+#panel-stack .stack-editor .gutter,
+#panel-stack .stack-editor textarea {
+  height: 100%;
+  min-height: 0;
+  max-height: none;
+}
+#panel-stack .result {
+  flex: 1;
+  height: auto;
+  min-height: 120px;
+  margin-top: 8px;
+}
 @media (max-width: 800px) { .split { grid-template-columns: 1fr; } }
 label.inline { font-size: 12px; color: #526273; }
 input[type='text'], input[type='number'], select { height: 28px; border: 1px solid #d5dde6; border-radius: 999px; padding: 0 10px; background: #fff; }

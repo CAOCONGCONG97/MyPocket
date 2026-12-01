@@ -41,6 +41,8 @@ export interface AppSettings {
   restMinutes: number
   /** 休息前提醒提前分钟数 */
   preRestWarnMinutes: number
+  /** 休息提醒总开关。关闭后不弹休息提醒，也不锁屏。每日关机另算。 */
+  restEnabled: boolean
   /** scrypt 哈希串；空表示尚未设置 */
   passwordHash: string
   autoStart: boolean
@@ -53,6 +55,8 @@ export interface AppSettings {
   shutdownCancelledDate: string
   /** 是否已取消「下一次」计划关机 */
   shutdownSkipNext: boolean
+  /** 被「仅本次取消」覆盖的档期，YYYY-MM-DD@HH:mm；空表示未标记 */
+  shutdownSkippedSlot: string
   /** 推迟关机至该时间戳（ms）；0 表示无推迟 */
   shutdownDeferredUntil: number
 }
@@ -62,6 +66,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   workMinutes: 60,
   restMinutes: 5,
   preRestWarnMinutes: 2,
+  restEnabled: true,
   passwordHash: '',
   autoStart: true,
   dailyShutdownEnabled: false,
@@ -69,6 +74,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   shutdownWarnMinutes: 5,
   shutdownCancelledDate: '',
   shutdownSkipNext: false,
+  shutdownSkippedSlot: '',
   shutdownDeferredUntil: 0
 }
 

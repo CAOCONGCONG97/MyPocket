@@ -53,7 +53,8 @@ form {
   padding-top: 4px;
 }
 
-.shutdown-fields.is-disabled {
+.shutdown-fields.is-disabled,
+#restFields.is-disabled {
   opacity: 0.45;
   pointer-events: none;
 }

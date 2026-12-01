@@ -1,43 +1,75 @@
 body {
-  background:
-    radial-gradient(900px 420px at 20% -10%, #dbeafe 0%, transparent 55%),
-    linear-gradient(180deg, #f8fafc, #eef2ff);
-  color: var(--text-dark);
+  background: #eef2f6;
+  color: #243140;
   min-height: 100vh;
 }
 
 .page {
-  max-width: 420px;
+  max-width: 440px;
   margin: 0 auto;
-  padding: 28px 22px;
+  padding: 16px 16px 24px;
+}
+
+.top-actions {
+  display: flex;
+  justify-content: flex-end;
+  min-height: 28px;
+  margin-bottom: 8px;
 }
 
 .step-indicator {
-  margin: 0 0 10px;
-  color: #64748b;
+  margin: 0 0 8px;
+  color: #66788a;
   font-size: 12px;
   font-weight: 700;
-  letter-spacing: 0.04em;
 }
 
 h1 {
   margin: 0 0 8px;
-  font-size: 24px;
+  font-size: 22px;
   letter-spacing: -0.02em;
 }
 
 .hint {
-  margin-bottom: 16px;
+  margin: 0 0 14px;
+  color: #66788a;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.card {
+  background: #fff;
+  border: 1px solid #d5dde6;
+  border-radius: 14px;
+  padding: 16px;
 }
 
 .nav {
   display: flex;
-  gap: 10px;
-  margin-top: 18px;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-top: 12px;
 }
 
-.nav .primary,
-.nav .ghost {
-  flex: 1;
-  height: 44px;
+.top-actions button,
+.nav button {
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid #d5dde6;
+  background: #fff;
+  color: #243140;
+  font-size: 12px;
+  font-weight: 600;
+  box-shadow: none;
+}
+
+.nav button.primary {
+  background: #3e5c76;
+  border-color: #3e5c76;
+  color: #fff;
+}
+
+.top-actions button[hidden] {
+  display: none;
 }

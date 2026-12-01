@@ -11,6 +11,7 @@ import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import QRCode from 'qrcode'
 import { AccountStore } from './authenticator/account-store'
+import { notifyIfWindowOpen } from '../shared/window-refresh'
 import {
   scanAllDisplaysForOtpAuth,
   scanImageBufferForOtpAuth,
@@ -86,6 +87,10 @@ export class AuthenticatorController {
 
   replaceAccounts(records: AccountRecord[]): void {
     this.requireStore().replaceAccounts(records)
+    const win = this.mainWindow
+    notifyIfWindowOpen(Boolean(win && !win.isDestroyed()), () => {
+      win?.webContents.send('authenticator:changed')
+    })
   }
 
   private requireStore(): AccountStore {

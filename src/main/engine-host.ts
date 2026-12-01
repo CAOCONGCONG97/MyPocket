@@ -15,6 +15,8 @@ export class EngineHost {
   private lastPhase: EngineSnapshot['phase'] | null = null
   private preRestDismissed = false
   private preRestVisible = false
+  /** 关掉休息提醒后，计时可以继续，但不能弹窗或锁屏 */
+  private restEnabled = true
 
   constructor(
     settings: AppSettings,
@@ -22,6 +24,7 @@ export class EngineHost {
     private readonly preRestToast: PreRestToastController,
     private readonly onSnapshot?: (snapshot: EngineSnapshot) => void
   ) {
+    this.restEnabled = settings.restEnabled !== false
     this.engine = new RestEngine(settingsToEngineConfig(settings))
   }
 
@@ -46,10 +49,17 @@ export class EngineHost {
   }
 
   applySettings(settings: AppSettings): void {
+    this.restEnabled = settings.restEnabled !== false
     this.engine.updateConfig(settingsToEngineConfig(settings))
+    if (!this.restEnabled) {
+      this.suppressRestUi()
+    }
   }
 
   startRestNow(): void {
+    if (!this.restEnabled) {
+      return
+    }
     this.engine.startRestNow()
   }
 
@@ -84,8 +94,20 @@ export class EngineHost {
     this.unbindSession = null
   }
 
+  private suppressRestUi(): void {
+    this.overlays.hide()
+    this.preRestToast.hide()
+    this.preRestVisible = false
+  }
+
   private handleSnapshot(snapshot: EngineSnapshot): void {
     const phase = snapshot.phase
+    if (!this.restEnabled) {
+      this.suppressRestUi()
+      this.lastPhase = phase
+      this.onSnapshot?.(snapshot)
+      return
+    }
     if (phase === 'resting' || phase === 'awaitContinue') {
       this.preRestToast.hide()
       this.preRestVisible = false

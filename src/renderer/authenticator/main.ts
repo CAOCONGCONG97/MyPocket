@@ -455,6 +455,11 @@ async function bootstrap(): Promise<void> {
   window.setInterval(() => {
     void refreshCodes()
   }, 1000)
+  window.authenticator.onChanged(() => {
+    closeDialog('add-dialog')
+    closeDialog('export-dialog')
+    void refreshAccounts().then(() => refreshCodes())
+  })
   window.authenticator.onOpenAddScan(() => {
     openDialog('add-dialog')
   })

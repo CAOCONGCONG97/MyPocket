@@ -5,6 +5,8 @@ const workMinutes = document.getElementById('workMinutes') as HTMLInputElement
 const workLabel = document.getElementById('workLabel') as HTMLElement
 const restMinutes = document.getElementById('restMinutes') as HTMLInputElement
 const preRestWarnMinutes = document.getElementById('preRestWarnMinutes') as HTMLInputElement
+const restEnabled = document.getElementById('restEnabled') as HTMLInputElement
+const restFields = document.getElementById('restFields') as HTMLElement
 const password = document.getElementById('password') as HTMLInputElement
 const passwordConfirm = document.getElementById('passwordConfirm') as HTMLInputElement
 const autoStart = document.getElementById('autoStart') as HTMLInputElement
@@ -50,6 +52,10 @@ function syncShutdownFields(): void {
   shutdownFields.classList.toggle('is-disabled', !dailyShutdownEnabled.checked)
 }
 
+function syncRestFields(): void {
+  restFields.classList.toggle('is-disabled', !restEnabled.checked)
+}
+
 function parseTimeParts(value: string): { hour: number; minute: number } {
   const match = /^(\d{1,2}):(\d{2})$/.exec(value.trim())
   if (!match) {
@@ -71,6 +77,7 @@ async function load(): Promise<void> {
   workMinutes.value = String(settings.workMinutes)
   restMinutes.value = String(settings.restMinutes)
   preRestWarnMinutes.value = String(settings.preRestWarnMinutes)
+  restEnabled.checked = settings.restEnabled !== false
   autoStart.checked = settings.autoStart
   dailyShutdownEnabled.checked = settings.dailyShutdownEnabled
   const parts = parseTimeParts(settings.shutdownTime)
@@ -79,11 +86,13 @@ async function load(): Promise<void> {
   shutdownWarnMinutes.value = String(settings.shutdownWarnMinutes)
   syncWorkLabel()
   syncShutdownFields()
+  syncRestFields()
 }
 
 modeFixed.addEventListener('change', syncWorkLabel)
 modeCumulative.addEventListener('change', syncWorkLabel)
 dailyShutdownEnabled.addEventListener('change', syncShutdownFields)
+restEnabled.addEventListener('change', syncRestFields)
 
 form.addEventListener('submit', async (event) => {
   event.preventDefault()
@@ -95,6 +104,7 @@ form.addEventListener('submit', async (event) => {
       workMinutes: Number(workMinutes.value),
       restMinutes: Number(restMinutes.value),
       preRestWarnMinutes: Number(preRestWarnMinutes.value),
+      restEnabled: restEnabled.checked,
       autoStart: autoStart.checked,
       dailyShutdownEnabled: dailyShutdownEnabled.checked,
       shutdownTime: formatShutdownTime(),

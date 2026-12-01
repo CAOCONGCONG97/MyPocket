@@ -43,6 +43,8 @@ describe('evaluateDailyShutdown — late boot must not shut down', () => {
     warnMinutes: 5,
     cancelledDate: '',
     skipNext: false,
+    skippedSlotKey: '',
+    acknowledgedSlotKey: '',
     deferredUntil: 0,
     armedSlotKey: ''
   }
@@ -115,6 +117,94 @@ describe('evaluateDailyShutdown — late boot must not shut down', () => {
       armedSlotKey: slotKey
     })
     expect(decision.kind).toBe('noop')
+  })
+
+  it('does not warn again after skip-once inside the warning window', () => {
+    const now = atLocal(day, 18, 16, 0)
+    const decision = evaluateDailyShutdown({
+      ...baseInput,
+      nowMs: now.getTime(),
+      skipNext: true,
+      skippedSlotKey: slotKey,
+      armedSlotKey: slotKey
+    })
+    expect(decision.kind).not.toBe('warn')
+    expect(decision.kind).toBe('hideWarn')
+  })
+
+  it('consumes the skip after that same slot reaches shutdown time', () => {
+    const now = atLocal(day, 18, 20, 0)
+    const decision = evaluateDailyShutdown({
+      ...baseInput,
+      nowMs: now.getTime(),
+      skipNext: true,
+      skippedSlotKey: slotKey,
+      armedSlotKey: slotKey
+    })
+    expect(decision.kind).toBe('consumeSkipNext')
+  })
+
+  it('warns the next day after the skip flag is cleared', () => {
+    const next = new Date(2026, 10, 25, 18, 16, 0)
+    const decision = evaluateDailyShutdown({
+      ...baseInput,
+      nowMs: next.getTime(),
+      skipNext: false,
+      skippedSlotKey: ''
+    })
+    expect(decision.kind).toBe('warn')
+    if (decision.kind === 'warn') {
+      expect(decision.silent).toBe(false)
+      expect(decision.slotKey).toBe(shutdownSlotKey(localDateKey(next), shutdownTime))
+    }
+  })
+
+  it('does not reuse yesterday skip on today', () => {
+    const next = new Date(2026, 10, 25, 18, 16, 0)
+    const decision = evaluateDailyShutdown({
+      ...baseInput,
+      nowMs: next.getTime(),
+      skipNext: true,
+      skippedSlotKey: slotKey
+    })
+    expect(decision.kind).toBe('warn')
+    if (decision.kind === 'warn') {
+      expect(decision.clearStaleSkip).toBe(true)
+      expect(decision.silent).toBe(false)
+    }
+  })
+
+  it('hides a dismissed warning but still shuts down when armed', () => {
+    const warning = evaluateDailyShutdown({
+      ...baseInput,
+      nowMs: atLocal(day, 18, 16, 0).getTime(),
+      acknowledgedSlotKey: slotKey
+    })
+    expect(warning.kind).toBe('warn')
+    if (warning.kind === 'warn') {
+      expect(warning.silent).toBe(true)
+      expect(warning.slotKey).toBe(slotKey)
+    }
+    const due = evaluateDailyShutdown({
+      ...baseInput,
+      nowMs: atLocal(day, 18, 20, 0).getTime(),
+      acknowledgedSlotKey: slotKey,
+      armedSlotKey: slotKey
+    })
+    expect(due.kind).toBe('shutdown')
+  })
+
+  it('shows a new slot the next day after yesterday was dismissed', () => {
+    const next = new Date(2026, 10, 25, 18, 16, 0)
+    const decision = evaluateDailyShutdown({
+      ...baseInput,
+      nowMs: next.getTime(),
+      acknowledgedSlotKey: slotKey
+    })
+    expect(decision.kind).toBe('warn')
+    if (decision.kind === 'warn') {
+      expect(decision.silent).toBe(false)
+    }
   })
 
   it('consumes skipNext when past without firing', () => {

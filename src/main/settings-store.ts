@@ -14,6 +14,7 @@ function sanitize(raw: Partial<AppSettings> | null | undefined): AppSettings {
   merged.triggerMode = merged.triggerMode === 'cumulative' ? 'cumulative' : 'fixed'
   merged.workMinutes = clampInt(merged.workMinutes, 1, 24 * 60, DEFAULT_SETTINGS.workMinutes)
   merged.restMinutes = clampInt(merged.restMinutes, 1, 180, DEFAULT_SETTINGS.restMinutes)
+  merged.restEnabled = raw && Object.prototype.hasOwnProperty.call(raw, 'restEnabled') ? Boolean(raw.restEnabled) : true
   merged.preRestWarnMinutes = clampInt(
     merged.preRestWarnMinutes,
     1,
@@ -27,6 +28,7 @@ function sanitize(raw: Partial<AppSettings> | null | undefined): AppSettings {
   merged.shutdownWarnMinutes = clampInt(merged.shutdownWarnMinutes, 1, 120, DEFAULT_SETTINGS.shutdownWarnMinutes)
   merged.shutdownCancelledDate = typeof merged.shutdownCancelledDate === 'string' ? merged.shutdownCancelledDate : ''
   merged.shutdownSkipNext = Boolean(merged.shutdownSkipNext)
+  merged.shutdownSkippedSlot = typeof merged.shutdownSkippedSlot === 'string' ? merged.shutdownSkippedSlot : ''
   merged.shutdownDeferredUntil = clampInt(
     merged.shutdownDeferredUntil,
     0,
