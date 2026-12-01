@@ -45,9 +45,9 @@ export class OnboardingWindowController {
         minimizable: false,
         maximizable: false,
         closable: false,
-        title: '私人口袋 — 快速开始',
+        title: '私人口袋 — 设置提醒',
         show: false,
-        backgroundColor: '#f8fafc',
+        backgroundColor: '#eef2f6',
         icon: windowIconPath(),
         webPreferences: {
           preload: this.preloadPath,

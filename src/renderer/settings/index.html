@@ -97,6 +97,17 @@
         </header>
 
         <form id="form">
+          <div class="switch-row">
+            <div class="copy">
+              <strong>休息提醒</strong>
+              <span>关闭后不弹休息提醒，也不锁屏。每日关机单独开关。</span>
+            </div>
+            <label class="switch">
+              <input id="restEnabled" type="checkbox" checked />
+              <span class="track"></span>
+            </label>
+          </div>
+          <div id="restFields">
           <p class="section-title">休息规则</p>
           <div class="field">
             <span class="label-text">触发模式</span>
@@ -119,6 +130,7 @@
           <div class="field">
             <label for="preRestWarnMinutes">休息前提醒（分钟）</label>
             <input id="preRestWarnMinutes" type="number" min="1" max="30" required />
+          </div>
           </div>
 
           <p class="section-title">紧急密码</p>

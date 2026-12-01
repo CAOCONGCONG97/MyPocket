@@ -10,6 +10,7 @@ const restMinutes = document.getElementById('restMinutes') as HTMLInputElement
 const dailyShutdownEnabled = document.getElementById('dailyShutdownEnabled') as HTMLInputElement
 const backBtn = document.getElementById('backBtn') as HTMLButtonElement
 const nextBtn = document.getElementById('nextBtn') as HTMLButtonElement
+const skipBtn = document.getElementById('skipBtn') as HTMLButtonElement
 const errorEl = document.getElementById('error') as HTMLElement
 
 let step = 1
@@ -36,15 +37,11 @@ backBtn.addEventListener('click', () => {
   renderStep()
 })
 
-nextBtn.addEventListener('click', async () => {
+async function finish(restEnabled: boolean): Promise<void> {
   errorEl.textContent = ''
-  if (step < 3) {
-    step += 1
-    renderStep()
-    return
-  }
   try {
     await window.remind.completeOnboarding({
+      restEnabled,
       triggerMode: modeCumulative.checked ? 'cumulative' : 'fixed',
       workMinutes: Number(workMinutes.value) || 60,
       restMinutes: Number(restMinutes.value) || 5,
@@ -53,6 +50,20 @@ nextBtn.addEventListener('click', async () => {
   } catch (error) {
     errorEl.textContent = error instanceof Error ? error.message : String(error)
   }
+}
+
+skipBtn.addEventListener('click', () => {
+  void finish(false)
+})
+
+nextBtn.addEventListener('click', async () => {
+  errorEl.textContent = ''
+  if (step < 3) {
+    step += 1
+    renderStep()
+    return
+  }
+  await finish(true)
 })
 
 renderStep()

@@ -94,7 +94,7 @@ function registerIpc(): void {
   })
 
   ipcMain.handle('pocket:summary', () => ({
-    restLabel: restHomeLabel(engineHost?.getSnapshot() ?? null),
+    restLabel: loadSettings().restEnabled === false ? '休息提醒已关闭' : restHomeLabel(engineHost?.getSnapshot() ?? null),
     vaultUnlocked: vault?.isUnlocked() ?? false
   }))
 
@@ -129,6 +129,9 @@ function registerIpc(): void {
       }
       if (typeof patch.preRestWarnMinutes === 'number') {
         next.preRestWarnMinutes = patch.preRestWarnMinutes
+      }
+      if (typeof patch.restEnabled === 'boolean') {
+        next.restEnabled = patch.restEnabled
       }
       if (typeof patch.autoStart === 'boolean') {
         const autoStartResult = setAutoStartEnabled(patch.autoStart)
@@ -219,6 +222,9 @@ function registerIpc(): void {
     }
     if (typeof patch?.restMinutes === 'number') {
       next.restMinutes = patch.restMinutes
+    }
+    if (typeof patch?.restEnabled === 'boolean') {
+      next.restEnabled = patch.restEnabled
     }
     if (typeof patch?.dailyShutdownEnabled === 'boolean') {
       next.dailyShutdownEnabled = patch.dailyShutdownEnabled

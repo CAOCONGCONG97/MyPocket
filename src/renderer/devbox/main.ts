@@ -11,7 +11,7 @@ import { camelToSnake, decodeBase32, encodeBase32, fromMorse, fromUnicodeEscapes
 import { diffJson, diffSummary, diffText, type TextRow } from '../../shared/devbox/diff'
 import { diffYaml } from '../../shared/devbox/yaml-diff'
 import { diffProperties } from '../../shared/devbox/properties'
-import { frameCopy, locateBusinessFrame, parseJavaStack, stackSummary } from '../../shared/devbox/java-stack'
+import { explainLog } from '../../shared/devbox/java-stack'
 import { convertUnix, localToUtc } from '../../shared/devbox/timestamp'
 import {
   decodeBase64,
@@ -127,7 +127,8 @@ function render(): void {
       <div class="result" id="diff-result"></div>
     </section>
     <section class="panel ${drafts.tab === 'stack' ? 'active' : ''}" id="panel-stack">
-      ${editor('stack-input', drafts.stackInput)}
+      <p class="stack-hint">贴 Spring 启动失败日志或 Java 堆栈。结果会写明哪里报错、怎么修；解析不出时也会提示，不会留白。</p>
+      ${editor('stack-input', drafts.stackInput, 'stack-editor')}
       <div class="row">
         <input id="prefixes" type="text" placeholder="业务包前缀，逗号分隔" value="${escapeHtml(state.prefs.packagePrefixes.join(', '))}" />
         <button type="button" id="save-prefixes">记住前缀</button>
@@ -674,13 +675,8 @@ function moveDiff(step: number): void {
 function paintStack(): void {
   const host = document.getElementById('stack-result')
   if (!host || !state || state.drafts.tab !== 'stack') return
-  const blocks = parseJavaStack(state.drafts.stackInput)
-  host.textContent = blocks
-    .map((block) => {
-      const hit = locateBusinessFrame(block.root, state?.prefs.packagePrefixes ?? [])
-      return `${block.context.join(' ')}\n${stackSummary(block, hit)}${hit ? `\n${frameCopy(hit.frame)}` : ''}`
-    })
-    .join('\n\n')
+  const source = (document.getElementById('stack-input') as HTMLTextAreaElement | null)?.value ?? state.drafts.stackInput
+  host.textContent = explainLog(source, state.prefs.packagePrefixes)
 }
 
 function paintTime(): void {

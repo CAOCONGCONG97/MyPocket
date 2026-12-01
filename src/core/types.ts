@@ -41,6 +41,8 @@ export interface AppSettings {
   restMinutes: number
   /** 休息前提醒提前分钟数 */
   preRestWarnMinutes: number
+  /** 休息提醒总开关。关闭后不弹休息提醒，也不锁屏。每日关机另算。 */
+  restEnabled: boolean
   /** scrypt 哈希串；空表示尚未设置 */
   passwordHash: string
   autoStart: boolean
@@ -64,6 +66,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   workMinutes: 60,
   restMinutes: 5,
   preRestWarnMinutes: 2,
+  restEnabled: true,
   passwordHash: '',
   autoStart: true,
   dailyShutdownEnabled: false,
