@@ -85,6 +85,21 @@ export class SettingsWindowController {
 
   constructor(private readonly preloadPath: string) {}
 
+  showHaxun(): void {
+    const created = !this.window || this.window.isDestroyed()
+    this.open()
+    const contents = this.window?.webContents
+    if (!contents) {
+      return
+    }
+    const send = (): void => contents.send('settings:show-haxun')
+    if (created || contents.isLoading()) {
+      contents.once('did-finish-load', send)
+    } else {
+      send()
+    }
+  }
+
   open(): void {
     if (this.window && !this.window.isDestroyed()) {
       this.window.show()

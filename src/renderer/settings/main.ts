@@ -20,23 +20,32 @@ const okEl = document.getElementById('ok') as HTMLElement
 const homeView = document.getElementById('homeView') as HTMLElement
 const settingsView = document.getElementById('settingsView') as HTMLElement
 const backupView = document.getElementById('backupView') as HTMLElement
+const haxunView = document.getElementById('haxunView') as HTMLElement
+
+type HomePane = 'home' | 'rest' | 'backup' | 'haxun'
+
+function showPane(pane: HomePane): void {
+  homeView.hidden = pane !== 'home'
+  settingsView.hidden = pane !== 'rest'
+  backupView.hidden = pane !== 'backup'
+  haxunView.hidden = pane !== 'haxun'
+}
 
 function showHome(): void {
-  homeView.hidden = false
-  settingsView.hidden = true
-  backupView.hidden = true
+  showPane('home')
 }
 
 function showRestSettings(): void {
-  homeView.hidden = true
-  settingsView.hidden = false
-  backupView.hidden = true
+  showPane('rest')
 }
 
 function showBackup(): void {
-  homeView.hidden = true
-  settingsView.hidden = true
-  backupView.hidden = false
+  showPane('backup')
+}
+
+function showHaxun(): void {
+  showPane('haxun')
+  void loadHaxun()
 }
 
 function selectedTriggerMode(): 'fixed' | 'cumulative' {
@@ -159,6 +168,14 @@ document.getElementById('openVault')?.addEventListener('click', () => {
   openInside('vault')
 })
 
+document.getElementById('openHaxun')?.addEventListener('click', () => {
+  showHaxun()
+})
+
+document.getElementById('backHomeFromHaxun')?.addEventListener('click', () => {
+  showHome()
+})
+
 document.getElementById('openNotes')?.addEventListener('click', () => {
   openInside('notes')
 })
@@ -251,9 +268,117 @@ document.getElementById('restoreCloud')?.addEventListener('click', () => {
   })()
 })
 
+const haxunEnabled = document.getElementById('haxunEnabled') as HTMLInputElement
+const haxunAccount = document.getElementById('haxunAccount') as HTMLInputElement
+const haxunPassword = document.getElementById('haxunPassword') as HTMLInputElement
+const haxunPasswordConfirm = document.getElementById('haxunPasswordConfirm') as HTMLInputElement
+const haxunState = document.getElementById('haxunState') as HTMLElement
+const haxunMessage = document.getElementById('haxunMessage') as HTMLElement
+
+function haxunPhaseText(phase: string, enabled: boolean, saved: boolean): string {
+  if (!enabled) {
+    return saved ? '自动填写已关闭。登录信息仍留在凭据管理器里' : '自动填写已关闭'
+  }
+  switch (phase) {
+    case 'no-login':
+      return '还没有保存公司邮箱和账号密码'
+    case 'mfa':
+      return '请手动输入 6 位动态验证码，再点击登录'
+    case 'filled':
+    case 'present':
+      return '已填入公司邮箱和账号密码。请输入动态验证码后点击登录'
+    case 'failed':
+      return '登录框已出现，但没有写进去，会继续重试'
+    case 'busy':
+      return '登录框正在验证，稍后再填写'
+    case 'no-form':
+      return '自动填写已开启。当前不是登录页'
+    default:
+      return '自动填写已开启。打开超拼 iOA 后，登录框出现时会填写'
+  }
+}
+
+async function loadHaxun(): Promise<void> {
+  const state = await window.pocket.haxunRefresh()
+  haxunEnabled.checked = state.enabled
+  if (document.activeElement !== haxunAccount) {
+    haxunAccount.value = state.account
+  }
+  haxunState.textContent = haxunPhaseText(state.phase, state.enabled, state.saved)
+}
+
+function showHaxunError(error: unknown): void {
+  haxunMessage.className = 'error'
+  haxunMessage.textContent = error instanceof Error ? error.message : '没有完成'
+}
+
+haxunEnabled.addEventListener('change', () => {
+  void (async () => {
+    haxunMessage.textContent = ''
+    try {
+      const state = await window.pocket.haxunEnabled(haxunEnabled.checked)
+      haxunState.textContent = haxunPhaseText(state.phase, state.enabled, state.saved)
+    } catch (error) {
+      haxunEnabled.checked = !haxunEnabled.checked
+      showHaxunError(error)
+    }
+  })()
+})
+
+document.getElementById('saveHaxun')?.addEventListener('click', () => {
+  void (async () => {
+    haxunMessage.textContent = ''
+    try {
+      const state = await window.pocket.haxunSave({
+        account: haxunAccount.value,
+        password: haxunPassword.value,
+        confirm: haxunPasswordConfirm.value
+      })
+      haxunPassword.value = ''
+      haxunPasswordConfirm.value = ''
+      haxunEnabled.checked = state.enabled
+      haxunState.textContent = haxunPhaseText(state.phase, state.enabled, state.saved)
+      haxunMessage.className = 'ok'
+      haxunMessage.textContent = '已保存'
+    } catch (error) {
+      showHaxunError(error)
+    }
+  })()
+})
+
+document.getElementById('forgetHaxun')?.addEventListener('click', () => {
+  if (!window.confirm('删除保存在凭据管理器里的公司邮箱和账号密码？')) {
+    return
+  }
+  void (async () => {
+    haxunMessage.textContent = ''
+    try {
+      const state = await window.pocket.haxunForget()
+      haxunAccount.value = ''
+      haxunPassword.value = ''
+      haxunPasswordConfirm.value = ''
+      haxunEnabled.checked = state.enabled
+      haxunState.textContent = haxunPhaseText(state.phase, state.enabled, state.saved)
+      haxunMessage.className = 'ok'
+      haxunMessage.textContent = '已删除'
+    } catch (error) {
+      showHaxunError(error)
+    }
+  })()
+})
+
+window.pocket.onShowHaxun(() => {
+  showHaxun()
+})
+
 void load()
 void loadCloud()
 void refreshHome()
 window.setInterval(() => {
   void refreshHome()
+  if (!haxunView.hidden) {
+    void window.pocket.haxunState().then((state) => {
+      haxunState.textContent = haxunPhaseText(state.phase, state.enabled, state.saved)
+    })
+  }
 }, 1000)

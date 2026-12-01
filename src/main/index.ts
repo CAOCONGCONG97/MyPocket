@@ -27,6 +27,7 @@ import {
   type PocketCloudBundle
 } from '../shared/cloud-backup'
 import { migrateFromLegacyInstall, prepareLegacyProfile } from './legacy-migrate'
+import { HaxunAutofillController } from './haxun/controller'
 
 let engineHost: EngineHost | null = null
 let shutdownScheduler: ShutdownScheduler | null = null
@@ -43,6 +44,7 @@ let clipboardHistory: ClipboardHistoryController | null = null
 let devbox: DevboxController | null = null
 let cloudConfig: CloudConfigStore | null = null
 let tray: AppTrayController | null = null
+let haxunAutofill: HaxunAutofillController | null = null
 let quitting = false
 
 const preloadPath = join(__dirname, '../preload/index.js')
@@ -456,6 +458,7 @@ function startRuntime(settings: AppSettings): void {
       openNotes: () => notes?.open(),
       openClipboard: () => clipboardHistory?.open(),
       openDevbox: () => devbox?.open(),
+      openHaxun: () => settingsWindow?.showHaxun(),
       listTotpAccounts: () => authenticator?.listCopyTargets() ?? [],
       copyTotp: (accountId) => authenticator?.copyCodeToClipboard(accountId) ?? { ok: false, message: '认证器还没准备好' },
       startRestNow: () => engineHost?.startRestNow(),
@@ -491,6 +494,7 @@ function startRuntime(settings: AppSettings): void {
   } else {
     setAutoStartEnabled(false)
   }
+  haxunAutofill?.startIfEnabled()
 }
 
 async function bootstrap(): Promise<void> {
@@ -557,6 +561,8 @@ async function bootstrap(): Promise<void> {
   ipcMain.handle('devbox:open', () => {
     devbox?.open()
   })
+  haxunAutofill = new HaxunAutofillController()
+  haxunAutofill.init()
   ipcMain.handle('settings:open-rest', () => {
     settingsWindow?.openRest()
   })
@@ -607,6 +613,7 @@ app.on('window-all-closed', () => {
 
 app.on('before-quit', () => {
   quitting = true
+  haxunAutofill?.stop()
   devbox?.discard('quit')
   vault?.dispose()
   clipboardHistory?.dispose()
