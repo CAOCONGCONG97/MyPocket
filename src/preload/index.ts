@@ -141,6 +141,8 @@ const clipboardHistoryApi = {
 const notesApi = {
   list: (filter: NoteFilter): Promise<{ notes: NoteRecord[]; loadError: string | null }> =>
     ipcRenderer.invoke('notes:list', filter),
+  get: (id: string): Promise<NoteRecord | null> => ipcRenderer.invoke('notes:get', id),
+  openLink: (href: string): Promise<{ ok: boolean; message?: string }> => ipcRenderer.invoke('notes:open-link', href),
   save: (
     input: NoteInput
   ): Promise<{ note: NoteRecord; notes: NoteRecord[]; loadError: string | null }> =>

@@ -2,7 +2,8 @@ import { BrowserWindow, dialog, ipcMain } from 'electron'
 import { join } from 'node:path'
 import { APP_DISPLAY_NAME } from '../shared/app-name'
 import type { NoteFilter, NoteInput, NoteRecord, NoteStatus } from '../shared/notes'
-import { isNoteStatus } from '../shared/notes'
+import { isNoteStatus, withoutDoc } from '../shared/notes'
+import { guardNavigation, openExternalLink } from './navigation-guard'
 import { NoteStore } from './notes/note-store'
 import { notifyIfWindowOpen } from '../shared/window-refresh'
 
@@ -51,6 +52,7 @@ export class NotesController {
         sandbox: false
       }
     })
+    guardNavigation(this.mainWindow)
     this.mainWindow.once('ready-to-show', () => this.mainWindow?.show())
     this.mainWindow.on('closed', () => {
       this.mainWindow = null
@@ -99,10 +101,16 @@ export class NotesController {
       return this.requireStore().list(selected)
     })
 
+    ipcMain.handle('notes:get', (_event, id: string) => {
+      return this.requireStore().get(String(id))
+    })
+
     ipcMain.handle('notes:save', (_event, input: NoteInput) => {
       const note = this.requireStore().save(input)
-      return { note, ...this.requireStore().list('all') }
+      return { note: withoutDoc(note), ...this.requireStore().list('all') }
     })
+
+    ipcMain.handle('notes:open-link', (_event, href: unknown) => openExternalLink(href))
 
     ipcMain.handle('notes:pin', (_event, payload: { id: string; pinned: boolean }) => {
       this.requireStore().setPinned(payload.id, payload.pinned === true)
