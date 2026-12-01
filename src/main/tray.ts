@@ -43,28 +43,23 @@ function loadTrayPng(fileName: string): Electron.NativeImage | null {
   return null
 }
 
+/** 16、24、32 各有单独绘制的 PNG，按缩放比例直接挂上，不在运行时缩放。 */
 function createTrayIcon(): Electron.NativeImage {
-  const source32 = loadTrayPng('tray.png')
-  const source16 = loadTrayPng('tray-16.png')
-  if (!source32 && !source16) {
-    return nativeImage.createEmpty()
-  }
+  const sources = [
+    { scaleFactor: 1, size: 16, image: loadTrayPng('tray-16.png') },
+    { scaleFactor: 1.5, size: 24, image: loadTrayPng('tray-24.png') },
+    { scaleFactor: 2, size: 32, image: loadTrayPng('tray.png') }
+  ]
   const sized = nativeImage.createEmpty()
-  const image16 = source16 ?? source32?.resize({ width: 16, height: 16 })
-  const image32 = source32 ?? source16?.resize({ width: 32, height: 32 })
-  if (image16 && !image16.isEmpty()) {
-    sized.addRepresentation({ scaleFactor: 1, width: 16, height: 16, buffer: image16.toPNG() })
+  for (const { scaleFactor, size, image } of sources) {
+    if (image && !image.isEmpty()) {
+      sized.addRepresentation({ scaleFactor, width: size, height: size, buffer: image.toPNG() })
+    }
   }
-  if (image32 && !image32.isEmpty()) {
-    sized.addRepresentation({
-      scaleFactor: 1.5,
-      width: 24,
-      height: 24,
-      buffer: image32.resize({ width: 24, height: 24 }).toPNG()
-    })
-    sized.addRepresentation({ scaleFactor: 2, width: 32, height: 32, buffer: image32.resize({ width: 32, height: 32 }).toPNG() })
+  if (!sized.isEmpty()) {
+    return sized
   }
-  return sized.isEmpty() ? (source32 ?? source16 ?? nativeImage.createEmpty()) : sized
+  return sources.find((source) => source.image && !source.image.isEmpty())?.image ?? nativeImage.createEmpty()
 }
 
 function statusLabel(status: TrayStatus): string {

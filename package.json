@@ -17,6 +17,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
+    "icons": "node scripts/build-icons.mjs A",
     "pack:win": "npm run build && electron-builder --win --x64",
     "dist": "npm run pack:win"
   },
@@ -27,6 +28,7 @@
     "qrcode": "^1.5.4"
   },
   "devDependencies": {
+    "@resvg/resvg-js": "^2.6.2",
     "@types/bcryptjs": "^2.4.6",
     "@types/node": "^22.10.2",
     "@types/qrcode": "^1.5.6",
@@ -58,6 +60,10 @@
       {
         "from": "resources/tray-16.png",
         "to": "tray-16.png"
+      },
+      {
+        "from": "resources/tray-24.png",
+        "to": "tray-24.png"
       },
       {
         "from": "resources/icon.ico",
