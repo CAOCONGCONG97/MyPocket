@@ -270,15 +270,34 @@ document.getElementById('restoreCloud')?.addEventListener('click', () => {
 })
 
 const haxunEnabled = document.getElementById('haxunEnabled') as HTMLInputElement
+const haxunTotpAccount = document.getElementById('haxunTotpAccount') as HTMLSelectElement
 const haxunAccount = document.getElementById('haxunAccount') as HTMLInputElement
 const haxunPassword = document.getElementById('haxunPassword') as HTMLInputElement
 const haxunPasswordConfirm = document.getElementById('haxunPasswordConfirm') as HTMLInputElement
 const haxunState = document.getElementById('haxunState') as HTMLElement
 const haxunMessage = document.getElementById('haxunMessage') as HTMLElement
 
+async function fillTotpAccountOptions(selectedId: string): Promise<void> {
+  const accounts = await window.authenticator.listAccounts()
+  haxunTotpAccount.innerHTML = ''
+  const auto = document.createElement('option')
+  auto.value = ''
+  auto.textContent = '默认账号（或唯一账号）'
+  haxunTotpAccount.appendChild(auto)
+  for (const account of accounts) {
+    const option = document.createElement('option')
+    option.value = account.id
+    const label = [account.issuer, account.label].filter((part) => part.trim()).join(' ') || '未命名账号'
+    option.textContent = account.isDefault ? `${label}（默认）` : label
+    haxunTotpAccount.appendChild(option)
+  }
+  haxunTotpAccount.value = accounts.some((account) => account.id === selectedId) ? selectedId : ''
+}
+
 async function loadHaxun(): Promise<void> {
   const state = await window.pocket.haxunRefresh()
   haxunEnabled.checked = state.enabled
+  await fillTotpAccountOptions(state.totpAccountId)
   if (document.activeElement !== haxunAccount) {
     haxunAccount.value = state.account
   }
@@ -298,6 +317,18 @@ haxunEnabled.addEventListener('change', () => {
       haxunState.textContent = phaseLabel(state.phase, state.enabled, state.saved)
     } catch (error) {
       haxunEnabled.checked = !haxunEnabled.checked
+      showHaxunError(error)
+    }
+  })()
+})
+
+haxunTotpAccount.addEventListener('change', () => {
+  void (async () => {
+    haxunMessage.textContent = ''
+    try {
+      const state = await window.pocket.haxunSetTotpAccount(haxunTotpAccount.value)
+      haxunState.textContent = phaseLabel(state.phase, state.enabled, state.saved)
+    } catch (error) {
       showHaxunError(error)
     }
   })()

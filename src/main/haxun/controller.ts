@@ -1,8 +1,7 @@
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync, existsSync, unlinkSync } from 'node:fs'
 import { join } from 'node:path'
 import { app, ipcMain } from 'electron'
-import workerSource from './worker.ps1?raw'
 import {
   HAXUN_AUTOFILL_PREF_FILE,
   HAXUN_CREDENTIAL_TARGET,
@@ -15,31 +14,32 @@ import {
 import {
   defaultClientTarget,
   encodeSaveInput,
-  workerArgs,
-  workerScriptText,
+  encodeTickInput,
+  helperArgs,
+  resolveHelperPath,
   type HaxunClientTarget,
-  type WorkerOp
-} from './worker-protocol'
+  type HelperOp
+} from './helper-protocol'
 
 export type HaxunAutofillState = {
   enabled: boolean
   saved: boolean
   account: string
   phase: FillPhase
+  totpAccountId: string
 }
+
+export type TotpCodeProvider = () => { code: string; accountId: string; name: string } | null
 
 export type HaxunAutofillOptions = {
   credentialTarget?: string
   client?: HaxunClientTarget
   intervalMs?: number
+  helperPath?: string
+  totpProvider?: TotpCodeProvider
 }
 
 type WorkerResult = { stdout: string; stderr: string }
-
-function powershellPath(): string {
-  const root = process.env.SystemRoot || 'C:\\Windows'
-  return join(root, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe')
-}
 
 const FILL_PHASES: readonly FillPhase[] = [
   'no-login',
@@ -49,6 +49,7 @@ const FILL_PHASES: readonly FillPhase[] = [
   'busy',
   'present',
   'filled',
+  'code-filled',
   'failed'
 ]
 
@@ -81,22 +82,38 @@ export class HaxunAutofillController {
   private enabled = false
   private saved = false
   private account = ''
+  private totpAccountId = ''
   private phase: FillPhase = 'no-login'
-  private watchChild: ChildProcessWithoutNullStreams | null = null
+  private tickTimer: NodeJS.Timeout | null = null
+  private ticking = false
   private stopping = false
-  private restartTimer: NodeJS.Timeout | null = null
   private readonly credentialTarget: string
   private readonly client: HaxunClientTarget
-  private readonly intervalMs: number | undefined
+  private readonly intervalMs: number
+  private readonly helperPathOverride: string | undefined
+  private totpProvider: TotpCodeProvider | null
 
   constructor(options: HaxunAutofillOptions = {}) {
     this.credentialTarget = options.credentialTarget ?? HAXUN_CREDENTIAL_TARGET
     this.client = options.client ?? defaultClientTarget(process.env.ProgramFiles)
-    this.intervalMs = options.intervalMs
+    this.intervalMs = options.intervalMs ?? 1500
+    this.helperPathOverride = options.helperPath
+    this.totpProvider = options.totpProvider ?? null
+  }
+
+  setTotpProvider(provider: TotpCodeProvider | null): void {
+    this.totpProvider = provider
+  }
+
+  selectedTotpAccountId(): string {
+    return this.totpAccountId
   }
 
   init(): void {
-    this.enabled = readAutofillPref(this.readPrefRaw())
+    const pref = readAutofillPref(this.readPrefRaw())
+    this.enabled = pref.enabled
+    this.totpAccountId = pref.totpAccountId
+    this.purgeLegacyWorkerScript()
     ipcMain.handle('haxun:state', () => this.state())
     ipcMain.handle('haxun:refresh', () => this.refresh())
     ipcMain.handle(
@@ -157,6 +174,11 @@ export class HaxunAutofillController {
       }
       return this.state()
     })
+    ipcMain.handle('haxun:setTotpAccount', (_event, accountId: string) => {
+      this.totpAccountId = typeof accountId === 'string' ? accountId : ''
+      this.writePref()
+      return this.state()
+    })
   }
 
   /** 只有用户在私人口袋里亲手开过才启动；凭据管理器里已有同名条目也不会自动打开 */
@@ -186,7 +208,8 @@ export class HaxunAutofillController {
       enabled: this.enabled,
       saved: this.saved,
       account: this.account,
-      phase: this.enabled ? this.phase : 'no-login'
+      phase: this.enabled ? this.phase : 'no-login',
+      totpAccountId: this.totpAccountId
     }
   }
 
@@ -205,14 +228,23 @@ export class HaxunAutofillController {
   private writePref(): void {
     const path = this.prefPath()
     mkdirSync(join(path, '..'), { recursive: true })
-    writeFileSync(path, serializeAutofillPref(this.enabled), 'utf8')
+    writeFileSync(
+      path,
+      serializeAutofillPref({ enabled: this.enabled, totpAccountId: this.totpAccountId }),
+      'utf8'
+    )
   }
 
-  private ensureScript(): string {
-    const path = join(app.getPath('userData'), 'haxun-autofill-worker.ps1')
-    mkdirSync(join(path, '..'), { recursive: true })
-    writeFileSync(path, workerScriptText(workerSource), 'utf8')
-    return path
+  /** 旧版会把可改的 ps1 写进 userData；内置助手启用后清掉它。 */
+  private purgeLegacyWorkerScript(): void {
+    try {
+      const legacy = join(app.getPath('userData'), 'haxun-autofill-worker.ps1')
+      if (existsSync(legacy)) {
+        unlinkSync(legacy)
+      }
+    } catch {
+      // ignore
+    }
   }
 
   private async refresh(): Promise<HaxunAutofillState> {
@@ -230,67 +262,62 @@ export class HaxunAutofillController {
       return
     }
     this.stopWatch()
-    const child = this.spawn('watch')
-    child.stdin.end()
-    this.watchChild = child
-    let buffer = ''
-    child.stdout.setEncoding('utf8')
-    child.stdout.on('data', (chunk: string) => {
-      buffer += chunk
-      const lines = buffer.split(/\r?\n/)
-      buffer = lines.pop() ?? ''
-      for (const line of lines) {
-        const parsed = parseJsonLine(line)
-        const phase = parsed?.phase
-        if (typeof phase === 'string' && isFillPhase(phase)) {
-          this.phase = phase
-        }
-      }
-    })
-    child.stderr.resume()
-    child.on('error', () => {
-      this.phase = 'failed'
-    })
-    child.on('exit', () => {
-      if (this.watchChild !== child) {
-        return
-      }
-      this.watchChild = null
-      if (this.enabled && !this.stopping) {
-        this.restartTimer = setTimeout(() => this.startWatch(), 2000)
-      }
-    })
+    const tick = () => {
+      void this.runTick()
+    }
+    tick()
+    this.tickTimer = setInterval(tick, this.intervalMs)
   }
 
   private stopWatch(): void {
-    if (this.restartTimer) {
-      clearTimeout(this.restartTimer)
-      this.restartTimer = null
-    }
-    const child = this.watchChild
-    this.watchChild = null
-    if (child && !child.killed) {
-      child.kill()
+    if (this.tickTimer) {
+      clearInterval(this.tickTimer)
+      this.tickTimer = null
     }
   }
 
-  private spawn(op: WorkerOp): ChildProcessWithoutNullStreams {
+  private async runTick(): Promise<void> {
+    if (this.ticking || this.stopping || !this.enabled) {
+      return
+    }
+    this.ticking = true
+    try {
+      const totp = this.totpProvider?.() ?? null
+      const stdin = encodeTickInput(totp?.code ?? null)
+      const parsed = parseJsonLine((await this.run('tick', stdin)).stdout)
+      const phase = parsed?.phase
+      if (typeof phase === 'string' && isFillPhase(phase)) {
+        this.phase = phase
+      }
+    } catch {
+      this.phase = 'failed'
+    } finally {
+      this.ticking = false
+    }
+  }
+
+  private helperPath(): string {
+    return resolveHelperPath(this.helperPathOverride)
+  }
+
+  private spawn(op: HelperOp): ChildProcessWithoutNullStreams {
     if (process.platform !== 'win32') {
       throw new Error('超拼 iOA 自动填写只在 Windows 上可用')
     }
-    return spawn(
-      powershellPath(),
-      workerArgs(this.ensureScript(), op, {
-        target: this.credentialTarget,
-        parentPid: process.pid,
-        client: this.client,
-        intervalMs: this.intervalMs
-      }),
-      { windowsHide: true, stdio: 'pipe' }
-    )
+    const path = this.helperPath()
+    if (!existsSync(path)) {
+      throw new Error('找不到内置填写助手，请重新安装私人口袋')
+    }
+    const { command, args } = helperArgs(path, op, {
+      target: this.credentialTarget,
+      parentPid: process.pid,
+      client: this.client,
+      intervalMs: this.intervalMs
+    })
+    return spawn(command, args, { windowsHide: true, stdio: 'pipe' })
   }
 
-  private run(op: Exclude<WorkerOp, 'watch'>, stdin?: string): Promise<WorkerResult> {
+  private run(op: Exclude<HelperOp, 'watch'>, stdin?: string): Promise<WorkerResult> {
     const child = this.spawn(op)
     return new Promise((resolve, reject) => {
       let stdout = ''

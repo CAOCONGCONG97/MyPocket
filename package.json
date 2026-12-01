@@ -1,6 +1,6 @@
 {
   "name": "mypocket",
-  "version": "0.1.36",
+  "version": "0.1.37",
   "description": "私人口袋：休息提醒、每日关机、认证器、密码库、备忘录、剪贴板与开发工具箱",
   "repository": {
     "type": "git",
@@ -14,14 +14,15 @@
     "dev": "electron-vite dev",
     "build": "electron-vite build",
     "preview": "electron-vite preview",
-    "test": "vitest run",
+    "build:haxun-helper": "node scripts/build-haxun-helper.mjs",
+    "test": "npm run build:haxun-helper && vitest run",
     "test:watch": "vitest",
     "e2e:notes": "npm run build && node scripts/e2e/notes-e2e.mjs",
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
     "icons": "node scripts/build-icons.mjs A",
-    "pack:win": "npm run build && electron-builder --win --x64",
+    "pack:win": "npm run build:haxun-helper && npm run build && electron-builder --win --x64",
     "e2e:overlay": "npm run build && node scripts/e2e/overlay-e2e.mjs",
-    "e2e:haxun": "node scripts/e2e/haxun-e2e.mjs",
+    "e2e:haxun": "npm run build:haxun-helper && node scripts/e2e/haxun-e2e.mjs",
     "dist": "npm run pack:win"
   },
   "dependencies": {
@@ -84,6 +85,10 @@
       {
         "from": "resources/icon.ico",
         "to": "icon.ico"
+      },
+      {
+        "from": "resources/haxun-fill/haxun-fill.exe",
+        "to": "haxun-fill/haxun-fill.exe"
       }
     ],
     "win": {

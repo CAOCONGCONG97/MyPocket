@@ -61,6 +61,29 @@ export class AuthenticatorController {
   }
 
   copyCodeToClipboard(accountId?: string): { ok: true; name: string; remainingSec: number } | { ok: false; message: string } {
+    const picked = this.pickCode(accountId)
+    if (!picked.ok) {
+      return picked
+    }
+    clipboard.writeText(picked.code)
+    this.armOwnedCode(picked.code)
+    return { ok: true, name: picked.name, remainingSec: picked.remainingSec }
+  }
+
+  /** 给 iOA 自动填写用：和托盘复制同一套「不足 5 秒滚下一周期」规则，但不写剪贴板。 */
+  peekCodeForAutofill(accountId?: string): { code: string; accountId: string; name: string } | null {
+    const picked = this.pickCode(accountId)
+    if (!picked.ok) {
+      return null
+    }
+    return { code: picked.code, accountId: picked.accountId, name: picked.name }
+  }
+
+  private pickCode(
+    accountId?: string
+  ):
+    | { ok: true; code: string; accountId: string; name: string; remainingSec: number }
+    | { ok: false; message: string } {
     if (!this.store) {
       return { ok: false, message: '认证器还没准备好' }
     }
@@ -77,9 +100,13 @@ export class AuthenticatorController {
       digits: account.digits,
       period: account.period
     })
-    clipboard.writeText(picked.code)
-    this.armOwnedCode(picked.code)
-    return { ok: true, name: accountName(account), remainingSec: picked.remainingSec }
+    return {
+      ok: true,
+      code: picked.code,
+      accountId: account.id,
+      name: accountName(account),
+      remainingSec: picked.remainingSec
+    }
   }
 
   ownsClipboardText(text: string): boolean {

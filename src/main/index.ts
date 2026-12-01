@@ -562,6 +562,10 @@ async function bootstrap(): Promise<void> {
     devbox?.open()
   })
   haxunAutofill = new HaxunAutofillController()
+  haxunAutofill.setTotpProvider(() => {
+    const preferred = haxunAutofill?.selectedTotpAccountId()
+    return authenticator?.peekCodeForAutofill(preferred || undefined) ?? null
+  })
   haxunAutofill.init()
   ipcMain.handle('settings:open-rest', () => {
     settingsWindow?.openRest()

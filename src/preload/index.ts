@@ -169,20 +169,41 @@ const api = {
   openNotes: (): Promise<void> => ipcRenderer.invoke('notes:open'),
   openClipboard: (): Promise<void> => ipcRenderer.invoke('clipboard:open'),
   openDevbox: (): Promise<void> => ipcRenderer.invoke('devbox:open'),
-  haxunState: (): Promise<{ enabled: boolean; saved: boolean; account: string; phase: FillPhase }> =>
-    ipcRenderer.invoke('haxun:state'),
-  haxunRefresh: (): Promise<{ enabled: boolean; saved: boolean; account: string; phase: FillPhase }> =>
-    ipcRenderer.invoke('haxun:refresh'),
+  haxunState: (): Promise<{
+    enabled: boolean
+    saved: boolean
+    account: string
+    phase: FillPhase
+    totpAccountId: string
+  }> => ipcRenderer.invoke('haxun:state'),
+  haxunRefresh: (): Promise<{
+    enabled: boolean
+    saved: boolean
+    account: string
+    phase: FillPhase
+    totpAccountId: string
+  }> => ipcRenderer.invoke('haxun:refresh'),
   haxunSave: (input: {
     account: string
     password: string
     confirm: string
-  }): Promise<{ enabled: boolean; saved: boolean; account: string; phase: FillPhase }> =>
+  }): Promise<{ enabled: boolean; saved: boolean; account: string; phase: FillPhase; totpAccountId: string }> =>
     ipcRenderer.invoke('haxun:save', input),
-  haxunForget: (): Promise<{ enabled: boolean; saved: boolean; account: string; phase: FillPhase }> =>
-    ipcRenderer.invoke('haxun:forget'),
-  haxunEnabled: (enabled: boolean): Promise<{ enabled: boolean; saved: boolean; account: string; phase: FillPhase }> =>
+  haxunForget: (): Promise<{
+    enabled: boolean
+    saved: boolean
+    account: string
+    phase: FillPhase
+    totpAccountId: string
+  }> => ipcRenderer.invoke('haxun:forget'),
+  haxunEnabled: (
+    enabled: boolean
+  ): Promise<{ enabled: boolean; saved: boolean; account: string; phase: FillPhase; totpAccountId: string }> =>
     ipcRenderer.invoke('haxun:enabled', enabled),
+  haxunSetTotpAccount: (
+    accountId: string
+  ): Promise<{ enabled: boolean; saved: boolean; account: string; phase: FillPhase; totpAccountId: string }> =>
+    ipcRenderer.invoke('haxun:setTotpAccount', accountId),
   onShowHaxun: (handler: () => void): (() => void) => {
     const listener = (): void => handler()
     ipcRenderer.on('settings:show-haxun', listener)

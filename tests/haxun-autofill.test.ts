@@ -12,18 +12,19 @@ const emptyForm: LoginSnapshot = {
   window: true,
   email: 'empty',
   password: 'empty',
+  code: 'missing',
   codeVisible: false
 }
 
 describe('haxun autofill', () => {
-  it('stores only the enabled switch', () => {
-    const raw = serializeAutofillPref(true)
+  it('stores the enabled switch and optional totp account id', () => {
+    const raw = serializeAutofillPref({ enabled: true, totpAccountId: 'acc-1' })
     const parsed = JSON.parse(raw) as Record<string, unknown>
-    expect(parsed).toEqual({ enabled: true })
-    expect(Object.keys(parsed)).toEqual(['enabled'])
-    expect(readAutofillPref(raw)).toBe(true)
-    expect(readAutofillPref('')).toBe(false)
-    expect(readAutofillPref('{')).toBe(false)
+    expect(parsed).toEqual({ enabled: true, totpAccountId: 'acc-1' })
+    expect(readAutofillPref(raw)).toEqual({ enabled: true, totpAccountId: 'acc-1' })
+    expect(readAutofillPref('{"enabled":true}')).toEqual({ enabled: true, totpAccountId: '' })
+    expect(readAutofillPref('')).toEqual({ enabled: false, totpAccountId: '' })
+    expect(readAutofillPref('{')).toEqual({ enabled: false, totpAccountId: '' })
   })
 
   it('accepts a company email and rejects a blank or spaced account', () => {
@@ -39,7 +40,7 @@ describe('haxun autofill', () => {
     expect(checkPassword('secret', 'secret', false)).toEqual({ ok: true, password: 'secret' })
   })
 
-  it('fills an empty login form and skips the dynamic code step', () => {
+  it('fills an empty login form and fills the dynamic code when available', () => {
     expect(planFill(emptyForm, true)).toEqual({
       action: 'fill',
       email: true,
@@ -57,9 +58,29 @@ describe('haxun autofill', () => {
       phase: 'present'
     })
     expect(
-      planFill({ window: true, email: 'missing', password: 'missing', codeVisible: true }, true)
+      planFill(
+        { window: true, email: 'missing', password: 'missing', code: 'empty', codeVisible: true },
+        true,
+        true
+      )
+    ).toEqual({ action: 'fill-code', phase: 'code-filled' })
+    expect(
+      planFill(
+        { window: true, email: 'missing', password: 'missing', code: 'empty', codeVisible: true },
+        true,
+        false
+      )
     ).toEqual({ action: 'wait', phase: 'mfa' })
-    expect(planFill({ window: false, email: 'missing', password: 'missing', codeVisible: false }, true)).toEqual({
+    expect(
+      planFill(
+        { window: true, email: 'missing', password: 'missing', code: 'filled', codeVisible: true },
+        true,
+        true
+      )
+    ).toEqual({ action: 'wait', phase: 'mfa' })
+    expect(
+      planFill({ window: false, email: 'missing', password: 'missing', code: 'missing', codeVisible: false }, true)
+    ).toEqual({
       action: 'wait',
       phase: 'no-client'
     })

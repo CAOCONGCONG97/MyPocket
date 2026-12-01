@@ -107,7 +107,7 @@
         <header class="hero">
           <h1>超拼 iOA</h1>
           <p class="hint">
-            私人口袋开着时，超拼 iOA 的登录框出现后会填入公司邮箱和账号密码。动态验证码仍要自己输入，也不会替你点击登录。只填写装在 Program Files\HaxunVPN 里的超拼 iOA 窗口，同名的其它程序不会收到密码。邮箱和密码只保存在 Windows 凭据管理器，不进密码库，所以密码库锁着时也会填写。
+            私人口袋开着时，超拼 iOA 的登录框出现后会填入公司邮箱、账号密码，以及认证器里的动态验证码。不会替你点击登录。只填写装在 Program Files\HaxunVPN 里的超拼 iOA 窗口，同名的其它程序不会收到密码。邮箱和密码只保存在 Windows 凭据管理器，不进密码库，所以密码库锁着时也会填写。填写由安装目录里的内置助手完成，不再往用户目录写脚本。
           </p>
         </header>
         <div class="switch-row">
@@ -119,6 +119,10 @@
             <input id="haxunEnabled" type="checkbox" />
             <span class="track"></span>
           </label>
+        </div>
+        <div class="field">
+          <label for="haxunTotpAccount">动态验证码账号</label>
+          <select id="haxunTotpAccount"></select>
         </div>
         <div class="field">
           <label for="haxunAccount">公司邮箱</label>

@@ -1,8 +1,8 @@
 // 超拼 iOA 自动填写端到端检查：node scripts/e2e/haxun-e2e.mjs
-// 用 Electron 仿一个登录窗口和一个标题不同的仿冒窗口，跑真实的 worker.ps1。
+// 用 Electron 仿一个登录窗口和一个标题不同的仿冒窗口，跑真实的 haxun-fill.exe。
 // 只用临时凭据条目和假账号，结束时删除；会在屏幕角落短暂出现两个小窗口。
 import { spawn, spawnSync } from 'node:child_process'
-import { mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync, copyFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -12,13 +12,18 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '../..')
 const require = createRequire(import.meta.url)
 const electronPath = require('electron')
 const work = mkdtempSync(join(tmpdir(), 'mypocket-haxun-e2e-'))
-const script = join(work, 'worker.ps1')
-writeFileSync(script, '\uFEFF' + readFileSync(join(root, 'src/main/haxun/worker.ps1'), 'utf8'), 'utf8')
+const helperSrc = join(root, 'resources/haxun-fill/haxun-fill.exe')
+const helper = join(work, 'haxun-fill.exe')
+if (!existsSync(helperSrc)) {
+  console.error('missing helper; run npm run build:haxun-helper first')
+  process.exit(1)
+}
+copyFileSync(helperSrc, helper)
 const target = `MyPocket/ioa-e2e-${process.pid}`
 const account = 'e2e@example.com'
 const password = 'Fake-Only-123'
+const totp = '424242'
 const title = '超拼iOA零信任'
-const powershell = join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe')
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
 const results = []
@@ -27,19 +32,25 @@ const check = (name, ok, detail) => {
   console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${ok ? '' : ` — ${JSON.stringify(detail)}`}`)
 }
 
-const base = (op, parentPid = process.pid) => ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', script, '-Op', op, '-Target', target, '-ParentPid', String(parentPid)]
-const runOnce = (op, input = '') => spawnSync(powershell, base(op), { input, encoding: 'utf8', windowsHide: true })
+const runOnce = (op, input = '', extra = []) =>
+  spawnSync(helper, ['-Op', op, '-Target', target, ...extra], {
+    input,
+    encoding: 'utf8',
+    windowsHide: true
+  })
 
-function startClient() {
+function startClient(withCode = false) {
   const statePath = join(work, `client-${Date.now()}.json`)
   const mainJs = join(work, `client-${Date.now()}.cjs`)
+  const inputs = withCode
+    ? `<input aria-label="动态验证码" type="text">`
+    : `<input aria-label="公司邮箱" type="email"><input aria-label="账号密码" type="password">`
   const page = (pageTitle) =>
     'data:text/html;charset=utf-8,' +
-    encodeURIComponent(`<title>${pageTitle}</title><input aria-label="公司邮箱" type="email"><input aria-label="账号密码" type="password">`)
+    encodeURIComponent(`<title>${pageTitle}</title>${inputs}`)
   writeFileSync(
     mainJs,
     `const { app, BrowserWindow } = require('electron')
-// 超拼 iOA 用 WebView2，默认就有 UIA；Electron 要显式打开
 app.commandLine.appendSwitch('enable-features', 'UiaProvider')
 app.commandLine.appendSwitch('force-renderer-accessibility')
 const { writeFileSync } = require('fs')
@@ -80,7 +91,21 @@ app.whenReady().then(async () => {
 }
 
 function watch(extra, parentPid = process.pid) {
-  const child = spawn(powershell, [...base('watch', parentPid), ...extra, '-IntervalMs', '500'], { windowsHide: true })
+  const child = spawn(
+    helper,
+    [
+      '-Op',
+      'watch',
+      '-Target',
+      target,
+      '-ParentPid',
+      String(parentPid),
+      '-IntervalMs',
+      '500',
+      ...extra
+    ],
+    { windowsHide: true }
+  )
   const phases = []
   let out = ''
   child.stdout.setEncoding('utf8')
@@ -109,39 +134,105 @@ async function waitFor(fn, ms) {
 
 let client
 try {
+  check('helper binary exists in resources', existsSync(helperSrc), helperSrc)
+
   const save = runOnce('save', `${account}\n${Buffer.from(password, 'utf8').toString('base64')}\n`)
   check('save stores the login', save.status === 0, save.stderr)
   const query = runOnce('query')
-  check('query reports the account without the password', /"saved":true/.test(query.stdout) && query.stdout.includes(account) && !query.stdout.includes(password), query.stdout)
+  check(
+    'query reports the account without the password',
+    /"saved":true/.test(query.stdout) && query.stdout.includes(account) && !query.stdout.includes(password),
+    query.stdout
+  )
 
-  client = startClient()
+  client = startClient(false)
   await client.state()
 
-  const wrongPath = watch(['-ClientPath', 'C:\\Program Files\\HaxunVPN\\haxun-ui.exe', '-WindowClass', 'Chrome_WidgetWin_1', '-WindowTitle', title])
+  const wrongPath = watch([
+    '-ClientPath',
+    'C:\\Program Files\\HaxunVPN\\haxun-ui.exe',
+    '-WindowClass',
+    'Chrome_WidgetWin_1',
+    '-WindowTitle',
+    title
+  ])
   await sleep(4000)
   wrongPath.child.kill()
   let state = await client.state()
-  check('a same-titled window from another executable is not filled', state.real.every((v) => v === '') && wrongPath.phases.includes('no-client'), { state, phases: wrongPath.phases })
+  check(
+    'a same-titled window from another executable is not filled',
+    state.real.every((v) => v === '') && wrongPath.phases.includes('no-client'),
+    { state, phases: wrongPath.phases }
+  )
 
-  const wrongTitle = watch(['-ClientPath', electronPath, '-WindowClass', 'Chrome_WidgetWin_1', '-WindowTitle', '别的窗口'])
+  const wrongTitle = watch([
+    '-ClientPath',
+    electronPath,
+    '-WindowClass',
+    'Chrome_WidgetWin_1',
+    '-WindowTitle',
+    '别的窗口'
+  ])
   await sleep(4000)
   wrongTitle.child.kill()
   state = await client.state()
-  check('a window with a different title is not filled', state.real.every((v) => v === '') && state.fake.every((v) => v === ''), state)
+  check(
+    'a window with a different title is not filled',
+    state.real.every((v) => v === '') && state.fake.every((v) => v === ''),
+    state
+  )
 
-  const good = watch(['-ClientPath', electronPath, '-WindowClass', 'Chrome_WidgetWin_1', '-WindowTitle', title])
+  const good = watch([
+    '-ClientPath',
+    electronPath,
+    '-WindowClass',
+    'Chrome_WidgetWin_1',
+    '-WindowTitle',
+    title
+  ])
   const filled = await waitFor(() => good.phases.includes('filled'), 20000)
   await sleep(800)
   state = await client.state()
-  check('the matching login window gets the email and password', filled && state.real[0] === account && state.real[1] === password, { phases: good.phases, state, err: good.errors().slice(0, 600) })
+  check(
+    'the matching login window gets the email and password',
+    filled && state.real[0] === account && state.real[1] === password,
+    { phases: good.phases, state, err: good.errors().slice(0, 600) }
+  )
   check('the look-alike window stays empty', state.fake.every((v) => v === ''), state)
   await sleep(1500)
-  check('a filled form is left alone afterwards', good.phases.at(-1) === 'present' || good.phases.at(-1) === 'filled', good.phases)
-  check('worker output never contains the password', !good.output().includes(password), 'leaked')
+  check(
+    'a filled form is left alone afterwards',
+    good.phases.at(-1) === 'present' || good.phases.at(-1) === 'filled',
+    good.phases
+  )
+  check('helper output never contains the password', !good.output().includes(password), 'leaked')
   good.child.kill()
+  client.child.kill()
+
+  client = startClient(true)
+  await client.state()
+  const codeTick = runOnce(
+    'tick',
+    `${totp}\n`,
+    ['-ClientPath', electronPath, '-WindowClass', 'Chrome_WidgetWin_1', '-WindowTitle', title]
+  )
+  const codeOk = await waitFor(async () => {
+    const current = await client.state()
+    return current?.real?.[0] === totp
+  }, 8000)
+  state = await client.state()
+  check(
+    'the MFA page gets the totp code and does not need a click',
+    codeTick.status === 0 && /code-filled/.test(codeTick.stdout) && codeOk && state.fake.every((v) => v === ''),
+    { stdout: codeTick.stdout, stderr: codeTick.stderr, state }
+  )
+  check('totp is not echoed in helper output', !codeTick.stdout.includes(totp), codeTick.stdout)
 
   const parent = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 1500)'])
-  const orphan = watch(['-ClientPath', electronPath, '-WindowClass', 'Chrome_WidgetWin_1', '-WindowTitle', '别的窗口'], parent.pid)
+  const orphan = watch(
+    ['-ClientPath', electronPath, '-WindowClass', 'Chrome_WidgetWin_1', '-WindowTitle', '别的窗口'],
+    parent.pid
+  )
   const exited = await new Promise((resolve) => {
     const timer = setTimeout(() => resolve(false), 15000)
     orphan.child.on('exit', () => {
