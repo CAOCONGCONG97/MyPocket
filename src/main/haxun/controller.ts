@@ -12,12 +12,26 @@ import {
   serializeAutofillPref,
   type FillPhase
 } from '../../shared/haxun-autofill'
+import {
+  defaultClientTarget,
+  encodeSaveInput,
+  workerArgs,
+  workerScriptText,
+  type HaxunClientTarget,
+  type WorkerOp
+} from './worker-protocol'
 
 export type HaxunAutofillState = {
   enabled: boolean
   saved: boolean
   account: string
   phase: FillPhase
+}
+
+export type HaxunAutofillOptions = {
+  credentialTarget?: string
+  client?: HaxunClientTarget
+  intervalMs?: number
 }
 
 type WorkerResult = { stdout: string; stderr: string }
@@ -71,31 +85,35 @@ export class HaxunAutofillController {
   private watchChild: ChildProcessWithoutNullStreams | null = null
   private stopping = false
   private restartTimer: NodeJS.Timeout | null = null
+  private readonly credentialTarget: string
+  private readonly client: HaxunClientTarget
+  private readonly intervalMs: number | undefined
+
+  constructor(options: HaxunAutofillOptions = {}) {
+    this.credentialTarget = options.credentialTarget ?? HAXUN_CREDENTIAL_TARGET
+    this.client = options.client ?? defaultClientTarget(process.env.ProgramFiles)
+    this.intervalMs = options.intervalMs
+  }
 
   init(): void {
     this.enabled = readAutofillPref(this.readPrefRaw())
-    this.ensureScript()
     ipcMain.handle('haxun:state', () => this.state())
     ipcMain.handle('haxun:refresh', () => this.refresh())
     ipcMain.handle(
       'haxun:save',
       async (_event, input: { account?: string; password?: string; confirm?: string }) => {
-        const account = checkAccount(input.account ?? '')
+        const account = checkAccount(input?.account ?? '')
         if (!account.ok) {
           throw new Error(account.message)
         }
         const current = await this.refresh()
-        const password = checkPassword(input.password ?? '', input.confirm ?? '', current.saved)
+        const password = checkPassword(input?.password ?? '', input?.confirm ?? '', current.saved)
         if (!password.ok) {
           throw new Error(password.message)
         }
         this.stopWatch()
         try {
-          await this.run('save', {
-            account: account.account,
-            password: password.password ?? '',
-            keepPassword: password.password === null
-          })
+          await this.run('save', encodeSaveInput(account.account, password.password))
         } catch (error) {
           if (this.enabled) {
             this.startWatch()
@@ -141,17 +159,13 @@ export class HaxunAutofillController {
     })
   }
 
+  /** 只有用户在私人口袋里亲手开过才启动；凭据管理器里已有同名条目也不会自动打开 */
   startIfEnabled(): void {
-    const prefMissing = this.readPrefRaw() === null
-    if (!prefMissing && !this.enabled) {
+    if (!this.enabled) {
       return
     }
     void this.refresh()
       .then((state) => {
-        if (prefMissing && state.saved) {
-          this.enabled = true
-          this.writePref()
-        }
         if (state.saved && this.enabled) {
           this.phase = 'no-client'
           this.startWatch()
@@ -197,7 +211,7 @@ export class HaxunAutofillController {
   private ensureScript(): string {
     const path = join(app.getPath('userData'), 'haxun-autofill-worker.ps1')
     mkdirSync(join(path, '..'), { recursive: true })
-    writeFileSync(path, workerSource, 'utf8')
+    writeFileSync(path, workerScriptText(workerSource), 'utf8')
     return path
   }
 
@@ -217,6 +231,7 @@ export class HaxunAutofillController {
     }
     this.stopWatch()
     const child = this.spawn('watch')
+    child.stdin.end()
     this.watchChild = child
     let buffer = ''
     child.stdout.setEncoding('utf8')
@@ -231,6 +246,10 @@ export class HaxunAutofillController {
           this.phase = phase
         }
       }
+    })
+    child.stderr.resume()
+    child.on('error', () => {
+      this.phase = 'failed'
     })
     child.on('exit', () => {
       if (this.watchChild !== child) {
@@ -255,29 +274,23 @@ export class HaxunAutofillController {
     }
   }
 
-  private spawn(op: 'query' | 'save' | 'forget' | 'watch'): ChildProcessWithoutNullStreams {
+  private spawn(op: WorkerOp): ChildProcessWithoutNullStreams {
     if (process.platform !== 'win32') {
       throw new Error('超拼 iOA 自动填写只在 Windows 上可用')
     }
     return spawn(
       powershellPath(),
-      [
-        '-NoProfile',
-        '-NonInteractive',
-        '-ExecutionPolicy',
-        'Bypass',
-        '-File',
-        this.ensureScript(),
-        '-Op',
-        op,
-        '-Target',
-        HAXUN_CREDENTIAL_TARGET
-      ],
+      workerArgs(this.ensureScript(), op, {
+        target: this.credentialTarget,
+        parentPid: process.pid,
+        client: this.client,
+        intervalMs: this.intervalMs
+      }),
       { windowsHide: true, stdio: 'pipe' }
     )
   }
 
-  private run(op: 'query' | 'save' | 'forget', body?: Record<string, unknown>): Promise<WorkerResult> {
+  private run(op: Exclude<WorkerOp, 'watch'>, stdin?: string): Promise<WorkerResult> {
     const child = this.spawn(op)
     return new Promise((resolve, reject) => {
       let stdout = ''
@@ -298,8 +311,8 @@ export class HaxunAutofillController {
         }
         reject(workerError(stderr))
       })
-      if (body) {
-        child.stdin.write(JSON.stringify(body), 'utf8')
+      if (stdin) {
+        child.stdin.write(stdin, 'utf8')
       }
       child.stdin.end()
     })

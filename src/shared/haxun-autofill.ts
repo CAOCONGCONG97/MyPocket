@@ -88,9 +88,9 @@ export function planFill(snapshot: LoginSnapshot, hasLogin: boolean): FillPlan {
   return { action: 'fill', email, password, phase: 'filled' }
 }
 
-export function phaseLabel(phase: FillPhase, enabled: boolean): string {
+export function phaseLabel(phase: FillPhase, enabled: boolean, saved = false): string {
   if (!enabled) {
-    return '自动填写已关闭'
+    return saved ? '自动填写已关闭。登录信息仍留在凭据管理器里' : '自动填写已关闭'
   }
   switch (phase) {
     case 'no-login':

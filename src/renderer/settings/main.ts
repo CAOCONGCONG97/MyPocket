@@ -1,3 +1,4 @@
+import { phaseLabel } from '../../shared/haxun-autofill'
 const form = document.getElementById('form') as HTMLFormElement
 const modeFixed = document.getElementById('modeFixed') as HTMLInputElement
 const modeCumulative = document.getElementById('modeCumulative') as HTMLInputElement
@@ -275,36 +276,13 @@ const haxunPasswordConfirm = document.getElementById('haxunPasswordConfirm') as 
 const haxunState = document.getElementById('haxunState') as HTMLElement
 const haxunMessage = document.getElementById('haxunMessage') as HTMLElement
 
-function haxunPhaseText(phase: string, enabled: boolean, saved: boolean): string {
-  if (!enabled) {
-    return saved ? '自动填写已关闭。登录信息仍留在凭据管理器里' : '自动填写已关闭'
-  }
-  switch (phase) {
-    case 'no-login':
-      return '还没有保存公司邮箱和账号密码'
-    case 'mfa':
-      return '请手动输入 6 位动态验证码，再点击登录'
-    case 'filled':
-    case 'present':
-      return '已填入公司邮箱和账号密码。请输入动态验证码后点击登录'
-    case 'failed':
-      return '登录框已出现，但没有写进去，会继续重试'
-    case 'busy':
-      return '登录框正在验证，稍后再填写'
-    case 'no-form':
-      return '自动填写已开启。当前不是登录页'
-    default:
-      return '自动填写已开启。打开超拼 iOA 后，登录框出现时会填写'
-  }
-}
-
 async function loadHaxun(): Promise<void> {
   const state = await window.pocket.haxunRefresh()
   haxunEnabled.checked = state.enabled
   if (document.activeElement !== haxunAccount) {
     haxunAccount.value = state.account
   }
-  haxunState.textContent = haxunPhaseText(state.phase, state.enabled, state.saved)
+  haxunState.textContent = phaseLabel(state.phase, state.enabled, state.saved)
 }
 
 function showHaxunError(error: unknown): void {
@@ -317,7 +295,7 @@ haxunEnabled.addEventListener('change', () => {
     haxunMessage.textContent = ''
     try {
       const state = await window.pocket.haxunEnabled(haxunEnabled.checked)
-      haxunState.textContent = haxunPhaseText(state.phase, state.enabled, state.saved)
+      haxunState.textContent = phaseLabel(state.phase, state.enabled, state.saved)
     } catch (error) {
       haxunEnabled.checked = !haxunEnabled.checked
       showHaxunError(error)
@@ -337,7 +315,7 @@ document.getElementById('saveHaxun')?.addEventListener('click', () => {
       haxunPassword.value = ''
       haxunPasswordConfirm.value = ''
       haxunEnabled.checked = state.enabled
-      haxunState.textContent = haxunPhaseText(state.phase, state.enabled, state.saved)
+      haxunState.textContent = phaseLabel(state.phase, state.enabled, state.saved)
       haxunMessage.className = 'ok'
       haxunMessage.textContent = '已保存'
     } catch (error) {
@@ -358,7 +336,7 @@ document.getElementById('forgetHaxun')?.addEventListener('click', () => {
       haxunPassword.value = ''
       haxunPasswordConfirm.value = ''
       haxunEnabled.checked = state.enabled
-      haxunState.textContent = haxunPhaseText(state.phase, state.enabled, state.saved)
+      haxunState.textContent = phaseLabel(state.phase, state.enabled, state.saved)
       haxunMessage.className = 'ok'
       haxunMessage.textContent = '已删除'
     } catch (error) {
@@ -378,7 +356,7 @@ window.setInterval(() => {
   void refreshHome()
   if (!haxunView.hidden) {
     void window.pocket.haxunState().then((state) => {
-      haxunState.textContent = haxunPhaseText(state.phase, state.enabled, state.saved)
+      haxunState.textContent = phaseLabel(state.phase, state.enabled, state.saved)
     })
   }
 }, 1000)
