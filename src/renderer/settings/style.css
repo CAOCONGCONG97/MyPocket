@@ -84,6 +84,159 @@ form {
   color: var(--muted);
 }
 
+.home-clock {
+  margin-top: 18px;
+  padding: 16px 16px 14px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: linear-gradient(180deg, #f8fafc 0%, #eef3f7 100%);
+  box-shadow: var(--shadow);
+}
+
+.home-clock-time {
+  font-size: 42px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 1;
+  color: #243140;
+  font-variant-numeric: tabular-nums;
+}
+
+.home-clock-date {
+  margin-top: 8px;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.home-widgets {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.home-widget {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  min-height: 148px;
+  margin: 0;
+  padding: 14px;
+  text-align: left;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  box-shadow: var(--shadow);
+  color: inherit;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+button.home-widget:hover {
+  border-color: #b7c6d4;
+  background: #f4f7fa;
+}
+
+.home-widget-kicker {
+  font-size: 12px;
+  font-weight: 650;
+  color: #3e5c76;
+}
+
+.home-widget-value {
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: #243140;
+}
+
+.home-widget-hint {
+  margin-top: auto;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.home-calendar-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+}
+
+.home-calendar-day {
+  font-size: 34px;
+  font-weight: 700;
+  line-height: 1;
+  color: #243140;
+}
+
+.home-calendar-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.home-calendar-weekdays,
+.home-calendar-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  width: 100%;
+  gap: 2px;
+}
+
+.home-calendar-weekdays {
+  margin-top: 8px;
+  font-size: 11px;
+  color: #8a98a8;
+  text-align: center;
+}
+
+.home-calendar-grid span {
+  display: grid;
+  place-items: center;
+  height: 20px;
+  border-radius: 6px;
+  font-size: 11px;
+  color: #66788a;
+}
+
+.home-calendar-grid span.in-month {
+  color: #243140;
+}
+
+.home-calendar-grid span.is-today {
+  background: #3e5c76;
+  color: #fff;
+  font-weight: 700;
+}
+
+.countdown-form {
+  min-width: min(360px, 86vw);
+  padding: 16px;
+  border: none;
+  border-radius: 14px;
+  background: #f8fafc;
+}
+
+.countdown-form h2 {
+  margin: 0 0 12px;
+  font-size: 16px;
+}
+
+#countdownDialog {
+  border: 1px solid #d5dde6;
+  border-radius: 14px;
+  padding: 0;
+  background: transparent;
+}
+
+#countdownDialog::backdrop {
+  background: rgba(36, 49, 64, 0.28);
+}
+
 .home-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;

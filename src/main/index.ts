@@ -28,6 +28,7 @@ import {
 } from '../shared/cloud-backup'
 import { migrateFromLegacyInstall, prepareLegacyProfile } from './legacy-migrate'
 import { HaxunAutofillController } from './haxun/controller'
+import { HomeWidgetsStore } from './home-widgets-store'
 
 let engineHost: EngineHost | null = null
 let shutdownScheduler: ShutdownScheduler | null = null
@@ -43,6 +44,7 @@ let notes: NotesController | null = null
 let clipboardHistory: ClipboardHistoryController | null = null
 let devbox: DevboxController | null = null
 let cloudConfig: CloudConfigStore | null = null
+let homeWidgets: HomeWidgetsStore | null = null
 let tray: AppTrayController | null = null
 let haxunAutofill: HaxunAutofillController | null = null
 let quitting = false
@@ -94,6 +96,14 @@ function registerIpc(): void {
     }
     await restoreCloudBackup()
     return { ok: true }
+  })
+
+  ipcMain.handle('homeWidgets:get', () => homeWidgets?.get() ?? { countdown: { title: '距离下班还有', targetIso: '' } })
+  ipcMain.handle('homeWidgets:saveCountdown', (_event, input: { title?: string; targetIso?: string }) => {
+    if (!homeWidgets) {
+      throw new Error('首页组件尚未初始化')
+    }
+    return homeWidgets.saveCountdown(input)
   })
 
   ipcMain.handle('pocket:summary', () => ({
@@ -465,7 +475,7 @@ function startRuntime(settings: AppSettings): void {
         } catch (error) {
           dialog.showMessageBox({
             type: 'warning',
-            title: '安全中心',
+            title: '安全助手',
             message: error instanceof Error ? error.message : '无法开始填写'
           })
         }
@@ -527,6 +537,7 @@ async function bootstrap(): Promise<void> {
   await app.whenReady()
   migrateFromLegacyInstall()
   cloudConfig = new CloudConfigStore()
+  homeWidgets = new HomeWidgetsStore()
   registerIpc()
 
   // 认证器 IPC 尽早挂上，首次设密引导阶段也可从托盘外调用（托盘在 startRuntime 后才有）

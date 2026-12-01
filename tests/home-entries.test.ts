@@ -22,7 +22,7 @@ describe('pocket home entries', () => {
     for (const id of cards) {
       expect(script).toContain(`getElementById('${id}')`)
     }
-    expect(html).toContain('<strong>安全中心</strong>')
+    expect(html).toContain('<strong>安全助手</strong>')
     expect(html).toContain('<strong>备份</strong>')
     expect(html).not.toContain('<strong>超拼 iOA</strong>')
     expect(html).not.toContain('class="home-actions"')

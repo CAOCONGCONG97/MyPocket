@@ -250,7 +250,7 @@ export class HaxunAutofillController {
       throw new Error('请先保存公司邮箱和账号密码')
     }
     if (process.platform !== 'win32') {
-      throw new Error('安全中心填写只在 Windows 上可用')
+      throw new Error('安全助手填写只在 Windows 上可用')
     }
     this.beginScanWindow()
     return this.state()
@@ -333,7 +333,7 @@ export class HaxunAutofillController {
     this.stopScan()
     this.scanEndsAt = Date.now() + this.scanWindowMs
     this.phase = 'no-client'
-    this.notify('私人口袋', `开始填写安全中心（约 ${Math.round(this.scanWindowMs / 1000)} 秒）`)
+    this.notify('私人口袋', `开始填写安全助手（约 ${Math.round(this.scanWindowMs / 1000)} 秒）`)
     const tick = () => {
       void this.runTick()
     }
@@ -344,7 +344,7 @@ export class HaxunAutofillController {
       if (this.enabled && this.saved) {
         this.phase = 'armed-idle'
       }
-      this.notify('私人口袋', '安全中心限时填写已结束')
+      this.notify('私人口袋', '安全助手限时填写已结束')
     }, this.scanWindowMs)
   }
 
@@ -433,7 +433,7 @@ export class HaxunAutofillController {
 
   private spawn(op: HelperOp): ChildProcessWithoutNullStreams {
     if (process.platform !== 'win32') {
-      throw new Error('安全中心填写只在 Windows 上可用')
+      throw new Error('安全助手填写只在 Windows 上可用')
     }
     const path = this.helperPath()
     if (!existsSync(path)) {

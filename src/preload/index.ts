@@ -274,6 +274,13 @@ const api = {
   },
   openRestSettings: (): Promise<void> => ipcRenderer.invoke('settings:open-rest'),
   pocketSummary: (): Promise<{ restLabel: string; vaultUnlocked: boolean }> => ipcRenderer.invoke('pocket:summary'),
+  homeWidgetsGet: (): Promise<{ countdown: { title: string; targetIso: string } }> =>
+    ipcRenderer.invoke('homeWidgets:get'),
+  homeWidgetsSaveCountdown: (input: {
+    title: string
+    targetIso: string
+  }): Promise<{ countdown: { title: string; targetIso: string } }> =>
+    ipcRenderer.invoke('homeWidgets:saveCountdown', input),
   cloudGet: (): Promise<{ serverUrl: string; hasToken: boolean; hasBackupPassword: boolean }> =>
     ipcRenderer.invoke('cloud:get'),
   cloudSave: (input: {

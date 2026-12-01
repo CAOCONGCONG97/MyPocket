@@ -4,6 +4,14 @@ import {
   formatHotkeyLabel,
   phaseLabel
 } from '../../shared/haxun-autofill'
+import {
+  buildMonthGrid,
+  formatClockDate,
+  formatClockTime,
+  formatCountdownRemaining,
+  toLunar,
+  type CountdownConfig
+} from '../../shared/home-widgets'
 const form = document.getElementById('form') as HTMLFormElement
 const modeFixed = document.getElementById('modeFixed') as HTMLInputElement
 const modeCumulative = document.getElementById('modeCumulative') as HTMLInputElement
@@ -193,6 +201,52 @@ document.getElementById('openDevbox')?.addEventListener('click', () => {
 document.getElementById('openClipboard')?.addEventListener('click', () => {
   openInside('clipboard')
 })
+
+const homeClockTime = document.getElementById('homeClockTime') as HTMLElement
+const homeClockDate = document.getElementById('homeClockDate') as HTMLElement
+const countdownTitle = document.getElementById('countdownTitle') as HTMLElement
+const countdownValue = document.getElementById('countdownValue') as HTMLElement
+const calendarDay = document.getElementById('calendarDay') as HTMLElement
+const calendarMonthLabel = document.getElementById('calendarMonthLabel') as HTMLElement
+const calendarLunar = document.getElementById('calendarLunar') as HTMLElement
+const calendarGrid = document.getElementById('calendarGrid') as HTMLElement
+const countdownDialog = document.getElementById('countdownDialog') as HTMLDialogElement
+const countdownTitleInput = document.getElementById('countdownTitleInput') as HTMLInputElement
+const countdownTargetInput = document.getElementById('countdownTargetInput') as HTMLInputElement
+
+let countdownConfig: CountdownConfig = {
+  title: '距离下班还有',
+  targetIso: ''
+}
+
+function renderCalendar(now = new Date()): void {
+  calendarDay.textContent = String(now.getDate())
+  calendarMonthLabel.textContent = `${now.getMonth() + 1}月`
+  calendarLunar.textContent = toLunar(now)?.label ?? '农历'
+  const { cells } = buildMonthGrid(now)
+  calendarGrid.innerHTML = ''
+  for (const cell of cells) {
+    const span = document.createElement('span')
+    span.textContent = String(cell.day)
+    if (cell.inMonth) span.classList.add('in-month')
+    if (cell.isToday) span.classList.add('is-today')
+    calendarGrid.appendChild(span)
+  }
+}
+
+function renderHomeClock(now = new Date()): void {
+  homeClockTime.textContent = formatClockTime(now)
+  homeClockDate.textContent = formatClockDate(now)
+  countdownTitle.textContent = countdownConfig.title
+  countdownValue.textContent = formatCountdownRemaining(countdownConfig.targetIso, now)
+  renderCalendar(now)
+}
+
+async function loadHomeWidgets(): Promise<void> {
+  const state = await window.pocket.homeWidgetsGet()
+  countdownConfig = state.countdown
+  renderHomeClock()
+}
 
 async function refreshHome(): Promise<void> {
   const summary = await window.pocket.pocketSummary()
@@ -458,10 +512,35 @@ window.pocket.onShowHaxun(() => {
   showHaxun()
 })
 
+document.getElementById('countdownCard')?.addEventListener('click', () => {
+  countdownTitleInput.value = countdownConfig.title
+  countdownTargetInput.value = countdownConfig.targetIso
+  countdownDialog.showModal()
+})
+
+document.getElementById('countdownCancel')?.addEventListener('click', () => {
+  countdownDialog.close()
+})
+
+document.getElementById('countdownForm')?.addEventListener('submit', (event) => {
+  event.preventDefault()
+  void (async () => {
+    const state = await window.pocket.homeWidgetsSaveCountdown({
+      title: countdownTitleInput.value,
+      targetIso: countdownTargetInput.value
+    })
+    countdownConfig = state.countdown
+    renderHomeClock()
+    countdownDialog.close()
+  })()
+})
+
 void load()
 void loadCloud()
+void loadHomeWidgets()
 void refreshHome()
 window.setInterval(() => {
+  renderHomeClock()
   void refreshHome()
   if (!haxunView.hidden) {
     void window.pocket.haxunState().then((state) => {

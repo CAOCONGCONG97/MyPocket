@@ -179,11 +179,11 @@ export class AppTrayController {
           click: () => this.actions.openDevbox()
         },
         {
-          label: '安全中心…',
+          label: '安全助手…',
           click: () => this.actions.openHaxun()
         },
         {
-          label: `填写安全中心（${this.actions.haxunHotkeyLabel()}，约30秒）`,
+          label: `填写安全助手（${this.actions.haxunHotkeyLabel()}，约30秒）`,
           click: () => this.actions.fillHaxun()
         },
         {

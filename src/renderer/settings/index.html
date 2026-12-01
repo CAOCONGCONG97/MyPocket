@@ -19,7 +19,48 @@
             <p class="status-line" id="restStatus">正在读取休息时间…</p>
             <p class="status-line" id="vaultStatus">正在读取密码库…</p>
           </div>
+          <div class="home-clock" aria-live="polite">
+            <div class="home-clock-time" id="homeClockTime">--:--:--</div>
+            <div class="home-clock-date" id="homeClockDate">正在读取日期…</div>
+          </div>
         </header>
+        <div class="home-widgets">
+          <button type="button" class="home-widget" id="countdownCard">
+            <span class="home-widget-kicker" id="countdownTitle">距离下班还有</span>
+            <strong class="home-widget-value" id="countdownValue">--</strong>
+            <span class="home-widget-hint">点按可设置标题和目标时间</span>
+          </button>
+          <div class="home-widget home-calendar" id="calendarCard">
+            <div class="home-calendar-head">
+              <strong class="home-calendar-day" id="calendarDay">--</strong>
+              <div class="home-calendar-meta">
+                <span id="calendarMonthLabel">--月</span>
+                <span id="calendarLunar">农历</span>
+              </div>
+            </div>
+            <div class="home-calendar-weekdays" aria-hidden="true">
+              <span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span>
+            </div>
+            <div class="home-calendar-grid" id="calendarGrid"></div>
+          </div>
+        </div>
+        <dialog id="countdownDialog">
+          <form method="dialog" id="countdownForm" class="countdown-form">
+            <h2>设置倒计时</h2>
+            <div class="field">
+              <label for="countdownTitleInput">标题</label>
+              <input id="countdownTitleInput" type="text" maxlength="40" required />
+            </div>
+            <div class="field">
+              <label for="countdownTargetInput">目标时间</label>
+              <input id="countdownTargetInput" type="datetime-local" required />
+            </div>
+            <div class="cloud-actions">
+              <button type="submit" class="primary" value="save">保存</button>
+              <button type="button" id="countdownCancel">取消</button>
+            </div>
+          </form>
+        </dialog>
         <div class="home-grid">
           <button type="button" class="entry-card" id="openAuthenticator">
             <span class="entry-icon" aria-hidden="true">
@@ -31,7 +72,7 @@
             <span class="entry-icon" aria-hidden="true">
               <svg viewBox="0 0 24 24"><path d="M12 3 19 6v6c0 4.2-2.8 7.2-7 8.5C7.8 19.2 5 16.2 5 12V6l7-3z"/><path d="M12 8v5"/><circle cx="12" cy="15.5" r="0.9"/></svg>
             </span>
-            <strong>安全中心</strong>
+            <strong>安全助手</strong>
           </button>
           <button type="button" class="entry-card" id="openVault">
             <span class="entry-icon" aria-hidden="true">
@@ -108,9 +149,9 @@
           <button type="button" id="backHomeFromHaxun">返回</button>
         </div>
         <header class="hero">
-          <h1>安全中心</h1>
+          <h1>安全助手</h1>
           <p class="hint">
-            不会常驻后台扫描。打开下方开关并保存登录信息后，按快捷键（默认 Ctrl+Shift+I）开始约 30 秒限时填写：期间每 1.5 秒尝试写入公司邮箱、账号密码和认证器动态验证码，到时自动停。不会替你点击登录。只填写装在 Program Files\HaxunVPN 里的安全中心登录窗口。邮箱和密码在 Windows 凭据管理器，不进密码库。
+            不会常驻后台扫描。打开下方开关并保存登录信息后，按快捷键（默认 Ctrl+Shift+I）开始约 30 秒限时填写：期间每 1.5 秒尝试写入公司邮箱、账号密码和认证器动态验证码，到时自动停。不会替你点击登录。只填写装在 Program Files\HaxunVPN 里的安全助手登录窗口。邮箱和密码在 Windows 凭据管理器，不进密码库。
           </p>
         </header>
         <div class="switch-row">
