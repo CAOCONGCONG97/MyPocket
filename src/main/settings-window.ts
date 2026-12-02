@@ -162,6 +162,21 @@ export class SettingsWindowController {
     }
   }
 
+  showDecide(): void {
+    const created = !this.window || this.window.isDestroyed()
+    this.open()
+    const contents = this.window?.webContents
+    if (!contents) {
+      return
+    }
+    const send = (): void => contents.send('settings:show-decide')
+    if (created || contents.isLoading()) {
+      contents.once('did-finish-load', send)
+    } else {
+      send()
+    }
+  }
+
   /** 按首页内容抬高窗口，不超过当前屏工作区；小屏不够时留给页面滚动。 */
   fitHome(contentHeight: number): { height: number } {
     const win = this.window

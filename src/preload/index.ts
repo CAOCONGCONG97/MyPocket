@@ -296,6 +296,11 @@ const api = {
     ipcRenderer.on('settings:show-mortgage', listener)
     return () => ipcRenderer.removeListener('settings:show-mortgage', listener)
   },
+  onShowDecide: (handler: () => void): (() => void) => {
+    const listener = (): void => handler()
+    ipcRenderer.on('settings:show-decide', listener)
+    return () => ipcRenderer.removeListener('settings:show-decide', listener)
+  },
   homeHotkeysGet: (): Promise<{
     hotkeys: Record<string, string>
     labels: Record<string, string>

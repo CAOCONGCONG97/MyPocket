@@ -21,7 +21,8 @@ describe('pocket home entries', () => {
       'openRestSettings',
       'openFood',
       'openKinship',
-      'openMortgage'
+      'openMortgage',
+      'openDecide'
     ])
     for (const id of cards) {
       expect(script).toContain(`getElementById('${id}')`)
@@ -33,10 +34,12 @@ describe('pocket home entries', () => {
     expect(html).toContain('<strong>开发</strong>')
     expect(html).toContain('联网数据')
     expect(html).toContain('id="homeAside"')
-    expect(html).toContain('class="home-stage"')
-    expect(css).toContain("grid-template-areas:")
-    expect(css).toContain("'countdown calendar aside'")
-    expect(css).toContain("'weather hot .'")
+    expect(html).toContain('class="home-align-row"')
+    expect(html).toContain('class="home-dashboard"')
+    expect(html).toContain('class="home-feed-row"')
+    expect(css).toContain('.home-align-row')
+    expect(css).toContain('font-size: 28px')
+    expect(css).not.toContain('font-size: 48px')
     expect(html).toContain('id="toolsManageBtn"')
     expect(html).toContain('常用工具')
     expect(html).toContain('id="allToolsToggle"')
@@ -61,7 +64,6 @@ describe('pocket home entries', () => {
     expect(css).toContain('max-width: min(1100px, 100%)')
     expect(css).toContain('.home-tools-fold:hover')
     expect(css).toContain('grid-template-columns: repeat(4, minmax(0, 1fr))')
-    expect(css).toContain('font-size: 48px')
     expect(css).toContain('.home-grid.is-collapsed')
     expect(script).toContain("allToolsToggle.textContent = allToolsOpen ? '收起全部工具' : '展开全部工具'")
     expect(script).not.toContain('pinnedCount === 0 && !allToolsOpen')
@@ -106,9 +108,18 @@ describe('pocket home entries', () => {
     expect(css).toContain('scrollbar-width: none')
     expect(html).toContain('id="kinshipView"')
     expect(html).toContain('id="mortgageView"')
+    expect(html).toContain('id="decideView"')
     expect(html).toContain('称呼计算')
     expect(html).toContain('房贷计算器')
+    expect(html).toContain('做个决定')
+    expect(html).toContain('class="tool-back"')
+    expect(html).toContain('class="food-search-field"')
+    expect(html).toContain('mortgage-method')
+    expect(html).not.toContain('<select id="mortgageMethod"')
+    expect(html).toContain('id="decideWheel"')
     expect(script).toContain('calculateKinship')
     expect(script).toContain('calculateMortgage')
+    expect(script).toContain('spinDecideWheel')
+    expect(script).toContain('setMortgageMethod')
   })
 })
