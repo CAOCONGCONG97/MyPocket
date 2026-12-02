@@ -21,6 +21,7 @@ export type HomeHotkeyActions = {
   openDevbox: () => void
   openBackup: () => void
   openRest: () => void
+  openFood: () => void
   getExtraAccelerators?: () => Array<{ id: string; label: string; accelerator: string }>
 }
 
@@ -137,6 +138,9 @@ export class HomeHotkeysController {
         break
       case 'rest':
         actions.openRest()
+        break
+      case 'food':
+        actions.openFood()
         break
       default:
         break

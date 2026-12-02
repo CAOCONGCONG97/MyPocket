@@ -138,6 +138,12 @@
             </span>
             <strong>提醒</strong>
           </button>
+          <button type="button" class="entry-card" data-tool-id="food" id="openFood">
+            <span class="entry-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M4 11h16v2H4z"/><path d="M7 7h2v12H7zM15 7c2.2 0 4 1.8 4 4v8h-2V11c0-1.1-.9-2-2-2h-1V7h1z"/></svg>
+            </span>
+            <strong>食谱</strong>
+          </button>
         </div>
           </div>
           <aside class="home-aside" id="homeAside" aria-label="快捷一览">
@@ -281,6 +287,7 @@
               <span class="almanac-tag"><em>生肖</em><strong id="almanacDetailZodiac">—</strong></span>
               <span class="almanac-tag"><em>星座</em><strong id="almanacDetailConstellation">—</strong></span>
               <span class="almanac-tag" id="almanacDetailTermTag" hidden><em>节气</em><strong id="almanacDetailTerm">—</strong></span>
+              <span class="almanac-tag" id="almanacDetailHolidayTag" hidden><em>假期</em><strong id="almanacDetailHoliday">—</strong></span>
             </div>
             <div class="almanac-yiji" id="almanacYiji">
               <div class="almanac-yiji-row">
@@ -294,8 +301,41 @@
               <p class="almanac-yiji-extra" id="almanacDetailExtra" hidden></p>
             </div>
             <p class="almanac-detail-note" id="almanacDetailNote">宜忌来自联网黄历；失败时保留本地节气/农历/干支。</p>
+            <section class="almanac-history" id="almanacHistory" aria-live="polite">
+              <div class="almanac-history-head">
+                <strong>历史上的今天</strong>
+                <span class="almanac-history-meta" id="almanacHistoryMeta">加载中…</span>
+              </div>
+              <ul class="almanac-history-list" id="almanacHistoryList"></ul>
+              <p class="almanac-history-empty" id="almanacHistoryEmpty" hidden>暂无条目</p>
+            </section>
             <p class="hint" id="calendarDetailSelected" hidden>选择日期查看农历</p>
           </aside>
+        </div>
+      </section>
+
+      <section id="foodView" hidden>
+        <div class="embed-bar window-bar">
+          <button type="button" id="backHomeFromFood">返回</button>
+        </div>
+        <header class="hero">
+          <h1>食谱</h1>
+          <p class="hint">查询食物营养与家常菜做法。数据来自 timelessq，失败时尽量使用本地缓存。</p>
+        </header>
+        <div class="food-tabs" role="tablist">
+          <button type="button" class="food-tab is-active" id="foodTabNutrition" data-food-tab="nutrition">营养</button>
+          <button type="button" class="food-tab" id="foodTabRecipe" data-food-tab="recipe">菜谱</button>
+        </div>
+        <form class="food-search" id="foodSearchForm">
+          <input id="foodKeyword" type="search" maxlength="40" placeholder="例如：鸡蛋、番茄炒蛋" autocomplete="off" required />
+          <button type="submit" class="primary" id="foodSearchBtn">查询</button>
+        </form>
+        <p class="food-status" id="foodStatus">输入关键词后查询</p>
+        <div class="food-results" id="foodResults"></div>
+        <div class="food-pager" id="foodPager" hidden>
+          <button type="button" id="foodPrevPage">上一页</button>
+          <span id="foodPageLabel">1 / 1</span>
+          <button type="button" id="foodNextPage">下一页</button>
         </div>
       </section>
 

@@ -9,6 +9,7 @@ export type HomeToolId =
   | 'devbox'
   | 'backup'
   | 'rest'
+  | 'food'
 
 export type HomeToolDef = {
   id: HomeToolId
@@ -34,7 +35,8 @@ export const HOME_TOOL_DEFS: HomeToolDef[] = [
   { id: 'clipboard', label: '剪贴板', elementId: 'openClipboard' },
   { id: 'devbox', label: '开发', elementId: 'openDevbox' },
   { id: 'backup', label: '备份', elementId: 'openBackup' },
-  { id: 'rest', label: '提醒', elementId: 'openRestSettings' }
+  { id: 'rest', label: '提醒', elementId: 'openRestSettings' },
+  { id: 'food', label: '食谱', elementId: 'openFood' }
 ]
 
 export function defaultHomeToolsState(): HomeToolsState {

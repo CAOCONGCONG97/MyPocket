@@ -281,6 +281,11 @@ const api = {
     ipcRenderer.on('settings:show-backup', listener)
     return () => ipcRenderer.removeListener('settings:show-backup', listener)
   },
+  onShowFood: (handler: () => void): (() => void) => {
+    const listener = (): void => handler()
+    ipcRenderer.on('settings:show-food', listener)
+    return () => ipcRenderer.removeListener('settings:show-food', listener)
+  },
   homeHotkeysGet: (): Promise<{
     hotkeys: Record<string, string>
     labels: Record<string, string>
@@ -460,6 +465,71 @@ const api = {
     fromCache: boolean
     message?: string
   }> => ipcRenderer.invoke('almanac:getDay', dateKey, options),
+  timelessqHolidays: (
+    year: number
+  ): Promise<{
+    ok: boolean
+    marks: Record<string, { name: string; kind: 'rest' | 'work' }>
+    fromCache: boolean
+    message?: string
+  }> => ipcRenderer.invoke('timelessq:holidays', year),
+  timelessqHistory: (
+    dateKey: string
+  ): Promise<{
+    ok: boolean
+    items: Array<{ date: string; year: number; type: string; title: string }>
+    fromCache: boolean
+    message?: string
+  }> => ipcRenderer.invoke('timelessq:history', dateKey),
+  timelessqNutrition: (input: {
+    keyword: string
+    page?: number
+  }): Promise<{
+    ok: boolean
+    page: {
+      count: number
+      totalPages: number
+      pageSize: number
+      currentPage: number
+      items: Array<{
+        id: string
+        name: string
+        energyKcal: number | null
+        proteinG: number | null
+        fatG: number | null
+        carbohydrateG: number | null
+        fiberG: number | null
+        summary: string
+      }>
+    }
+    fromCache: boolean
+    message?: string
+  }> => ipcRenderer.invoke('timelessq:nutrition', input),
+  timelessqRecipe: (input: {
+    keyword: string
+    page?: number
+  }): Promise<{
+    ok: boolean
+    page: {
+      count: number
+      totalPages: number
+      pageSize: number
+      currentPage: number
+      items: Array<{
+        id: string
+        name: string
+        description: string
+        taste: string
+        method: string
+        duration: number | null
+        difficulty: number | null
+        ingredients: string[]
+        steps: string[]
+      }>
+    }
+    fromCache: boolean
+    message?: string
+  }> => ipcRenderer.invoke('timelessq:recipe', input),
   cloudGet: (): Promise<{ serverUrl: string; hasToken: boolean; hasBackupPassword: boolean }> =>
     ipcRenderer.invoke('cloud:get'),
   cloudSave: (input: {

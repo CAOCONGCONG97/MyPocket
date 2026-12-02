@@ -18,7 +18,8 @@ describe('pocket home entries', () => {
       'openClipboard',
       'openDevbox',
       'openBackup',
-      'openRestSettings'
+      'openRestSettings',
+      'openFood'
     ])
     for (const id of cards) {
       expect(script).toContain(`getElementById('${id}')`)
@@ -76,5 +77,16 @@ describe('pocket home entries', () => {
     expect(html).toContain('id="almanacDetailJi"')
     expect(script).toContain('almanacGetDay')
     expect(css).toContain('.almanac-yiji')
+    expect(html).toContain('id="almanacHistory"')
+    expect(html).toContain('历史上的今天')
+    expect(html).toContain('id="almanacDetailHolidayTag"')
+    expect(script).toContain('timelessqHolidays')
+    expect(script).toContain('timelessqHistory')
+    expect(html).toContain('id="foodView"')
+    expect(html).toContain('id="openFood"')
+    expect(script).toContain('timelessqNutrition')
+    expect(script).toContain('timelessqRecipe')
+    expect(css).toContain('.almanac-badge')
+    expect(css).toContain('.food-card')
   })
 })

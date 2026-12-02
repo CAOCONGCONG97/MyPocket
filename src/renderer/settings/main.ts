@@ -40,6 +40,14 @@ import {
 import { weatherIconHtml } from '../../shared/weather-icons'
 import { marksForDateKey } from '../../shared/home-next-action'
 import { buildAlmanacDayDetail } from '../../shared/chinese-calendar'
+import {
+  formatHistoryYear,
+  historyTypeLabel,
+  type DayHolidayMark,
+  type FoodNutritionItem,
+  type FoodRecipeItem,
+  type HistoryEventItem
+} from '../../shared/timelessq'
 import type { HomeToolId } from '../../shared/home-tools'
 import { formatOnlineFeedMeta, type FeedMetaView } from './controllers/feed'
 import { applyHomeToolsLayout, renderToolsManageList } from './controllers/home-tools'
@@ -67,8 +75,9 @@ const settingsView = document.getElementById('settingsView') as HTMLElement
 const backupView = document.getElementById('backupView') as HTMLElement
 const haxunView = document.getElementById('haxunView') as HTMLElement
 const calendarView = document.getElementById('calendarView') as HTMLElement
+const foodView = document.getElementById('foodView') as HTMLElement
 
-type HomePane = 'home' | 'rest' | 'backup' | 'haxun' | 'calendar'
+type HomePane = 'home' | 'rest' | 'backup' | 'haxun' | 'calendar' | 'food'
 
 function showPane(pane: HomePane): void {
   homeView.hidden = pane !== 'home'
@@ -76,6 +85,7 @@ function showPane(pane: HomePane): void {
   backupView.hidden = pane !== 'backup'
   haxunView.hidden = pane !== 'haxun'
   calendarView.hidden = pane !== 'calendar'
+  foodView.hidden = pane !== 'food'
 }
 
 function measureHomeContentHeight(): number {
@@ -301,7 +311,26 @@ const almanacDetailYi = document.getElementById('almanacDetailYi') as HTMLElemen
 const almanacDetailJi = document.getElementById('almanacDetailJi') as HTMLElement
 const almanacDetailExtra = document.getElementById('almanacDetailExtra') as HTMLElement
 const almanacDetailNote = document.getElementById('almanacDetailNote') as HTMLElement
+const almanacDetailHolidayTag = document.getElementById('almanacDetailHolidayTag') as HTMLElement
+const almanacDetailHoliday = document.getElementById('almanacDetailHoliday') as HTMLElement
+const almanacHistoryMeta = document.getElementById('almanacHistoryMeta') as HTMLElement
+const almanacHistoryList = document.getElementById('almanacHistoryList') as HTMLElement
+const almanacHistoryEmpty = document.getElementById('almanacHistoryEmpty') as HTMLElement
+const foodKeyword = document.getElementById('foodKeyword') as HTMLInputElement
+const foodStatus = document.getElementById('foodStatus') as HTMLElement
+const foodResults = document.getElementById('foodResults') as HTMLElement
+const foodPager = document.getElementById('foodPager') as HTMLElement
+const foodPageLabel = document.getElementById('foodPageLabel') as HTMLElement
+const foodTabNutrition = document.getElementById('foodTabNutrition') as HTMLButtonElement
+const foodTabRecipe = document.getElementById('foodTabRecipe') as HTMLButtonElement
 let almanacRemoteRequest = 0
+let almanacHistoryRequest = 0
+let holidayMarksByDate: Record<string, DayHolidayMark> = {}
+const holidayMarksLoadedYears = new Set<number>()
+let foodMode: 'nutrition' | 'recipe' = 'nutrition'
+let foodPage = 1
+let foodTotalPages = 1
+let foodLastKeyword = ''
 const weatherCard = document.getElementById('weatherCard') as HTMLButtonElement
 const weatherCityEl = document.getElementById('weatherCity') as HTMLElement
 const weatherTempEl = document.getElementById('weatherTemp') as HTMLElement
@@ -531,6 +560,76 @@ function formatYiJi(items: string[]): string {
   return items.length > 0 ? items.join('、') : '—'
 }
 
+function applyHolidayDetail(dateKey: string): void {
+  const mark = holidayMarksByDate[dateKey]
+  if (!mark) {
+    almanacDetailHolidayTag.hidden = true
+    almanacDetailHoliday.textContent = '—'
+    return
+  }
+  almanacDetailHolidayTag.hidden = false
+  almanacDetailHoliday.textContent = mark.kind === 'work' ? `${mark.name}·班` : `${mark.name}·休`
+}
+
+function renderHistoryItems(items: HistoryEventItem[]): void {
+  almanacHistoryList.innerHTML = ''
+  const limited = items.slice(0, 12)
+  for (const item of limited) {
+    const li = document.createElement('li')
+    const year = document.createElement('em')
+    year.textContent = `${formatHistoryYear(item.year)} · ${historyTypeLabel(item.type)}`
+    const title = document.createElement('span')
+    title.textContent = item.title
+    li.append(year, title)
+    almanacHistoryList.appendChild(li)
+  }
+  almanacHistoryEmpty.hidden = limited.length > 0
+}
+
+function loadAlmanacHistory(dateKey: string): void {
+  const requestId = ++almanacHistoryRequest
+  almanacHistoryMeta.textContent = '加载中…'
+  almanacHistoryList.innerHTML = ''
+  almanacHistoryEmpty.hidden = true
+  void window.pocket.timelessqHistory(dateKey).then((view) => {
+    if (requestId !== almanacHistoryRequest) {
+      return
+    }
+    if (!view.ok) {
+      almanacHistoryMeta.textContent = view.message ? `暂不可用（${view.message}）` : '暂不可用'
+      almanacHistoryEmpty.hidden = false
+      almanacHistoryEmpty.textContent = '历史上的今天暂时无法获取'
+      return
+    }
+    renderHistoryItems(view.items)
+    const hint = view.fromCache ? '缓存' : '联网'
+    almanacHistoryMeta.textContent =
+      view.items.length > 0
+        ? `${view.items.length} 条 · ${hint}${view.message ? ` · ${view.message}` : ''}`
+        : `暂无 · ${hint}`
+    if (view.items.length === 0) {
+      almanacHistoryEmpty.textContent = '这一天暂无收录'
+      almanacHistoryEmpty.hidden = false
+    }
+  })
+}
+
+async function ensureHolidayMarks(years: number[]): Promise<void> {
+  const needed = [...new Set(years)].filter((year) => !holidayMarksLoadedYears.has(year))
+  if (needed.length === 0) {
+    return
+  }
+  const views = await Promise.all(needed.map((year) => window.pocket.timelessqHolidays(year)))
+  for (let i = 0; i < needed.length; i += 1) {
+    const year = needed[i]!
+    const view = views[i]!
+    if (view.ok || Object.keys(view.marks).length > 0) {
+      holidayMarksByDate = { ...holidayMarksByDate, ...view.marks }
+      holidayMarksLoadedYears.add(year)
+    }
+  }
+}
+
 function renderAlmanacDetail(date: Date): void {
   const lunar = toLunar(date)
   const detail = buildAlmanacDayDetail(date, lunar?.label)
@@ -548,7 +647,9 @@ function renderAlmanacDetail(date: Date): void {
     almanacDetailTermTag.hidden = true
     almanacDetailTerm.textContent = '—'
   }
+  applyHolidayDetail(detail.dateKey)
   calendarDetailSelected.textContent = describeSelectedDate(date)
+  loadAlmanacHistory(detail.dateKey)
 
   almanacDetailYi.textContent = '加载中…'
   almanacDetailJi.textContent = '加载中…'
@@ -585,15 +686,7 @@ function renderAlmanacDetail(date: Date): void {
   })
 }
 
-function renderAlmanac(): void {
-  const now = new Date()
-  if (!selectedDateKey) {
-    selectedDateKey = `${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}`
-  }
-  const selectedDate = parseDateKey(selectedDateKey) ?? now
-  calendarDetailToday.textContent = `今天 ${describeSelectedDate(now)}`
-  calendarDetailTitle.textContent = `${calendarCursor.getFullYear()}年${calendarCursor.getMonth() + 1}月`
-  renderAlmanacDetail(selectedDate)
+function paintAlmanacGrid(now: Date): void {
   const { cells } = buildMonthGrid(calendarCursor, { includeLunar: true, today: now })
   calendarDetailGrid.innerHTML = ''
   for (const cell of cells) {
@@ -607,6 +700,15 @@ function renderAlmanac(): void {
       const parsed = parseDateKey(cell.dateKey)
       const weekday = parsed?.getDay()
       if (weekday === 0 || weekday === 6) button.classList.add('is-weekend')
+      const holiday = holidayMarksByDate[cell.dateKey]
+      if (holiday) {
+        button.classList.add(holiday.kind === 'work' ? 'is-holiday-work' : 'is-holiday-rest')
+        const badge = document.createElement('span')
+        badge.className = `almanac-badge ${holiday.kind === 'work' ? 'is-work' : 'is-rest'}`
+        badge.textContent = holiday.kind === 'work' ? '班' : '休'
+        badge.title = holiday.name
+        button.appendChild(badge)
+      }
     }
     if (cell.dateKey && cell.dateKey === selectedDateKey) button.classList.add('is-selected')
     const day = document.createElement('span')
@@ -625,12 +727,137 @@ function renderAlmanac(): void {
   }
 }
 
+function renderAlmanac(): void {
+  const now = new Date()
+  if (!selectedDateKey) {
+    selectedDateKey = `${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}`
+  }
+  const selectedDate = parseDateKey(selectedDateKey) ?? now
+  calendarDetailToday.textContent = `今天 ${describeSelectedDate(now)}`
+  calendarDetailTitle.textContent = `${calendarCursor.getFullYear()}年${calendarCursor.getMonth() + 1}月`
+  renderAlmanacDetail(selectedDate)
+  paintAlmanacGrid(now)
+  const year = calendarCursor.getFullYear()
+  const month = calendarCursor.getMonth()
+  const years = [year]
+  if (month === 0) years.push(year - 1)
+  if (month === 11) years.push(year + 1)
+  void ensureHolidayMarks(years).then(() => {
+    applyHolidayDetail(selectedDateKey)
+    paintAlmanacGrid(now)
+  })
+}
+
 function showCalendar(): void {
   const now = new Date()
   calendarCursor = new Date(now.getFullYear(), now.getMonth(), 1)
   selectedDateKey = `${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}`
   renderAlmanac()
   showPane('calendar')
+}
+
+function setFoodTab(mode: 'nutrition' | 'recipe'): void {
+  foodMode = mode
+  foodTabNutrition.classList.toggle('is-active', mode === 'nutrition')
+  foodTabRecipe.classList.toggle('is-active', mode === 'recipe')
+  foodKeyword.placeholder = mode === 'nutrition' ? '例如：鸡蛋、牛奶' : '例如：番茄炒蛋、红烧肉'
+}
+
+function renderNutritionCards(items: FoodNutritionItem[]): void {
+  foodResults.innerHTML = ''
+  for (const item of items) {
+    const card = document.createElement('article')
+    card.className = 'food-card'
+    const title = document.createElement('strong')
+    title.textContent = item.name
+    const summary = document.createElement('p')
+    summary.textContent = item.summary
+    card.append(title, summary)
+    foodResults.appendChild(card)
+  }
+}
+
+function renderRecipeCards(items: FoodRecipeItem[]): void {
+  foodResults.innerHTML = ''
+  for (const item of items) {
+    const card = document.createElement('article')
+    card.className = 'food-card'
+    const title = document.createElement('strong')
+    title.textContent = item.name
+    const desc = document.createElement('p')
+    desc.textContent = item.description || '暂无简介'
+    const meta = document.createElement('p')
+    meta.className = 'food-meta'
+    const bits = [
+      `口味 ${item.taste}`,
+      `做法 ${item.method}`,
+      item.duration == null ? null : `${item.duration} 分钟`,
+      item.difficulty == null ? null : `难度 ${item.difficulty}`
+    ].filter(Boolean)
+    meta.textContent = bits.join(' · ')
+    card.append(title, desc, meta)
+    if (item.ingredients.length > 0) {
+      const list = document.createElement('ul')
+      for (const ing of item.ingredients.slice(0, 8)) {
+        const li = document.createElement('li')
+        li.textContent = ing
+        list.appendChild(li)
+      }
+      card.appendChild(list)
+    }
+    if (item.steps.length > 0) {
+      const steps = document.createElement('ol')
+      for (const step of item.steps.slice(0, 6)) {
+        const li = document.createElement('li')
+        li.textContent = step
+        steps.appendChild(li)
+      }
+      card.appendChild(steps)
+    }
+    foodResults.appendChild(card)
+  }
+}
+
+async function runFoodSearch(page = 1): Promise<void> {
+  const keyword = foodKeyword.value.trim()
+  if (!keyword) {
+    foodStatus.textContent = '请输入关键词'
+    return
+  }
+  foodLastKeyword = keyword
+  foodPage = page
+  foodStatus.textContent = '查询中…'
+  foodResults.innerHTML = ''
+  foodPager.hidden = true
+  const view =
+    foodMode === 'nutrition'
+      ? await window.pocket.timelessqNutrition({ keyword, page })
+      : await window.pocket.timelessqRecipe({ keyword, page })
+  if (!view.ok) {
+    foodStatus.textContent = view.message ? `查询失败：${view.message}` : '查询失败'
+    return
+  }
+  foodTotalPages = Math.max(1, view.page.totalPages || 1)
+  foodPage = view.page.currentPage || page
+  if (foodMode === 'nutrition') {
+    renderNutritionCards(view.page.items as FoodNutritionItem[])
+  } else {
+    renderRecipeCards(view.page.items as FoodRecipeItem[])
+  }
+  const hint = view.fromCache ? '缓存' : '联网'
+  foodStatus.textContent =
+    view.page.items.length > 0
+      ? `共 ${view.page.count} 条 · ${hint}${view.message ? ` · ${view.message}` : ''}`
+      : `没有找到结果 · ${hint}${view.message ? ` · ${view.message}` : ''}`
+  if (foodTotalPages > 1) {
+    foodPager.hidden = false
+    foodPageLabel.textContent = `${foodPage} / ${foodTotalPages}`
+  }
+}
+
+function showFood(): void {
+  setFoodTab(foodMode)
+  showPane('food')
 }
 
 function renderHomeCountdowns(now = new Date()): void {
@@ -1507,11 +1734,54 @@ window.pocket.onShowBackup(() => {
   showBackup()
 })
 
+window.pocket.onShowFood(() => {
+  showFood()
+})
+
 window.notes.onChanged(() => {
   void refreshAside()
 })
 window.clipboardHistory.onChanged(() => {
   void refreshAside()
+})
+
+document.getElementById('openFood')?.addEventListener('click', () => {
+  showFood()
+})
+
+document.getElementById('backHomeFromFood')?.addEventListener('click', () => {
+  showHome()
+})
+
+document.getElementById('foodTabNutrition')?.addEventListener('click', () => {
+  setFoodTab('nutrition')
+  if (foodLastKeyword) {
+    foodKeyword.value = foodLastKeyword
+    void runFoodSearch(1)
+  }
+})
+
+document.getElementById('foodTabRecipe')?.addEventListener('click', () => {
+  setFoodTab('recipe')
+  if (foodLastKeyword) {
+    foodKeyword.value = foodLastKeyword
+    void runFoodSearch(1)
+  }
+})
+
+document.getElementById('foodSearchForm')?.addEventListener('submit', (event) => {
+  event.preventDefault()
+  void runFoodSearch(1)
+})
+
+document.getElementById('foodPrevPage')?.addEventListener('click', () => {
+  if (foodPage <= 1) return
+  void runFoodSearch(foodPage - 1)
+})
+
+document.getElementById('foodNextPage')?.addEventListener('click', () => {
+  if (foodPage >= foodTotalPages) return
+  void runFoodSearch(foodPage + 1)
 })
 
 document.getElementById('backHomeFromCalendar')?.addEventListener('click', () => {
