@@ -31,6 +31,7 @@ import {
   type HotSourcePref,
   type WeatherSnapshot
 } from '../../shared/home-feed'
+import { weatherIconHtml } from '../../shared/weather-icons'
 const form = document.getElementById('form') as HTMLFormElement
 const modeFixed = document.getElementById('modeFixed') as HTMLInputElement
 const modeCumulative = document.getElementById('modeCumulative') as HTMLInputElement
@@ -275,6 +276,7 @@ const calendarDetailSelected = document.getElementById('calendarDetailSelected')
 const weatherCard = document.getElementById('weatherCard') as HTMLButtonElement
 const weatherCityEl = document.getElementById('weatherCity') as HTMLElement
 const weatherTempEl = document.getElementById('weatherTemp') as HTMLElement
+const weatherIconEl = document.getElementById('weatherIcon') as HTMLElement
 const weatherTextEl = document.getElementById('weatherText') as HTMLElement
 const weatherRangeEl = document.getElementById('weatherRange') as HTMLElement
 const weatherDaysEl = document.getElementById('weatherDays') as HTMLElement
@@ -556,6 +558,7 @@ function renderWeather(data: WeatherSnapshot): void {
   weatherErrorEl.hidden = true
   weatherCityEl.textContent = data.city
   weatherTempEl.textContent = `${Math.round(data.temp)}°`
+  weatherIconEl.innerHTML = weatherIconHtml(data.text, 40)
   weatherTextEl.textContent = data.text
   weatherRangeEl.textContent = `今 ${Math.round(data.high)}° / ${Math.round(data.low)}°`
   weatherDaysEl.innerHTML = ''
@@ -565,6 +568,9 @@ function renderWeather(data: WeatherSnapshot): void {
     const label = document.createElement('span')
     label.className = 'home-weather-day-label'
     label.textContent = index === 0 ? '今天' : day.weekday || day.date.slice(5)
+    const icon = document.createElement('span')
+    icon.className = 'home-weather-day-icon'
+    icon.innerHTML = weatherIconHtml(day.text, 20)
     const text = document.createElement('span')
     text.className = 'home-weather-day-text'
     text.textContent = day.text
@@ -575,7 +581,7 @@ function renderWeather(data: WeatherSnapshot): void {
     const low = document.createElement('em')
     low.textContent = `${Math.round(day.low)}°`
     temps.append(high, low)
-    cell.append(label, text, temps)
+    cell.append(label, icon, text, temps)
     weatherDaysEl.appendChild(cell)
   })
 }
@@ -584,6 +590,7 @@ function showWeatherError(message: string): void {
   weatherErrorEl.hidden = false
   weatherErrorEl.textContent = message
   weatherTempEl.textContent = '--°'
+  weatherIconEl.innerHTML = weatherIconHtml('未知', 40)
   weatherTextEl.textContent = '暂不可用'
   weatherRangeEl.textContent = '今 --° / --°'
   weatherDaysEl.innerHTML = ''
