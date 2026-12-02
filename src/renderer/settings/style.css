@@ -49,6 +49,13 @@ body {
   display: none;
 }
 
+.home-aside-rest {
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  gap: 4px;
+}
+
 .home-tools-block {
   min-width: 0;
 }
@@ -93,16 +100,31 @@ body {
 .home-aside-value {
   display: block;
   font-size: 14px;
-  line-height: 1.4;
+  line-height: 1.45;
   color: #243140;
   font-weight: 700;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.home-aside-rest .home-aside-head {
+  margin-bottom: 0;
+}
+
+.home-aside-rest .home-aside-kicker {
+  white-space: nowrap;
+}
+
+.home-aside-rest .home-aside-value {
+  font-size: 13px;
+  line-height: 1.4;
 }
 
 .home-aside-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin-top: 8px;
+  margin-top: 4px;
 }
 
 .home-aside-link {
@@ -522,14 +544,16 @@ dialog.pocket-dialog::backdrop,
   .home-aside-rest,
   .home-aside-notes {
     display: flex;
-    flex: 0 0 260px;
-    width: 260px;
+    flex: 0 0 280px;
+    width: 280px;
+    box-sizing: border-box;
   }
 
   .home-aside-bottom {
     display: flex;
-    flex: 0 0 260px;
-    width: 260px;
+    flex: 0 0 280px;
+    width: 280px;
+    box-sizing: border-box;
   }
 
   .home-aside-history {
@@ -537,8 +561,10 @@ dialog.pocket-dialog::backdrop,
     flex: 1 1 auto;
   }
 
+  /* 常用工具只对齐天气/热搜左列，不超过日历热搜列宽，不拉满整行 */
   .home-tools-block {
-    max-width: 100%;
+    max-width: calc(100% - 280px - 12px);
+    width: 100%;
   }
 }
 
