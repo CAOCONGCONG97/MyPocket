@@ -19,21 +19,23 @@
             <p class="status-line" id="restStatus">正在读取休息时间…</p>
             <p class="status-line" id="vaultStatus">正在读取密码库…</p>
           </div>
-          <div class="home-clock" aria-live="polite">
-            <div class="home-clock-time" id="homeClockTime">--:--:--</div>
-            <div class="home-clock-date" id="homeClockDate">正在读取日期…</div>
-          </div>
         </header>
-        <div class="home-widgets home-widgets-stack">
-          <button type="button" class="home-widget home-countdown" id="countdownCard">
-            <div class="countdown-primary">
-              <span class="home-widget-kicker" id="countdownTitle">距离下班还有</span>
-              <strong class="home-widget-value" id="countdownValue">--</strong>
-              <span class="home-widget-meta" id="countdownMeta"></span>
+        <div class="home-dashboard">
+          <div class="home-dashboard-left">
+            <div class="home-clock" aria-live="polite">
+              <div class="home-clock-time" id="homeClockTime">--:--:--</div>
+              <div class="home-clock-date" id="homeClockDate">正在读取日期…</div>
             </div>
-            <div class="countdown-secondary" id="countdownSecondary" hidden></div>
-            <span class="home-widget-hint" id="countdownHint">点按管理</span>
-          </button>
+            <button type="button" class="home-widget home-countdown" id="countdownCard">
+              <div class="countdown-primary">
+                <span class="home-widget-kicker" id="countdownTitle">距离下班还有</span>
+                <strong class="home-widget-value" id="countdownValue">--</strong>
+                <span class="home-widget-meta" id="countdownMeta"></span>
+              </div>
+              <div class="countdown-secondary" id="countdownSecondary" hidden></div>
+              <span class="home-widget-hint" id="countdownHint">点按管理</span>
+            </button>
+          </div>
           <button type="button" class="home-widget home-calendar" id="calendarCard">
             <div class="home-calendar-head">
               <strong class="home-calendar-day" id="calendarDay">--</strong>
@@ -105,7 +107,7 @@
       <dialog id="countdownDialog">
         <div class="countdown-form">
           <h2>倒计时</h2>
-          <p class="hint">分三类：下班（每日时刻）、纪念日（已经 N 天）、倒计时（剩余时分秒）。首页优先展示最近一条。</p>
+          <p class="hint">分三类：下班、纪念日、倒计时。首页左侧主条大号，其余小条同屏展示。</p>
           <div id="countdownList" class="countdown-list"></div>
           <form id="countdownForm">
             <input type="hidden" id="countdownEditId" value="" />
