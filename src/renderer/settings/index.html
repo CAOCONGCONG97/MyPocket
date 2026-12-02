@@ -20,6 +20,66 @@
             <p class="status-line" id="vaultStatus">正在读取密码库…</p>
           </div>
         </header>
+        <div class="home-clock" aria-live="polite">
+          <div class="home-clock-time" id="homeClockTime">--:--:--</div>
+          <div class="home-clock-date" id="homeClockDate">正在读取日期…</div>
+        </div>
+        <div class="home-dashboard">
+          <button type="button" class="home-widget home-countdown" id="countdownCard">
+            <div class="countdown-primary">
+              <span class="home-widget-kicker" id="countdownTitle">距离下班还有</span>
+              <strong class="home-widget-value" id="countdownValue">--</strong>
+              <span class="home-widget-meta" id="countdownMeta"></span>
+            </div>
+            <div class="countdown-secondary" id="countdownSecondary" hidden></div>
+            <span class="home-widget-hint" id="countdownHint">点按管理</span>
+          </button>
+          <button type="button" class="home-widget home-calendar" id="calendarCard">
+            <div class="home-calendar-head">
+              <strong class="home-calendar-day" id="calendarDay">--</strong>
+              <div class="home-calendar-meta">
+                <span id="calendarMonthLabel">--月</span>
+                <span id="calendarLunar">农历</span>
+              </div>
+            </div>
+            <div class="home-calendar-weekdays" aria-hidden="true">
+              <span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span>
+            </div>
+            <div class="home-calendar-grid" id="calendarGrid"></div>
+            <span class="home-widget-hint">点按打开万年历</span>
+          </button>
+        </div>
+        <div class="home-feed-row">
+          <button type="button" class="home-weather" id="weatherCard">
+            <div class="home-weather-now">
+              <div class="home-weather-left">
+                <strong class="home-weather-city" id="weatherCity">天气</strong>
+                <strong class="home-weather-temp" id="weatherTemp">--°</strong>
+              </div>
+              <div class="home-weather-right">
+                <span class="home-weather-hint">点按换城市</span>
+                <span class="home-weather-icon" id="weatherIcon" aria-hidden="true"></span>
+                <span id="weatherText">加载中…</span>
+                <span id="weatherRange">今 --° / --°</span>
+              </div>
+            </div>
+            <div class="home-weather-days" id="weatherDays"></div>
+            <p class="home-weather-error" id="weatherError" hidden></p>
+          </button>
+          <section class="home-hot" id="hotSection">
+            <div class="home-hot-head">
+              <strong>热搜</strong>
+              <div class="home-hot-actions">
+                <button type="button" class="home-hot-manage" id="hotManageBtn">订阅</button>
+              </div>
+            </div>
+            <div class="home-hot-tabs" id="hotTabs"></div>
+            <div class="home-hot-list" id="hotList">
+              <p class="home-hot-empty" id="hotEmpty">正在加载热搜…</p>
+            </div>
+          </section>
+        </div>
+        <p class="home-section-label">工具</p>
         <div class="home-grid">
           <button type="button" class="entry-card" id="openAuthenticator">
             <span class="entry-icon" aria-hidden="true">
@@ -29,15 +89,15 @@
           </button>
           <button type="button" class="entry-card" id="openHaxun">
             <span class="entry-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24"><rect x="6" y="10" width="12" height="9" rx="1.6"/><path d="M9 10V8a3 3 0 0 1 6 0v2"/><path d="M12 13.5v2.2"/></svg>
+              <svg viewBox="0 0 24 24"><path d="M12 3 19 6v6c0 4.2-2.8 7.2-7 8.5C7.8 19.2 5 16.2 5 12V6l7-3z"/><path d="M12 8v5"/><circle cx="12" cy="15.5" r="0.9"/></svg>
             </span>
-            <strong>超拼 iOA</strong>
+            <strong>助手</strong>
           </button>
           <button type="button" class="entry-card" id="openVault">
             <span class="entry-icon" aria-hidden="true">
               <svg viewBox="0 0 24 24"><rect x="6" y="10" width="12" height="9" rx="1.6"/><path d="M9 10V8a3 3 0 0 1 6 0v2"/></svg>
             </span>
-            <strong>密码工具箱</strong>
+            <strong>密码</strong>
           </button>
           <button type="button" class="entry-card" id="openNotes">
             <span class="entry-icon" aria-hidden="true">
@@ -55,17 +115,109 @@
             <span class="entry-icon" aria-hidden="true">
               <svg viewBox="0 0 24 24"><path d="m8 8-4 4 4 4"/><path d="m16 8 4 4-4 4"/><path d="m13 6-2 12"/></svg>
             </span>
-            <strong>开发工具箱</strong>
+            <strong>开发</strong>
+          </button>
+          <button type="button" class="entry-card" id="openBackup">
+            <span class="entry-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M7.5 17.2A4.2 4.2 0 0 1 8 9a5 5 0 0 1 9.6 1.5A3.5 3.5 0 0 1 18 17.2"/><path d="M12 11.5v6"/><path d="m9.5 14.5 2.5-2.5 2.5 2.5"/></svg>
+            </span>
+            <strong>备份</strong>
           </button>
           <button type="button" class="entry-card" id="openRestSettings">
             <span class="entry-icon" aria-hidden="true">
               <svg viewBox="0 0 24 24"><path d="M6.2 16.2V11a5.8 5.8 0 0 1 11.6 0v5.2l1.2 1.6H5l1.2-1.6z"/><path d="M10 18.6a2 2 0 0 0 4 0M12 3.4V5"/></svg>
             </span>
-            <strong>设置提醒</strong>
+            <strong>提醒</strong>
           </button>
         </div>
-        <div class="home-actions">
-          <button type="button" id="openBackup">备份</button>
+      </section>
+
+      <dialog id="countdownDialog">
+        <div class="countdown-form">
+          <h2>倒计时</h2>
+          <p class="hint">分三类：下班、纪念日、倒计时。首页左卡最多稳定展示 3 条（主条 + 小条）。</p>
+          <div id="countdownList" class="countdown-list"></div>
+          <form id="countdownForm">
+            <input type="hidden" id="countdownEditId" value="" />
+            <div class="field">
+              <label for="countdownKindInput">类型</label>
+              <select id="countdownKindInput">
+                <option value="offwork">下班倒计时</option>
+                <option value="anniversary">纪念日</option>
+                <option value="countdown">倒计时</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="countdownTitleInput">标题</label>
+              <input id="countdownTitleInput" type="text" maxlength="40" placeholder="例如：距离下班还有" required />
+            </div>
+            <div class="field" id="countdownOffworkField">
+              <label for="countdownDailyTimeInput">每日下班时刻</label>
+              <input id="countdownDailyTimeInput" type="time" value="18:00" />
+            </div>
+            <div class="field" id="countdownAnniversaryField" hidden>
+              <label for="countdownAnniversaryInput">纪念日期</label>
+              <input id="countdownAnniversaryInput" type="date" />
+            </div>
+            <div class="field" id="countdownTargetField" hidden>
+              <label for="countdownTargetInput">目标时间</label>
+              <input id="countdownTargetInput" type="datetime-local" />
+            </div>
+            <div class="cloud-actions">
+              <button type="submit" class="primary" id="countdownSaveBtn">添加</button>
+              <button type="button" id="countdownCancel">完成</button>
+            </div>
+          </form>
+        </div>
+      </dialog>
+
+      <dialog id="weatherCityDialog">
+        <form method="dialog" class="countdown-form" id="weatherCityForm">
+          <h2>切换城市</h2>
+          <p class="hint">输入城市名，例如北京、上海、杭州。</p>
+          <label class="field">
+            <span class="label-text">城市</span>
+            <input id="weatherCityInput" type="text" maxlength="40" placeholder="北京" autocomplete="off" />
+          </label>
+          <p class="ok" id="weatherCityError" hidden></p>
+          <div class="cloud-actions">
+            <button type="submit" class="primary" id="weatherCitySave">确定</button>
+            <button type="button" id="weatherCityCancel">取消</button>
+          </div>
+        </form>
+      </dialog>
+
+      <dialog id="hotManageDialog">
+        <div class="countdown-form">
+          <h2>热搜订阅</h2>
+          <p class="hint">勾选要显示的源，可用上下调整顺序。至少保留一个。</p>
+          <div id="hotManageList" class="hot-manage-list"></div>
+          <div class="cloud-actions">
+            <button type="button" class="primary" id="hotManageSave">保存</button>
+            <button type="button" id="hotManageCancel">取消</button>
+          </div>
+        </div>
+      </dialog>
+
+      <section id="calendarView" hidden>
+        <div class="embed-bar window-bar">
+          <button type="button" id="backHomeFromCalendar">返回</button>
+        </div>
+        <header class="hero">
+          <h1>万年历</h1>
+          <p class="hint" id="calendarDetailToday">今天</p>
+        </header>
+        <div class="almanac-card">
+          <div class="almanac-nav">
+            <button type="button" id="calendarPrevMonth">上一月</button>
+            <strong id="calendarDetailTitle">2026年12月</strong>
+            <button type="button" id="calendarNextMonth">下一月</button>
+          </div>
+          <div class="home-calendar-weekdays almanac-weekdays" aria-hidden="true">
+            <span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span>
+          </div>
+          <div class="almanac-grid" id="calendarDetailGrid"></div>
+          <p class="hint" id="calendarDetailSelected">选择日期查看农历</p>
         </div>
       </section>
 
@@ -105,20 +257,31 @@
           <button type="button" id="backHomeFromHaxun">返回</button>
         </div>
         <header class="hero">
-          <h1>超拼 iOA</h1>
+          <h1>安全助手</h1>
           <p class="hint">
-            私人口袋开着时，超拼 iOA 的登录框出现后会填入公司邮箱、账号密码，以及认证器里的动态验证码。不会替你点击登录。只填写装在 Program Files\HaxunVPN 里的超拼 iOA 窗口，同名的其它程序不会收到密码。邮箱和密码只保存在 Windows 凭据管理器，不进密码库，所以密码库锁着时也会填写。填写由安装目录里的内置助手完成，不再往用户目录写脚本。
+            不会常驻后台扫描。打开下方开关并保存登录信息后，按快捷键（默认 Ctrl+Shift+I）开始约 30 秒限时填写：期间每 1.5 秒尝试写入公司邮箱、账号密码和认证器动态验证码，到时自动停。不会替你点击登录。只填写装在 Program Files\HaxunVPN 里的安全助手登录窗口。邮箱和密码在 Windows 凭据管理器，不进密码库。
           </p>
         </header>
         <div class="switch-row">
           <div class="copy">
-            <strong>自动填写</strong>
-            <span>关闭后不再写入登录框</span>
+            <strong>允许快捷键填写</strong>
+            <span>关掉后快捷键无效，也不会扫描</span>
           </div>
           <label class="switch">
             <input id="haxunEnabled" type="checkbox" />
             <span class="track"></span>
           </label>
+        </div>
+        <div class="field">
+          <label for="haxunHotkey">填写快捷键</label>
+          <input
+            id="haxunHotkey"
+            type="text"
+            readonly
+            spellcheck="false"
+            placeholder="点这里，然后按下新的组合键"
+          />
+          <p class="hint">点一下输入框，直接按你想用的键（例如 Ctrl+Alt+P）。按 Esc 取消。</p>
         </div>
         <div class="field">
           <label for="haxunTotpAccount">动态验证码账号</label>
@@ -139,7 +302,7 @@
         <p id="haxunState" class="hint"></p>
         <p id="haxunMessage" class="error"></p>
         <div class="cloud-actions">
-          <button type="button" class="primary" id="saveHaxun">保存并开启</button>
+          <button type="button" class="primary" id="saveHaxun">保存并允许快捷键</button>
           <button type="button" id="forgetHaxun">删除已保存的登录</button>
         </div>
       </section>

@@ -1,12 +1,17 @@
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
 import { mkdirSync, readFileSync, writeFileSync, existsSync, unlinkSync } from 'node:fs'
 import { join } from 'node:path'
-import { app, ipcMain } from 'electron'
+import { app, globalShortcut, ipcMain, Notification } from 'electron'
 import {
   HAXUN_AUTOFILL_PREF_FILE,
   HAXUN_CREDENTIAL_TARGET,
+  HAXUN_DEFAULT_HOTKEY,
+  HAXUN_SCAN_INTERVAL_MS,
+  HAXUN_SCAN_WINDOW_MS,
   checkAccount,
   checkPassword,
+  formatHotkeyLabel,
+  normalizeHotkey,
   readAutofillPref,
   serializeAutofillPref,
   type FillPhase
@@ -27,6 +32,10 @@ export type HaxunAutofillState = {
   account: string
   phase: FillPhase
   totpAccountId: string
+  hotkey: string
+  hotkeyLabel: string
+  scanning: boolean
+  scanRemainingMs: number
 }
 
 export type TotpCodeProvider = () => { code: string; accountId: string; name: string } | null
@@ -35,8 +44,12 @@ export type HaxunAutofillOptions = {
   credentialTarget?: string
   client?: HaxunClientTarget
   intervalMs?: number
+  scanWindowMs?: number
   helperPath?: string
   totpProvider?: TotpCodeProvider
+  /** 单测里关掉真正的全局快捷键注册 */
+  registerHotkeys?: boolean
+  notify?: (title: string, body: string) => void
 }
 
 type WorkerResult = { stdout: string; stderr: string }
@@ -50,7 +63,8 @@ const FILL_PHASES: readonly FillPhase[] = [
   'present',
   'filled',
   'code-filled',
-  'failed'
+  'failed',
+  'armed-idle'
 ]
 
 function isFillPhase(value: string): value is FillPhase {
@@ -83,22 +97,39 @@ export class HaxunAutofillController {
   private saved = false
   private account = ''
   private totpAccountId = ''
+  private hotkey = HAXUN_DEFAULT_HOTKEY
   private phase: FillPhase = 'no-login'
   private tickTimer: NodeJS.Timeout | null = null
+  private scanStopTimer: NodeJS.Timeout | null = null
+  private scanEndsAt = 0
   private ticking = false
   private stopping = false
+  private registeredHotkey: string | null = null
   private readonly credentialTarget: string
   private readonly client: HaxunClientTarget
   private readonly intervalMs: number
+  private readonly scanWindowMs: number
   private readonly helperPathOverride: string | undefined
+  private readonly shouldRegisterHotkeys: boolean
+  private readonly notify: (title: string, body: string) => void
   private totpProvider: TotpCodeProvider | null
 
   constructor(options: HaxunAutofillOptions = {}) {
     this.credentialTarget = options.credentialTarget ?? HAXUN_CREDENTIAL_TARGET
     this.client = options.client ?? defaultClientTarget(process.env.ProgramFiles)
-    this.intervalMs = options.intervalMs ?? 1500
+    this.intervalMs = options.intervalMs ?? HAXUN_SCAN_INTERVAL_MS
+    this.scanWindowMs = options.scanWindowMs ?? HAXUN_SCAN_WINDOW_MS
     this.helperPathOverride = options.helperPath
     this.totpProvider = options.totpProvider ?? null
+    this.shouldRegisterHotkeys = options.registerHotkeys !== false && process.platform === 'win32'
+    this.notify =
+      options.notify ??
+      ((title, body) => {
+        if (!Notification.isSupported()) {
+          return
+        }
+        new Notification({ title, body }).show()
+      })
   }
 
   setTotpProvider(provider: TotpCodeProvider | null): void {
@@ -109,10 +140,19 @@ export class HaxunAutofillController {
     return this.totpAccountId
   }
 
+  hotkeyLabel(): string {
+    return formatHotkeyLabel(this.hotkey)
+  }
+
+  isScanning(): boolean {
+    return this.scanEndsAt > Date.now()
+  }
+
   init(): void {
     const pref = readAutofillPref(this.readPrefRaw())
     this.enabled = pref.enabled
     this.totpAccountId = pref.totpAccountId
+    this.hotkey = pref.hotkey
     this.purgeLegacyWorkerScript()
     ipcMain.handle('haxun:state', () => this.state())
     ipcMain.handle('haxun:refresh', () => this.refresh())
@@ -128,21 +168,14 @@ export class HaxunAutofillController {
         if (!password.ok) {
           throw new Error(password.message)
         }
-        this.stopWatch()
-        try {
-          await this.run('save', encodeSaveInput(account.account, password.password))
-        } catch (error) {
-          if (this.enabled) {
-            this.startWatch()
-          }
-          throw error
-        }
+        this.stopScan()
+        await this.run('save', encodeSaveInput(account.account, password.password))
         this.enabled = true
         this.writePref()
         this.saved = true
         this.account = account.account
-        this.phase = 'no-client'
-        this.startWatch()
+        this.phase = 'armed-idle'
+        this.syncHotkeyRegistration()
         return this.state()
       }
     )
@@ -153,7 +186,8 @@ export class HaxunAutofillController {
       this.enabled = false
       this.phase = 'no-login'
       this.writePref()
-      this.stopWatch()
+      this.stopScan()
+      this.syncHotkeyRegistration()
       return this.state()
     })
     ipcMain.handle('haxun:enabled', async (_event, enabled: boolean) => {
@@ -166,12 +200,12 @@ export class HaxunAutofillController {
       this.enabled = enabled === true
       this.writePref()
       if (this.enabled) {
-        this.phase = 'no-client'
-        this.startWatch()
+        this.phase = 'armed-idle'
       } else {
         this.phase = 'no-login'
-        this.stopWatch()
+        this.stopScan()
       }
+      this.syncHotkeyRegistration()
       return this.state()
     })
     ipcMain.handle('haxun:setTotpAccount', (_event, accountId: string) => {
@@ -179,37 +213,67 @@ export class HaxunAutofillController {
       this.writePref()
       return this.state()
     })
+    ipcMain.handle('haxun:setHotkey', (_event, hotkey: string) => {
+      this.hotkey = normalizeHotkey(hotkey)
+      this.writePref()
+      this.syncHotkeyRegistration()
+      return this.state()
+    })
+    ipcMain.handle('haxun:triggerScan', () => this.triggerScan())
   }
 
-  /** 只有用户在私人口袋里亲手开过才启动；凭据管理器里已有同名条目也不会自动打开 */
+  /** 启动时只注册快捷键，绝不开始常驻扫描。 */
   startIfEnabled(): void {
     if (!this.enabled) {
+      this.syncHotkeyRegistration()
       return
     }
     void this.refresh()
       .then((state) => {
         if (state.saved && this.enabled) {
-          this.phase = 'no-client'
-          this.startWatch()
+          this.phase = 'armed-idle'
         }
+        this.syncHotkeyRegistration()
       })
       .catch(() => {
         this.phase = 'failed'
+        this.syncHotkeyRegistration()
       })
+  }
+
+  /** 快捷键或托盘菜单：开启约 30 秒限时扫描。 */
+  triggerScan(): HaxunAutofillState {
+    if (!this.enabled) {
+      throw new Error('请先打开「允许快捷键填写」')
+    }
+    if (!this.saved) {
+      throw new Error('请先保存公司邮箱和账号密码')
+    }
+    if (process.platform !== 'win32') {
+      throw new Error('安全助手填写只在 Windows 上可用')
+    }
+    this.beginScanWindow()
+    return this.state()
   }
 
   stop(): void {
     this.stopping = true
-    this.stopWatch()
+    this.stopScan()
+    this.unregisterHotkey()
   }
 
   private state(): HaxunAutofillState {
+    const scanning = this.scanEndsAt > Date.now()
     return {
       enabled: this.enabled,
       saved: this.saved,
       account: this.account,
       phase: this.enabled ? this.phase : 'no-login',
-      totpAccountId: this.totpAccountId
+      totpAccountId: this.totpAccountId,
+      hotkey: this.hotkey,
+      hotkeyLabel: formatHotkeyLabel(this.hotkey),
+      scanning,
+      scanRemainingMs: scanning ? Math.max(0, this.scanEndsAt - Date.now()) : 0
     }
   }
 
@@ -230,12 +294,15 @@ export class HaxunAutofillController {
     mkdirSync(join(path, '..'), { recursive: true })
     writeFileSync(
       path,
-      serializeAutofillPref({ enabled: this.enabled, totpAccountId: this.totpAccountId }),
+      serializeAutofillPref({
+        enabled: this.enabled,
+        totpAccountId: this.totpAccountId,
+        hotkey: this.hotkey
+      }),
       'utf8'
     )
   }
 
-  /** 旧版会把可改的 ps1 写进 userData；内置助手启用后清掉它。 */
   private purgeLegacyWorkerScript(): void {
     try {
       const legacy = join(app.getPath('userData'), 'haxun-autofill-worker.ps1')
@@ -253,31 +320,48 @@ export class HaxunAutofillController {
     this.account = this.saved && typeof parsed?.account === 'string' ? parsed.account : ''
     if (!this.saved) {
       this.phase = 'no-login'
+    } else if (this.enabled && this.scanEndsAt <= Date.now()) {
+      this.phase = 'armed-idle'
     }
     return this.state()
   }
 
-  private startWatch(): void {
-    if (process.platform !== 'win32' || this.stopping) {
+  private beginScanWindow(): void {
+    if (this.stopping) {
       return
     }
-    this.stopWatch()
+    this.stopScan()
+    this.scanEndsAt = Date.now() + this.scanWindowMs
+    this.phase = 'no-client'
+    this.notify('私人口袋', `开始填写安全助手（约 ${Math.round(this.scanWindowMs / 1000)} 秒）`)
     const tick = () => {
       void this.runTick()
     }
     tick()
     this.tickTimer = setInterval(tick, this.intervalMs)
+    this.scanStopTimer = setTimeout(() => {
+      this.stopScan()
+      if (this.enabled && this.saved) {
+        this.phase = 'armed-idle'
+      }
+      this.notify('私人口袋', '安全助手限时填写已结束')
+    }, this.scanWindowMs)
   }
 
-  private stopWatch(): void {
+  private stopScan(): void {
     if (this.tickTimer) {
       clearInterval(this.tickTimer)
       this.tickTimer = null
     }
+    if (this.scanStopTimer) {
+      clearTimeout(this.scanStopTimer)
+      this.scanStopTimer = null
+    }
+    this.scanEndsAt = 0
   }
 
   private async runTick(): Promise<void> {
-    if (this.ticking || this.stopping || !this.enabled) {
+    if (this.ticking || this.stopping || !this.enabled || this.scanEndsAt <= Date.now()) {
       return
     }
     this.ticking = true
@@ -296,13 +380,60 @@ export class HaxunAutofillController {
     }
   }
 
+  private syncHotkeyRegistration(): void {
+    if (!this.shouldRegisterHotkeys) {
+      return
+    }
+    this.unregisterHotkey()
+    if (!this.enabled || this.stopping) {
+      return
+    }
+    try {
+      const ok = globalShortcut.register(this.hotkey, () => {
+        try {
+          this.triggerScan()
+        } catch {
+          // 未保存等情况：静默，设置页会显示原因
+        }
+      })
+      if (ok) {
+        this.registeredHotkey = this.hotkey
+      } else {
+        this.phase = 'failed'
+      }
+    } catch {
+      this.phase = 'failed'
+    }
+  }
+
+  private unregisterHotkey(): void {
+    if (!this.shouldRegisterHotkeys) {
+      this.registeredHotkey = null
+      return
+    }
+    if (this.registeredHotkey) {
+      try {
+        globalShortcut.unregister(this.registeredHotkey)
+      } catch {
+        // ignore
+      }
+    } else {
+      try {
+        globalShortcut.unregister(this.hotkey)
+      } catch {
+        // ignore
+      }
+    }
+    this.registeredHotkey = null
+  }
+
   private helperPath(): string {
     return resolveHelperPath(this.helperPathOverride)
   }
 
   private spawn(op: HelperOp): ChildProcessWithoutNullStreams {
     if (process.platform !== 'win32') {
-      throw new Error('超拼 iOA 自动填写只在 Windows 上可用')
+      throw new Error('安全助手填写只在 Windows 上可用')
     }
     const path = this.helperPath()
     if (!existsSync(path)) {

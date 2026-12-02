@@ -175,6 +175,10 @@ const api = {
     account: string
     phase: FillPhase
     totpAccountId: string
+    hotkey: string
+    hotkeyLabel: string
+    scanning: boolean
+    scanRemainingMs: number
   }> => ipcRenderer.invoke('haxun:state'),
   haxunRefresh: (): Promise<{
     enabled: boolean
@@ -182,35 +186,204 @@ const api = {
     account: string
     phase: FillPhase
     totpAccountId: string
+    hotkey: string
+    hotkeyLabel: string
+    scanning: boolean
+    scanRemainingMs: number
   }> => ipcRenderer.invoke('haxun:refresh'),
   haxunSave: (input: {
     account: string
     password: string
     confirm: string
-  }): Promise<{ enabled: boolean; saved: boolean; account: string; phase: FillPhase; totpAccountId: string }> =>
-    ipcRenderer.invoke('haxun:save', input),
+  }): Promise<{
+    enabled: boolean
+    saved: boolean
+    account: string
+    phase: FillPhase
+    totpAccountId: string
+    hotkey: string
+    hotkeyLabel: string
+    scanning: boolean
+    scanRemainingMs: number
+  }> => ipcRenderer.invoke('haxun:save', input),
   haxunForget: (): Promise<{
     enabled: boolean
     saved: boolean
     account: string
     phase: FillPhase
     totpAccountId: string
+    hotkey: string
+    hotkeyLabel: string
+    scanning: boolean
+    scanRemainingMs: number
   }> => ipcRenderer.invoke('haxun:forget'),
   haxunEnabled: (
     enabled: boolean
-  ): Promise<{ enabled: boolean; saved: boolean; account: string; phase: FillPhase; totpAccountId: string }> =>
-    ipcRenderer.invoke('haxun:enabled', enabled),
+  ): Promise<{
+    enabled: boolean
+    saved: boolean
+    account: string
+    phase: FillPhase
+    totpAccountId: string
+    hotkey: string
+    hotkeyLabel: string
+    scanning: boolean
+    scanRemainingMs: number
+  }> => ipcRenderer.invoke('haxun:enabled', enabled),
   haxunSetTotpAccount: (
     accountId: string
-  ): Promise<{ enabled: boolean; saved: boolean; account: string; phase: FillPhase; totpAccountId: string }> =>
-    ipcRenderer.invoke('haxun:setTotpAccount', accountId),
+  ): Promise<{
+    enabled: boolean
+    saved: boolean
+    account: string
+    phase: FillPhase
+    totpAccountId: string
+    hotkey: string
+    hotkeyLabel: string
+    scanning: boolean
+    scanRemainingMs: number
+  }> => ipcRenderer.invoke('haxun:setTotpAccount', accountId),
+  haxunSetHotkey: (
+    hotkey: string
+  ): Promise<{
+    enabled: boolean
+    saved: boolean
+    account: string
+    phase: FillPhase
+    totpAccountId: string
+    hotkey: string
+    hotkeyLabel: string
+    scanning: boolean
+    scanRemainingMs: number
+  }> => ipcRenderer.invoke('haxun:setHotkey', hotkey),
+  haxunTriggerScan: (): Promise<{
+    enabled: boolean
+    saved: boolean
+    account: string
+    phase: FillPhase
+    totpAccountId: string
+    hotkey: string
+    hotkeyLabel: string
+    scanning: boolean
+    scanRemainingMs: number
+  }> => ipcRenderer.invoke('haxun:triggerScan'),
   onShowHaxun: (handler: () => void): (() => void) => {
     const listener = (): void => handler()
     ipcRenderer.on('settings:show-haxun', listener)
     return () => ipcRenderer.removeListener('settings:show-haxun', listener)
   },
   openRestSettings: (): Promise<void> => ipcRenderer.invoke('settings:open-rest'),
+  fitHomeWindow: (contentHeight: number): Promise<{ height: number }> =>
+    ipcRenderer.invoke('settings:fit-home', contentHeight),
   pocketSummary: (): Promise<{ restLabel: string; vaultUnlocked: boolean }> => ipcRenderer.invoke('pocket:summary'),
+  homeWidgetsGet: (): Promise<{
+    countdowns: Array<{
+      id: string
+      kind: 'offwork' | 'anniversary' | 'countdown'
+      title: string
+      dailyTime?: string
+      anniversaryDate?: string
+      targetIso?: string
+    }>
+  }> => ipcRenderer.invoke('homeWidgets:get'),
+  homeWidgetsSaveCountdowns: (
+    items: Array<{
+      id?: string
+      kind?: 'offwork' | 'anniversary' | 'countdown' | string
+      title: string
+      dailyTime?: string
+      anniversaryDate?: string
+      targetIso?: string
+    }>
+  ): Promise<{
+    countdowns: Array<{
+      id: string
+      kind: 'offwork' | 'anniversary' | 'countdown'
+      title: string
+      dailyTime?: string
+      anniversaryDate?: string
+      targetIso?: string
+    }>
+  }> => ipcRenderer.invoke('homeWidgets:saveCountdowns', items),
+  homeWidgetsSaveCountdown: (input: {
+    title: string
+    targetIso: string
+  }): Promise<{
+    countdowns: Array<{
+      id: string
+      kind: 'offwork' | 'anniversary' | 'countdown'
+      title: string
+      dailyTime?: string
+      anniversaryDate?: string
+      targetIso?: string
+    }>
+  }> => ipcRenderer.invoke('homeWidgets:saveCountdown', input),
+  homeFeedGetPrefs: (): Promise<{
+    weatherCity: string
+    hotSources: Array<{ id: string; enabled: boolean }>
+    activeHotSource: string
+  }> => ipcRenderer.invoke('homeFeed:getPrefs'),
+  homeFeedWeather: (): Promise<
+    | {
+        ok: true
+        data: {
+          city: string
+          query: string
+          temp: number
+          text: string
+          high: number
+          low: number
+          days: Array<{ date: string; weekday: string; text: string; high: number; low: number }>
+          updatedAt: number
+        }
+      }
+    | { ok: false; message: string }
+  > => ipcRenderer.invoke('homeFeed:weather'),
+  homeFeedSetWeatherCity: (
+    city: string
+  ): Promise<{
+    prefs: {
+      weatherCity: string
+      hotSources: Array<{ id: string; enabled: boolean }>
+      activeHotSource: string
+    }
+    weather:
+      | {
+          ok: true
+          data: {
+            city: string
+            query: string
+            temp: number
+            text: string
+            high: number
+            low: number
+            days: Array<{ date: string; weekday: string; text: string; high: number; low: number }>
+            updatedAt: number
+          }
+        }
+      | { ok: false; message: string }
+  }> => ipcRenderer.invoke('homeFeed:setWeatherCity', city),
+  homeFeedSaveHotPrefs: (input: {
+    hotSources?: Array<{ id: string; enabled: boolean }>
+    activeHotSource?: string
+  }): Promise<{
+    weatherCity: string
+    hotSources: Array<{ id: string; enabled: boolean }>
+    activeHotSource: string
+  }> => ipcRenderer.invoke('homeFeed:saveHotPrefs', input),
+  homeFeedHotList: (
+    source?: string
+  ): Promise<
+    | {
+        ok: true
+        source: string
+        items: Array<{ rank: number; title: string; url: string; heat?: string }>
+        updatedAt: number
+      }
+    | { ok: false; source: string; message: string }
+  > => ipcRenderer.invoke('homeFeed:hotList', source),
+  homeFeedOpenLink: (href: string): Promise<{ ok: boolean; message?: string }> =>
+    ipcRenderer.invoke('homeFeed:openLink', href),
   cloudGet: (): Promise<{ serverUrl: string; hasToken: boolean; hasBackupPassword: boolean }> =>
     ipcRenderer.invoke('cloud:get'),
   cloudSave: (input: {

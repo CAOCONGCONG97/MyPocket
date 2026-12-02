@@ -29,6 +29,11 @@ function sanitize(raw: Partial<AppSettings> | null | undefined): AppSettings {
   merged.shutdownCancelledDate = typeof merged.shutdownCancelledDate === 'string' ? merged.shutdownCancelledDate : ''
   merged.shutdownSkipNext = Boolean(merged.shutdownSkipNext)
   merged.shutdownSkippedSlot = typeof merged.shutdownSkippedSlot === 'string' ? merged.shutdownSkippedSlot : ''
+  merged.shutdownArmedSlot = typeof merged.shutdownArmedSlot === 'string' ? merged.shutdownArmedSlot : ''
+  // 旧版「仅本次」可能只写了 skipNext、没有档期键；无法判断针对哪一天，直接清掉以免隔日继续跳过
+  if (merged.shutdownSkipNext && !merged.shutdownSkippedSlot) {
+    merged.shutdownSkipNext = false
+  }
   merged.shutdownDeferredUntil = clampInt(
     merged.shutdownDeferredUntil,
     0,

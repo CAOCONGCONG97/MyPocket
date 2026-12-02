@@ -1,5 +1,6 @@
 import { app, BrowserWindow, screen } from 'electron'
 import { APP_DISPLAY_NAME } from '../shared/app-name'
+import { defaultHomeWindowHeight, fitWindowHeight } from '../shared/window-fit'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { guardNavigation } from './navigation-guard'
@@ -82,6 +83,7 @@ function windowIconPath(): string | undefined {
 export class SettingsWindowController {
   private window: BrowserWindow | null = null
   private restWindow: BrowserWindow | null = null
+  private fittingHome = false
 
   constructor(private readonly preloadPath: string) {}
 
@@ -100,18 +102,77 @@ export class SettingsWindowController {
     }
   }
 
+  /** 按首页内容抬高窗口，不超过当前屏工作区；小屏不够时留给页面滚动。 */
+  fitHome(contentHeight: number): { height: number } {
+    const win = this.window
+    if (!win || win.isDestroyed() || !Number.isFinite(contentHeight) || contentHeight <= 0) {
+      return { height: 0 }
+    }
+    const bounds = win.getBounds()
+    const content = win.getContentBounds()
+    const chromeHeight = Math.max(0, bounds.height - content.height)
+    const display = screen.getDisplayMatching(bounds)
+    const nextHeight = fitWindowHeight({
+      currentHeight: bounds.height,
+      contentHeight,
+      chromeHeight,
+      workAreaHeight: display.workArea.height,
+      minHeight: 480,
+      maxHeight: 1400
+    })
+    if (nextHeight === bounds.height) {
+      return { height: nextHeight }
+    }
+    this.fittingHome = true
+    const nextY = Math.min(bounds.y, display.workArea.y + display.workArea.height - nextHeight)
+    win.setBounds({
+      x: bounds.x,
+      y: Math.max(display.workArea.y, nextY),
+      width: bounds.width,
+      height: nextHeight
+    })
+    this.fittingHome = false
+    writeBounds(win.getBounds())
+    return { height: nextHeight }
+  }
+
+  private async measureAndFitHome(): Promise<void> {
+    const win = this.window
+    if (!win || win.isDestroyed()) {
+      return
+    }
+    try {
+      const contentHeight = (await win.webContents.executeJavaScript(`(() => {
+        const home = document.getElementById('homeView');
+        if (!home || home.hidden) return 0;
+        const page = document.querySelector('main.page');
+        const bottom = Math.max(
+          home.getBoundingClientRect().bottom,
+          page ? page.getBoundingClientRect().bottom : 0,
+          document.documentElement.scrollHeight
+        );
+        return Math.ceil(bottom + 8);
+      })()`)) as number
+      this.fitHome(contentHeight)
+    } catch (error) {
+      console.warn('[pocket] fit home failed', error)
+    }
+  }
+
   open(): void {
     if (this.window && !this.window.isDestroyed()) {
       this.window.show()
       this.window.focus()
+      void this.measureAndFitHome()
       return
     }
     const saved = readBounds()
     const placed = saved && boundsOnScreen(saved) ? saved : null
+    const defaultHeight = defaultHomeWindowHeight()
     this.window = new BrowserWindow({
       // 窄于顶栏一行时拉开，标题在左、操作在右；用户再缩小后仍记住新宽度
       width: saved && saved.width >= 720 ? saved.width : 920,
-      height: saved?.height ?? 680,
+      height: saved && saved.height >= defaultHeight ? saved.height : defaultHeight,
       x: placed?.x,
       y: placed?.y,
       minWidth: 420,
@@ -134,6 +195,9 @@ export class SettingsWindowController {
     guardNavigation(this.window)
     let saveTimer: NodeJS.Timeout | null = null
     const scheduleSave = (): void => {
+      if (this.fittingHome) {
+        return
+      }
       if (saveTimer) {
         clearTimeout(saveTimer)
       }
@@ -154,7 +218,10 @@ export class SettingsWindowController {
       }
     })
     this.window.once('ready-to-show', () => {
-      this.window?.show()
+      void (async () => {
+        await this.measureAndFitHome()
+        this.window?.show()
+      })()
     })
     this.window.on('closed', () => {
       this.window = null

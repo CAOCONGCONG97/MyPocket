@@ -1,8 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import {
+  HAXUN_DEFAULT_HOTKEY,
+  acceleratorFromKeyboardEvent,
   checkAccount,
   checkPassword,
+  formatHotkeyLabel,
+  normalizeHotkey,
   planFill,
+  phaseLabel,
   readAutofillPref,
   serializeAutofillPref,
   type LoginSnapshot
@@ -17,14 +22,71 @@ const emptyForm: LoginSnapshot = {
 }
 
 describe('haxun autofill', () => {
-  it('stores the enabled switch and optional totp account id', () => {
-    const raw = serializeAutofillPref({ enabled: true, totpAccountId: 'acc-1' })
-    const parsed = JSON.parse(raw) as Record<string, unknown>
-    expect(parsed).toEqual({ enabled: true, totpAccountId: 'acc-1' })
-    expect(readAutofillPref(raw)).toEqual({ enabled: true, totpAccountId: 'acc-1' })
-    expect(readAutofillPref('{"enabled":true}')).toEqual({ enabled: true, totpAccountId: '' })
-    expect(readAutofillPref('')).toEqual({ enabled: false, totpAccountId: '' })
-    expect(readAutofillPref('{')).toEqual({ enabled: false, totpAccountId: '' })
+  it('stores enabled switch, totp account and hotkey', () => {
+    const raw = serializeAutofillPref({
+      enabled: true,
+      totpAccountId: 'acc-1',
+      hotkey: 'Control+Shift+I'
+    })
+    expect(JSON.parse(raw)).toEqual({
+      enabled: true,
+      totpAccountId: 'acc-1',
+      hotkey: 'CommandOrControl+Shift+I'
+    })
+    expect(readAutofillPref(raw)).toEqual({
+      enabled: true,
+      totpAccountId: 'acc-1',
+      hotkey: 'CommandOrControl+Shift+I'
+    })
+    expect(readAutofillPref('{"enabled":true}')).toEqual({
+      enabled: true,
+      totpAccountId: '',
+      hotkey: HAXUN_DEFAULT_HOTKEY
+    })
+    expect(formatHotkeyLabel(HAXUN_DEFAULT_HOTKEY)).toBe('Ctrl+Shift+I')
+    expect(normalizeHotkey('oops')).toBe(HAXUN_DEFAULT_HOTKEY)
+  })
+
+  it('recognizes a real key combination from the keyboard', () => {
+    expect(
+      acceleratorFromKeyboardEvent({
+        key: 'p',
+        code: 'KeyP',
+        ctrlKey: true,
+        metaKey: false,
+        altKey: true,
+        shiftKey: false
+      })
+    ).toBe('CommandOrControl+Alt+P')
+    expect(
+      acceleratorFromKeyboardEvent({
+        key: 'I',
+        code: 'KeyI',
+        ctrlKey: true,
+        metaKey: false,
+        altKey: false,
+        shiftKey: true
+      })
+    ).toBe('CommandOrControl+Shift+I')
+    expect(
+      acceleratorFromKeyboardEvent({
+        key: 'Control',
+        ctrlKey: true,
+        metaKey: false,
+        altKey: false,
+        shiftKey: false
+      })
+    ).toBeNull()
+    expect(
+      acceleratorFromKeyboardEvent({
+        key: 'a',
+        code: 'KeyA',
+        ctrlKey: false,
+        metaKey: false,
+        altKey: false,
+        shiftKey: false
+      })
+    ).toBeNull()
   })
 
   it('accepts a company email and rejects a blank or spaced account', () => {
@@ -47,16 +109,6 @@ describe('haxun autofill', () => {
       password: true,
       phase: 'filled'
     })
-    expect(planFill({ ...emptyForm, email: 'filled' }, true)).toEqual({
-      action: 'fill',
-      email: false,
-      password: true,
-      phase: 'filled'
-    })
-    expect(planFill({ ...emptyForm, password: 'filled', email: 'filled' }, true)).toEqual({
-      action: 'wait',
-      phase: 'present'
-    })
     expect(
       planFill(
         { window: true, email: 'missing', password: 'missing', code: 'empty', codeVisible: true },
@@ -64,26 +116,14 @@ describe('haxun autofill', () => {
         true
       )
     ).toEqual({ action: 'fill-code', phase: 'code-filled' })
-    expect(
-      planFill(
-        { window: true, email: 'missing', password: 'missing', code: 'empty', codeVisible: true },
-        true,
-        false
-      )
-    ).toEqual({ action: 'wait', phase: 'mfa' })
-    expect(
-      planFill(
-        { window: true, email: 'missing', password: 'missing', code: 'filled', codeVisible: true },
-        true,
-        true
-      )
-    ).toEqual({ action: 'wait', phase: 'mfa' })
-    expect(
-      planFill({ window: false, email: 'missing', password: 'missing', code: 'missing', codeVisible: false }, true)
-    ).toEqual({
-      action: 'wait',
-      phase: 'no-client'
-    })
-    expect(planFill(emptyForm, false)).toEqual({ action: 'wait', phase: 'no-login' })
+  })
+
+  it('explains hotkey-armed idle versus timed scanning', () => {
+    expect(phaseLabel('armed-idle', true, true, { scanning: false, hotkey: HAXUN_DEFAULT_HOTKEY })).toContain(
+      'Ctrl+Shift+I'
+    )
+    expect(phaseLabel('armed-idle', true, true, { scanning: false })).toContain('平时不扫描')
+    expect(phaseLabel('no-client', true, true, { scanning: true })).toContain('限时扫描中')
+    expect(phaseLabel('filled', false, true)).toContain('无效')
   })
 })

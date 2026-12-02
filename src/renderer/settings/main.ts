@@ -1,4 +1,37 @@
-import { phaseLabel } from '../../shared/haxun-autofill'
+import {
+  HAXUN_DEFAULT_HOTKEY,
+  acceleratorFromKeyboardEvent,
+  formatHotkeyLabel,
+  phaseLabel
+} from '../../shared/haxun-autofill'
+import {
+  COUNTDOWN_KIND_LABEL,
+  DEFAULT_COUNTDOWN_TITLE,
+  DEFAULT_OFFWORK_TIME,
+  HOME_COUNTDOWN_VISIBLE,
+  MAX_COUNTDOWNS,
+  buildMonthGrid,
+  createCountdownId,
+  defaultCountdownTarget,
+  formatClockDate,
+  formatClockTime,
+  formatCountdownItem,
+  normalizeDailyTime,
+  shiftMonth,
+  visibleCountdownsForHome,
+  toLocalDateInputValue,
+  toLunar,
+  type CountdownItem,
+  type CountdownKind
+} from '../../shared/home-widgets'
+import {
+  HOT_SOURCE_DEFS,
+  type HomeFeedPrefs,
+  type HotSourceId,
+  type HotSourcePref,
+  type WeatherSnapshot
+} from '../../shared/home-feed'
+import { weatherIconHtml } from '../../shared/weather-icons'
 const form = document.getElementById('form') as HTMLFormElement
 const modeFixed = document.getElementById('modeFixed') as HTMLInputElement
 const modeCumulative = document.getElementById('modeCumulative') as HTMLInputElement
@@ -22,18 +55,42 @@ const homeView = document.getElementById('homeView') as HTMLElement
 const settingsView = document.getElementById('settingsView') as HTMLElement
 const backupView = document.getElementById('backupView') as HTMLElement
 const haxunView = document.getElementById('haxunView') as HTMLElement
+const calendarView = document.getElementById('calendarView') as HTMLElement
 
-type HomePane = 'home' | 'rest' | 'backup' | 'haxun'
+type HomePane = 'home' | 'rest' | 'backup' | 'haxun' | 'calendar'
 
 function showPane(pane: HomePane): void {
   homeView.hidden = pane !== 'home'
   settingsView.hidden = pane !== 'rest'
   backupView.hidden = pane !== 'backup'
   haxunView.hidden = pane !== 'haxun'
+  calendarView.hidden = pane !== 'calendar'
+}
+
+function measureHomeContentHeight(): number {
+  if (homeView.hidden) {
+    return 0
+  }
+  const page = document.querySelector('main.page')
+  const bottom = Math.max(
+    homeView.getBoundingClientRect().bottom,
+    page ? page.getBoundingClientRect().bottom : 0,
+    document.documentElement.scrollHeight
+  )
+  return Math.ceil(bottom + 8)
+}
+
+async function requestFitHomeWindow(): Promise<void> {
+  const contentHeight = measureHomeContentHeight()
+  if (contentHeight <= 0) {
+    return
+  }
+  await window.pocket.fitHomeWindow(contentHeight)
 }
 
 function showHome(): void {
   showPane('home')
+  void requestFitHomeWindow()
 }
 
 function showRestSettings(): void {
@@ -189,6 +246,519 @@ document.getElementById('openClipboard')?.addEventListener('click', () => {
   openInside('clipboard')
 })
 
+const homeClockTime = document.getElementById('homeClockTime') as HTMLElement
+const homeClockDate = document.getElementById('homeClockDate') as HTMLElement
+const countdownTitle = document.getElementById('countdownTitle') as HTMLElement
+const countdownValue = document.getElementById('countdownValue') as HTMLElement
+const countdownMeta = document.getElementById('countdownMeta') as HTMLElement
+const countdownSecondary = document.getElementById('countdownSecondary') as HTMLElement
+const countdownHint = document.getElementById('countdownHint') as HTMLElement
+const calendarDay = document.getElementById('calendarDay') as HTMLElement
+const calendarMonthLabel = document.getElementById('calendarMonthLabel') as HTMLElement
+const calendarLunar = document.getElementById('calendarLunar') as HTMLElement
+const calendarGrid = document.getElementById('calendarGrid') as HTMLElement
+const countdownDialog = document.getElementById('countdownDialog') as HTMLDialogElement
+const countdownList = document.getElementById('countdownList') as HTMLElement
+const countdownEditId = document.getElementById('countdownEditId') as HTMLInputElement
+const countdownKindInput = document.getElementById('countdownKindInput') as HTMLSelectElement
+const countdownTitleInput = document.getElementById('countdownTitleInput') as HTMLInputElement
+const countdownDailyTimeInput = document.getElementById('countdownDailyTimeInput') as HTMLInputElement
+const countdownAnniversaryInput = document.getElementById('countdownAnniversaryInput') as HTMLInputElement
+const countdownTargetInput = document.getElementById('countdownTargetInput') as HTMLInputElement
+const countdownOffworkField = document.getElementById('countdownOffworkField') as HTMLElement
+const countdownAnniversaryField = document.getElementById('countdownAnniversaryField') as HTMLElement
+const countdownTargetField = document.getElementById('countdownTargetField') as HTMLElement
+const countdownSaveBtn = document.getElementById('countdownSaveBtn') as HTMLButtonElement
+const calendarDetailToday = document.getElementById('calendarDetailToday') as HTMLElement
+const calendarDetailTitle = document.getElementById('calendarDetailTitle') as HTMLElement
+const calendarDetailGrid = document.getElementById('calendarDetailGrid') as HTMLElement
+const calendarDetailSelected = document.getElementById('calendarDetailSelected') as HTMLElement
+const weatherCard = document.getElementById('weatherCard') as HTMLButtonElement
+const weatherCityEl = document.getElementById('weatherCity') as HTMLElement
+const weatherTempEl = document.getElementById('weatherTemp') as HTMLElement
+const weatherIconEl = document.getElementById('weatherIcon') as HTMLElement
+const weatherTextEl = document.getElementById('weatherText') as HTMLElement
+const weatherRangeEl = document.getElementById('weatherRange') as HTMLElement
+const weatherDaysEl = document.getElementById('weatherDays') as HTMLElement
+const weatherErrorEl = document.getElementById('weatherError') as HTMLElement
+const weatherCityDialog = document.getElementById('weatherCityDialog') as HTMLDialogElement
+const weatherCityInput = document.getElementById('weatherCityInput') as HTMLInputElement
+const weatherCityError = document.getElementById('weatherCityError') as HTMLElement
+const hotTabsEl = document.getElementById('hotTabs') as HTMLElement
+const hotListEl = document.getElementById('hotList') as HTMLElement
+const hotManageDialog = document.getElementById('hotManageDialog') as HTMLDialogElement
+const hotManageList = document.getElementById('hotManageList') as HTMLElement
+
+let countdowns: CountdownItem[] = []
+let calendarCursor = new Date()
+let feedPrefs: HomeFeedPrefs | null = null
+let draftHotSources: HotSourcePref[] = []
+let selectedDateKey = ''
+
+function currentCountdownKind(): CountdownKind {
+  const value = countdownKindInput.value
+  if (value === 'anniversary' || value === 'countdown' || value === 'offwork') {
+    return value
+  }
+  return 'offwork'
+}
+
+function syncCountdownKindFields(kind = currentCountdownKind()): void {
+  countdownOffworkField.hidden = kind !== 'offwork'
+  countdownAnniversaryField.hidden = kind !== 'anniversary'
+  countdownTargetField.hidden = kind !== 'countdown'
+  countdownDailyTimeInput.required = kind === 'offwork'
+  countdownAnniversaryInput.required = kind === 'anniversary'
+  countdownTargetInput.required = kind === 'countdown'
+  if (kind === 'offwork' && !countdownTitleInput.value.trim()) {
+    countdownTitleInput.placeholder = '例如：距离下班还有'
+  } else if (kind === 'anniversary') {
+    countdownTitleInput.placeholder = '例如：在一起'
+  } else {
+    countdownTitleInput.placeholder = '例如：距离考试还有'
+  }
+}
+
+function resetCountdownForm(now = new Date()): void {
+  countdownEditId.value = ''
+  countdownKindInput.value = 'offwork'
+  countdownTitleInput.value = DEFAULT_COUNTDOWN_TITLE
+  countdownDailyTimeInput.value = DEFAULT_OFFWORK_TIME
+  countdownAnniversaryInput.value = toLocalDateInputValue(now)
+  countdownTargetInput.value = defaultCountdownTarget(now)
+  countdownSaveBtn.textContent = '添加'
+  syncCountdownKindFields('offwork')
+}
+
+function fillCountdownForm(item: CountdownItem, now = new Date()): void {
+  countdownEditId.value = item.id
+  countdownKindInput.value = item.kind
+  countdownTitleInput.value = item.title
+  countdownDailyTimeInput.value = normalizeDailyTime(item.dailyTime ?? DEFAULT_OFFWORK_TIME)
+  countdownAnniversaryInput.value = item.anniversaryDate ?? toLocalDateInputValue(now)
+  countdownTargetInput.value = item.targetIso ?? defaultCountdownTarget(now)
+  countdownSaveBtn.textContent = '保存'
+  syncCountdownKindFields(item.kind)
+  countdownTitleInput.focus()
+}
+
+function buildCountdownFromForm(): CountdownItem | null {
+  const kind = currentCountdownKind()
+  const title = countdownTitleInput.value.trim()
+  if (!title) {
+    return null
+  }
+  const id = countdownEditId.value.trim() || createCountdownId()
+  if (kind === 'offwork') {
+    return {
+      id,
+      kind,
+      title,
+      dailyTime: normalizeDailyTime(countdownDailyTimeInput.value || DEFAULT_OFFWORK_TIME)
+    }
+  }
+  if (kind === 'anniversary') {
+    const anniversaryDate = countdownAnniversaryInput.value.trim()
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(anniversaryDate)) {
+      return null
+    }
+    return { id, kind, title, anniversaryDate }
+  }
+  const targetIso = countdownTargetInput.value.trim()
+  if (!Number.isFinite(Date.parse(targetIso))) {
+    return null
+  }
+  return { id, kind, title, targetIso }
+}
+
+function renderCountdownList(now = new Date()): void {
+  countdownList.innerHTML = ''
+  if (countdowns.length === 0) {
+    const empty = document.createElement('p')
+    empty.className = 'hint'
+    empty.textContent = '还没有条目，添加下班、纪念日或倒计时吧。'
+    countdownList.appendChild(empty)
+    return
+  }
+  for (const item of countdowns) {
+    const display = formatCountdownItem(item, now)
+    const row = document.createElement('div')
+    row.className = 'countdown-item'
+    const main = document.createElement('div')
+    main.className = 'countdown-item-main'
+    const title = document.createElement('div')
+    title.className = 'countdown-item-title'
+    const tag = document.createElement('span')
+    tag.className = 'countdown-kind-tag'
+    tag.textContent = COUNTDOWN_KIND_LABEL[item.kind]
+    title.append(tag, document.createTextNode(item.title))
+    const meta = document.createElement('div')
+    meta.className = 'countdown-item-meta'
+    meta.textContent = `${display.value} · ${display.meta}`
+    main.append(title, meta)
+    const actions = document.createElement('div')
+    actions.className = 'countdown-item-actions'
+    const editBtn = document.createElement('button')
+    editBtn.type = 'button'
+    editBtn.textContent = '编辑'
+    editBtn.addEventListener('click', () => {
+      fillCountdownForm(item, now)
+    })
+    const deleteBtn = document.createElement('button')
+    deleteBtn.type = 'button'
+    deleteBtn.className = 'danger'
+    deleteBtn.textContent = '删除'
+    deleteBtn.addEventListener('click', () => {
+      void (async () => {
+        const next = countdowns.filter((entry) => entry.id !== item.id)
+        await persistCountdowns(next)
+        resetCountdownForm()
+      })()
+    })
+    actions.append(editBtn, deleteBtn)
+    row.append(main, actions)
+    countdownList.appendChild(row)
+  }
+}
+
+function renderMiniCalendar(now = new Date()): void {
+  calendarDay.textContent = String(now.getDate())
+  calendarMonthLabel.textContent = `${now.getMonth() + 1}月`
+  calendarLunar.textContent = toLunar(now)?.label ?? '农历'
+  const { cells } = buildMonthGrid(now)
+  calendarGrid.innerHTML = ''
+  for (const cell of cells) {
+    const span = document.createElement('span')
+    span.textContent = String(cell.day)
+    if (cell.inMonth) span.classList.add('in-month')
+    if (cell.isToday) span.classList.add('is-today')
+    calendarGrid.appendChild(span)
+  }
+}
+
+function describeSelectedDate(date: Date): string {
+  const weekday = ['日', '一', '二', '三', '四', '五', '六'][date.getDay()]
+  const lunar = toLunar(date)
+  const solar = `${date.getFullYear()}年${date.getMonth() + 1}月${date.getDate()}日 星期${weekday}`
+  return lunar ? `${solar} · ${lunar.label}` : solar
+}
+
+function renderAlmanac(): void {
+  const now = new Date()
+  if (!selectedDateKey) {
+    selectedDateKey = `${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}`
+    calendarDetailSelected.textContent = describeSelectedDate(now)
+  }
+  calendarDetailToday.textContent = `今天 ${describeSelectedDate(now)}`
+  calendarDetailTitle.textContent = `${calendarCursor.getFullYear()}年${calendarCursor.getMonth() + 1}月`
+  const { cells } = buildMonthGrid(calendarCursor, { includeLunar: true, today: now })
+  calendarDetailGrid.innerHTML = ''
+  for (const cell of cells) {
+    const button = document.createElement('button')
+    button.type = 'button'
+    button.className = 'almanac-cell'
+    if (cell.inMonth) button.classList.add('in-month')
+    if (cell.isToday) button.classList.add('is-today')
+    if (cell.dateKey && cell.dateKey === selectedDateKey) button.classList.add('is-selected')
+    const day = document.createElement('span')
+    day.className = 'day'
+    day.textContent = String(cell.day)
+    const lunar = document.createElement('span')
+    lunar.className = 'lunar'
+    lunar.textContent = cell.lunarText ?? ''
+    button.append(day, lunar)
+    button.addEventListener('click', () => {
+      if (!cell.dateKey) return
+      selectedDateKey = cell.dateKey
+      const [y, m, d] = cell.dateKey.split('-').map(Number)
+      calendarDetailSelected.textContent = describeSelectedDate(new Date(y!, m! - 1, d!))
+      renderAlmanac()
+    })
+    calendarDetailGrid.appendChild(button)
+  }
+}
+
+function showCalendar(): void {
+  const now = new Date()
+  calendarCursor = new Date(now.getFullYear(), now.getMonth(), 1)
+  selectedDateKey = `${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}`
+  calendarDetailSelected.textContent = describeSelectedDate(now)
+  renderAlmanac()
+  showPane('calendar')
+}
+
+function renderHomeCountdowns(now = new Date()): void {
+  const visible = visibleCountdownsForHome(countdowns, now, HOME_COUNTDOWN_VISIBLE)
+  const primary = visible[0]
+  if (!primary) {
+    countdownTitle.textContent = '添加倒计时'
+    countdownValue.textContent = '--'
+    countdownMeta.textContent = ''
+    countdownSecondary.hidden = true
+    countdownSecondary.innerHTML = ''
+    countdownHint.textContent = '点按添加下班 / 纪念日 / 倒计时'
+    return
+  }
+
+  const primaryDisplay = formatCountdownItem(primary, now)
+  countdownTitle.textContent = primaryDisplay.title
+  countdownValue.textContent = primaryDisplay.value
+  countdownMeta.textContent = `${COUNTDOWN_KIND_LABEL[primary.kind]} · ${primaryDisplay.meta}`
+
+  const rest = visible.slice(1)
+  countdownSecondary.innerHTML = ''
+  if (rest.length === 0) {
+    countdownSecondary.hidden = true
+  } else {
+    countdownSecondary.hidden = false
+    for (const item of rest) {
+      const display = formatCountdownItem(item, now)
+      const row = document.createElement('div')
+      row.className = 'countdown-secondary-row'
+      const title = document.createElement('div')
+      title.className = 'countdown-secondary-title'
+      const tag = document.createElement('span')
+      tag.className = 'countdown-kind-tag'
+      tag.textContent = COUNTDOWN_KIND_LABEL[item.kind]
+      const name = document.createElement('span')
+      name.className = 'countdown-secondary-name'
+      name.textContent = display.title
+      title.append(tag, name)
+      const value = document.createElement('div')
+      value.className = 'countdown-secondary-value'
+      value.textContent = display.value
+      row.append(title, value)
+      countdownSecondary.appendChild(row)
+    }
+  }
+
+  countdownHint.textContent =
+    countdowns.length > HOME_COUNTDOWN_VISIBLE
+      ? `点按管理全部 ${countdowns.length} 条（首页 ${HOME_COUNTDOWN_VISIBLE}）`
+      : countdowns.length > 1
+        ? `点按管理全部 ${countdowns.length} 条`
+        : '点按管理'
+}
+
+function renderHomeClock(now = new Date()): void {
+  homeClockTime.textContent = formatClockTime(now)
+  homeClockDate.textContent = formatClockDate(now)
+  renderHomeCountdowns(now)
+  renderMiniCalendar(now)
+}
+
+async function loadHomeWidgets(): Promise<void> {
+  const state = await window.pocket.homeWidgetsGet()
+  countdowns = state.countdowns
+  renderHomeClock()
+  await requestFitHomeWindow()
+}
+
+function renderWeather(data: WeatherSnapshot): void {
+  weatherErrorEl.hidden = true
+  weatherCityEl.textContent = data.city
+  weatherTempEl.textContent = `${Math.round(data.temp)}°`
+  weatherIconEl.innerHTML = weatherIconHtml(data.text, 40)
+  weatherTextEl.textContent = data.text
+  weatherRangeEl.textContent = `今 ${Math.round(data.high)}° / ${Math.round(data.low)}°`
+  weatherDaysEl.innerHTML = ''
+  data.days.slice(0, 5).forEach((day, index) => {
+    const cell = document.createElement('div')
+    cell.className = index === 0 ? 'home-weather-day is-today' : 'home-weather-day'
+    const label = document.createElement('span')
+    label.className = 'home-weather-day-label'
+    label.textContent = index === 0 ? '今天' : day.weekday || day.date.slice(5)
+    const icon = document.createElement('span')
+    icon.className = 'home-weather-day-icon'
+    icon.innerHTML = weatherIconHtml(day.text, 20)
+    const text = document.createElement('span')
+    text.className = 'home-weather-day-text'
+    text.textContent = day.text
+    const temps = document.createElement('span')
+    temps.className = 'home-weather-day-temps'
+    const high = document.createElement('strong')
+    high.textContent = `${Math.round(day.high)}°`
+    const low = document.createElement('em')
+    low.textContent = `${Math.round(day.low)}°`
+    temps.append(high, low)
+    cell.append(label, icon, text, temps)
+    weatherDaysEl.appendChild(cell)
+  })
+}
+
+function showWeatherError(message: string): void {
+  weatherErrorEl.hidden = false
+  weatherErrorEl.textContent = message
+  weatherTempEl.textContent = '--°'
+  weatherIconEl.innerHTML = weatherIconHtml('未知', 40)
+  weatherTextEl.textContent = '暂不可用'
+  weatherRangeEl.textContent = '今 --° / --°'
+  weatherDaysEl.innerHTML = ''
+}
+
+async function loadWeather(): Promise<void> {
+  weatherTextEl.textContent = '加载中…'
+  weatherErrorEl.hidden = true
+  try {
+    const result = await window.pocket.homeFeedWeather()
+    if (!result.ok) {
+      showWeatherError(result.message)
+      return
+    }
+    renderWeather(result.data)
+  } catch (error) {
+    showWeatherError(error instanceof Error ? error.message : '天气加载失败')
+  }
+}
+
+function sourceLabel(id: string): string {
+  return HOT_SOURCE_DEFS.find((item) => item.id === id)?.label ?? id
+}
+
+function renderHotTabs(): void {
+  if (!feedPrefs) {
+    return
+  }
+  hotTabsEl.innerHTML = ''
+  const enabled = feedPrefs.hotSources.filter((item) => item.enabled)
+  for (const item of enabled) {
+    const btn = document.createElement('button')
+    btn.type = 'button'
+    btn.className = `home-hot-tab${item.id === feedPrefs.activeHotSource ? ' is-active' : ''}`
+    btn.textContent = sourceLabel(item.id)
+    btn.addEventListener('click', () => {
+      void switchHotSource(item.id)
+    })
+    hotTabsEl.appendChild(btn)
+  }
+}
+
+function renderHotList(
+  result:
+    | { ok: true; items: Array<{ rank: number; title: string; url: string; heat?: string }> }
+    | { ok: false; message: string }
+): void {
+  hotListEl.innerHTML = ''
+  if (!result.ok) {
+    const empty = document.createElement('p')
+    empty.className = 'home-hot-empty'
+    empty.textContent = result.message
+    hotListEl.appendChild(empty)
+    return
+  }
+  if (result.items.length === 0) {
+    const empty = document.createElement('p')
+    empty.className = 'home-hot-empty'
+    empty.textContent = '暂无热搜'
+    hotListEl.appendChild(empty)
+    return
+  }
+  for (const item of result.items) {
+    const row = document.createElement('button')
+    row.type = 'button'
+    row.className = 'home-hot-item'
+    const rank = document.createElement('span')
+    rank.className = 'home-hot-rank'
+    rank.textContent = String(item.rank)
+    const title = document.createElement('span')
+    title.className = 'home-hot-title'
+    title.textContent = item.title
+    row.append(rank, title)
+    if (item.heat) {
+      const heat = document.createElement('span')
+      heat.className = 'home-hot-heat'
+      heat.textContent = item.heat
+      row.appendChild(heat)
+    }
+    row.addEventListener('click', () => {
+      void window.pocket.homeFeedOpenLink(item.url)
+    })
+    hotListEl.appendChild(row)
+  }
+}
+
+async function loadHotList(source?: string): Promise<void> {
+  hotListEl.innerHTML = ''
+  const loading = document.createElement('p')
+  loading.className = 'home-hot-empty'
+  loading.textContent = '正在加载热搜…'
+  hotListEl.appendChild(loading)
+  try {
+    const result = await window.pocket.homeFeedHotList(source)
+    renderHotList(result)
+  } catch (error) {
+    renderHotList({
+      ok: false,
+      message: error instanceof Error ? error.message : '热搜加载失败'
+    })
+  }
+}
+
+async function switchHotSource(id: HotSourceId): Promise<void> {
+  if (!feedPrefs) {
+    return
+  }
+  feedPrefs = await window.pocket.homeFeedSaveHotPrefs({ activeHotSource: id })
+  renderHotTabs()
+  await loadHotList(id)
+}
+
+function renderHotManageList(): void {
+  hotManageList.innerHTML = ''
+  draftHotSources.forEach((item, index) => {
+    const row = document.createElement('div')
+    row.className = 'hot-manage-row'
+    const label = document.createElement('label')
+    const check = document.createElement('input')
+    check.type = 'checkbox'
+    check.checked = item.enabled
+    check.addEventListener('change', () => {
+      draftHotSources[index] = { ...item, enabled: check.checked }
+    })
+    label.append(check, document.createTextNode(sourceLabel(item.id)))
+    const up = document.createElement('button')
+    up.type = 'button'
+    up.textContent = '上'
+    up.disabled = index === 0
+    up.addEventListener('click', () => {
+      if (index === 0) {
+        return
+      }
+      ;[draftHotSources[index - 1], draftHotSources[index]] = [draftHotSources[index]!, draftHotSources[index - 1]!]
+      renderHotManageList()
+    })
+    const down = document.createElement('button')
+    down.type = 'button'
+    down.textContent = '下'
+    down.disabled = index === draftHotSources.length - 1
+    down.addEventListener('click', () => {
+      if (index >= draftHotSources.length - 1) {
+        return
+      }
+      ;[draftHotSources[index], draftHotSources[index + 1]] = [draftHotSources[index + 1]!, draftHotSources[index]!]
+      renderHotManageList()
+    })
+    row.append(label, up, down)
+    hotManageList.appendChild(row)
+  })
+}
+
+async function loadHomeFeed(): Promise<void> {
+  const prefs = await window.pocket.homeFeedGetPrefs()
+  feedPrefs = prefs as HomeFeedPrefs
+  weatherCityEl.textContent = feedPrefs.weatherCity
+  renderHotTabs()
+  await Promise.all([loadWeather(), loadHotList(feedPrefs.activeHotSource)])
+  await requestFitHomeWindow()
+}
+
+async function persistCountdowns(next: CountdownItem[]): Promise<void> {
+  const state = await window.pocket.homeWidgetsSaveCountdowns(next)
+  countdowns = state.countdowns
+  renderCountdownList()
+  renderHomeClock()
+}
+
 async function refreshHome(): Promise<void> {
   const summary = await window.pocket.pocketSummary()
   const restStatus = document.getElementById('restStatus')
@@ -270,12 +840,34 @@ document.getElementById('restoreCloud')?.addEventListener('click', () => {
 })
 
 const haxunEnabled = document.getElementById('haxunEnabled') as HTMLInputElement
+const haxunHotkey = document.getElementById('haxunHotkey') as HTMLInputElement
 const haxunTotpAccount = document.getElementById('haxunTotpAccount') as HTMLSelectElement
 const haxunAccount = document.getElementById('haxunAccount') as HTMLInputElement
 const haxunPassword = document.getElementById('haxunPassword') as HTMLInputElement
 const haxunPasswordConfirm = document.getElementById('haxunPasswordConfirm') as HTMLInputElement
 const haxunState = document.getElementById('haxunState') as HTMLElement
 const haxunMessage = document.getElementById('haxunMessage') as HTMLElement
+
+let haxunHotkeyAccelerator = HAXUN_DEFAULT_HOTKEY
+let haxunHotkeyCapturing = false
+
+function showHotkeyLabel(accelerator: string): void {
+  haxunHotkeyAccelerator = accelerator || HAXUN_DEFAULT_HOTKEY
+  haxunHotkey.value = formatHotkeyLabel(haxunHotkeyAccelerator)
+}
+
+function renderHaxunState(state: {
+  phase: Parameters<typeof phaseLabel>[0]
+  enabled: boolean
+  saved: boolean
+  hotkey: string
+  scanning: boolean
+}): void {
+  haxunState.textContent = phaseLabel(state.phase, state.enabled, state.saved, {
+    scanning: state.scanning,
+    hotkey: state.hotkey
+  })
+}
 
 async function fillTotpAccountOptions(selectedId: string): Promise<void> {
   const accounts = await window.authenticator.listAccounts()
@@ -297,11 +889,14 @@ async function fillTotpAccountOptions(selectedId: string): Promise<void> {
 async function loadHaxun(): Promise<void> {
   const state = await window.pocket.haxunRefresh()
   haxunEnabled.checked = state.enabled
+  if (!haxunHotkeyCapturing) {
+    showHotkeyLabel(state.hotkey || HAXUN_DEFAULT_HOTKEY)
+  }
   await fillTotpAccountOptions(state.totpAccountId)
   if (document.activeElement !== haxunAccount) {
     haxunAccount.value = state.account
   }
-  haxunState.textContent = phaseLabel(state.phase, state.enabled, state.saved)
+  renderHaxunState(state)
 }
 
 function showHaxunError(error: unknown): void {
@@ -314,10 +909,57 @@ haxunEnabled.addEventListener('change', () => {
     haxunMessage.textContent = ''
     try {
       const state = await window.pocket.haxunEnabled(haxunEnabled.checked)
-      haxunState.textContent = phaseLabel(state.phase, state.enabled, state.saved)
+      renderHaxunState(state)
     } catch (error) {
       haxunEnabled.checked = !haxunEnabled.checked
       showHaxunError(error)
+    }
+  })()
+})
+
+haxunHotkey.addEventListener('focus', () => {
+  haxunHotkeyCapturing = true
+  haxunHotkey.value = '请按下新的组合键…'
+  haxunMessage.className = 'hint'
+  haxunMessage.textContent = '正在录制快捷键，按 Esc 取消'
+})
+
+haxunHotkey.addEventListener('blur', () => {
+  if (!haxunHotkeyCapturing) {
+    return
+  }
+  haxunHotkeyCapturing = false
+  showHotkeyLabel(haxunHotkeyAccelerator)
+})
+
+haxunHotkey.addEventListener('keydown', (event) => {
+  event.preventDefault()
+  event.stopPropagation()
+  if (event.key === 'Escape') {
+    haxunHotkeyCapturing = false
+    showHotkeyLabel(haxunHotkeyAccelerator)
+    haxunHotkey.blur()
+    haxunMessage.textContent = ''
+    return
+  }
+  const accelerator = acceleratorFromKeyboardEvent(event)
+  if (!accelerator) {
+    return
+  }
+  haxunHotkeyCapturing = false
+  void (async () => {
+    haxunMessage.textContent = ''
+    try {
+      const state = await window.pocket.haxunSetHotkey(accelerator)
+      showHotkeyLabel(state.hotkey)
+      renderHaxunState(state)
+      haxunMessage.className = 'ok'
+      haxunMessage.textContent = `快捷键已设为 ${state.hotkeyLabel}`
+      haxunHotkey.blur()
+    } catch (error) {
+      showHotkeyLabel(haxunHotkeyAccelerator)
+      showHaxunError(error)
+      haxunHotkey.blur()
     }
   })()
 })
@@ -327,7 +969,7 @@ haxunTotpAccount.addEventListener('change', () => {
     haxunMessage.textContent = ''
     try {
       const state = await window.pocket.haxunSetTotpAccount(haxunTotpAccount.value)
-      haxunState.textContent = phaseLabel(state.phase, state.enabled, state.saved)
+      renderHaxunState(state)
     } catch (error) {
       showHaxunError(error)
     }
@@ -346,9 +988,10 @@ document.getElementById('saveHaxun')?.addEventListener('click', () => {
       haxunPassword.value = ''
       haxunPasswordConfirm.value = ''
       haxunEnabled.checked = state.enabled
-      haxunState.textContent = phaseLabel(state.phase, state.enabled, state.saved)
+      showHotkeyLabel(state.hotkey)
+      renderHaxunState(state)
       haxunMessage.className = 'ok'
-      haxunMessage.textContent = '已保存'
+      haxunMessage.textContent = `已保存。按 ${state.hotkeyLabel} 开始限时填写`
     } catch (error) {
       showHaxunError(error)
     }
@@ -367,7 +1010,7 @@ document.getElementById('forgetHaxun')?.addEventListener('click', () => {
       haxunPassword.value = ''
       haxunPasswordConfirm.value = ''
       haxunEnabled.checked = state.enabled
-      haxunState.textContent = phaseLabel(state.phase, state.enabled, state.saved)
+      renderHaxunState(state)
       haxunMessage.className = 'ok'
       haxunMessage.textContent = '已删除'
     } catch (error) {
@@ -380,14 +1023,145 @@ window.pocket.onShowHaxun(() => {
   showHaxun()
 })
 
+countdownKindInput.addEventListener('change', () => {
+  syncCountdownKindFields()
+})
+
+document.getElementById('countdownCard')?.addEventListener('click', () => {
+  resetCountdownForm()
+  renderCountdownList()
+  countdownDialog.showModal()
+})
+
+document.getElementById('countdownCancel')?.addEventListener('click', () => {
+  countdownDialog.close()
+})
+
+document.getElementById('countdownForm')?.addEventListener('submit', (event) => {
+  event.preventDefault()
+  void (async () => {
+    const draft = buildCountdownFromForm()
+    if (!draft) {
+      return
+    }
+    const editId = countdownEditId.value.trim()
+    let next: CountdownItem[]
+    if (editId) {
+      next = countdowns.map((item) => (item.id === editId ? draft : item))
+    } else {
+      if (countdowns.length >= MAX_COUNTDOWNS) {
+        window.alert(`最多添加 ${MAX_COUNTDOWNS} 条`)
+        return
+      }
+      next = [...countdowns, draft]
+    }
+    await persistCountdowns(next)
+    resetCountdownForm()
+  })()
+})
+
+document.getElementById('calendarCard')?.addEventListener('click', () => {
+  showCalendar()
+})
+
+weatherCard.addEventListener('click', () => {
+  weatherCityError.hidden = true
+  weatherCityInput.value = feedPrefs?.weatherCity ?? ''
+  weatherCityDialog.showModal()
+  weatherCityInput.focus()
+  weatherCityInput.select()
+})
+
+document.getElementById('weatherCityCancel')?.addEventListener('click', () => {
+  weatherCityDialog.close()
+})
+
+document.getElementById('weatherCityForm')?.addEventListener('submit', (event) => {
+  event.preventDefault()
+  void (async () => {
+    weatherCityError.hidden = true
+    const city = weatherCityInput.value.trim()
+    if (!city) {
+      weatherCityError.hidden = false
+      weatherCityError.textContent = '请输入城市名'
+      return
+    }
+    try {
+      const result = await window.pocket.homeFeedSetWeatherCity(city)
+      feedPrefs = result.prefs
+      if (!result.weather.ok) {
+        weatherCityError.hidden = false
+        weatherCityError.textContent = result.weather.message
+        showWeatherError(result.weather.message)
+        return
+      }
+      renderWeather(result.weather.data)
+      weatherCityDialog.close()
+      await requestFitHomeWindow()
+    } catch (error) {
+      weatherCityError.hidden = false
+      weatherCityError.textContent = error instanceof Error ? error.message : '切换失败'
+    }
+  })()
+})
+
+document.getElementById('hotManageBtn')?.addEventListener('click', () => {
+  draftHotSources = (feedPrefs?.hotSources ?? []).map((item) => ({ ...item }))
+  renderHotManageList()
+  hotManageDialog.showModal()
+})
+
+document.getElementById('hotManageCancel')?.addEventListener('click', () => {
+  hotManageDialog.close()
+})
+
+document.getElementById('hotManageSave')?.addEventListener('click', () => {
+  void (async () => {
+    if (!draftHotSources.some((item) => item.enabled)) {
+      window.alert('请至少勾选一个热搜源')
+      return
+    }
+    const activeStillEnabled = draftHotSources.some(
+      (item) => item.enabled && item.id === feedPrefs?.activeHotSource
+    )
+    feedPrefs = await window.pocket.homeFeedSaveHotPrefs({
+      hotSources: draftHotSources,
+      activeHotSource: activeStillEnabled
+        ? feedPrefs?.activeHotSource
+        : draftHotSources.find((item) => item.enabled)?.id
+    })
+    hotManageDialog.close()
+    renderHotTabs()
+    await loadHotList(feedPrefs.activeHotSource)
+    await requestFitHomeWindow()
+  })()
+})
+
+document.getElementById('backHomeFromCalendar')?.addEventListener('click', () => {
+  showHome()
+})
+
+document.getElementById('calendarPrevMonth')?.addEventListener('click', () => {
+  calendarCursor = shiftMonth(calendarCursor, -1)
+  renderAlmanac()
+})
+
+document.getElementById('calendarNextMonth')?.addEventListener('click', () => {
+  calendarCursor = shiftMonth(calendarCursor, 1)
+  renderAlmanac()
+})
+
 void load()
 void loadCloud()
+void loadHomeWidgets()
+void loadHomeFeed()
 void refreshHome()
 window.setInterval(() => {
+  renderHomeClock()
   void refreshHome()
   if (!haxunView.hidden) {
     void window.pocket.haxunState().then((state) => {
-      haxunState.textContent = phaseLabel(state.phase, state.enabled, state.saved)
+      renderHaxunState(state)
     })
   }
 }, 1000)

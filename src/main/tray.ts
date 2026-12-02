@@ -12,6 +12,8 @@ export type TrayActions = {
   openClipboard: () => void
   openDevbox: () => void
   openHaxun: () => void
+  fillHaxun: () => void
+  haxunHotkeyLabel: () => string
   startRestNow: () => void
   extendWork: (minutes: number) => void
   listTotpAccounts: () => Array<{ id: string; name: string; isDefault: boolean }>
@@ -177,8 +179,12 @@ export class AppTrayController {
           click: () => this.actions.openDevbox()
         },
         {
-          label: '超拼 iOA…',
+          label: '安全助手…',
           click: () => this.actions.openHaxun()
+        },
+        {
+          label: `填写安全助手（${this.actions.haxunHotkeyLabel()}，约30秒）`,
+          click: () => this.actions.fillHaxun()
         },
         {
           label: '立即休息',

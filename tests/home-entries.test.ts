@@ -16,11 +16,18 @@ describe('pocket home entries', () => {
       'openNotes',
       'openClipboard',
       'openDevbox',
+      'openBackup',
       'openRestSettings'
     ])
     for (const id of cards) {
       expect(script).toContain(`getElementById('${id}')`)
     }
+    expect(html).toContain('<strong>助手</strong>')
+    expect(html).toContain('<strong>备份</strong>')
+    expect(html).toContain('<strong>密码</strong>')
+    expect(html).toContain('<strong>开发</strong>')
+    expect(html).not.toContain('<strong>超拼 iOA</strong>')
+    expect(html).not.toContain('class="home-actions"')
     expect(script).toContain('haxunSave')
     expect(html).not.toContain('type="text" id="haxunPassword"')
   })

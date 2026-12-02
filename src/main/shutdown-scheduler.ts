@@ -11,6 +11,8 @@ import type { OverlayManager } from './overlay-manager'
  *
  * 开机/登录若已晚于今日设定关机时刻：跳过今日自动关机（等明日），
  * 绝不因「时间已过」而在启动瞬间静默关机。
+ *
+ * 「武装」档期写入 settings.shutdownArmedSlot，安装/重启后仍可到点关机。
  */
 export class ShutdownScheduler {
   private timer: NodeJS.Timeout | null = null
@@ -22,6 +24,7 @@ export class ShutdownScheduler {
   /** 用户点过「知道了」的档期；到点仍关机，只是不再弹出提醒 */
   private acknowledgedSlotKey = ''
   private settings: AppSettings
+  private shuttingDown = false
 
   constructor(
     settings: AppSettings,
@@ -29,6 +32,7 @@ export class ShutdownScheduler {
     private readonly overlays: OverlayManager
   ) {
     this.settings = settings
+    this.armedSlotKey = settings.shutdownArmedSlot || ''
   }
 
   applySettings(settings: AppSettings): void {
@@ -41,6 +45,14 @@ export class ShutdownScheduler {
       this.missedSlotKey = ''
       this.warningShownForKey = ''
       this.acknowledgedSlotKey = ''
+      this.settings =
+        settings.shutdownArmedSlot || this.settings.shutdownArmedSlot
+          ? updateSettings({ shutdownArmedSlot: '' })
+          : settings
+      return
+    }
+    if (settings.shutdownArmedSlot) {
+      this.armedSlotKey = settings.shutdownArmedSlot
     }
     this.settings = settings
   }
@@ -68,12 +80,14 @@ export class ShutdownScheduler {
         shutdownCancelledDate: localDateKey(),
         shutdownSkipNext: false,
         shutdownSkippedSlot: '',
+        shutdownArmedSlot: '',
         shutdownDeferredUntil: 0
       })
     } else {
       this.settings = updateSettings({
         shutdownSkipNext: true,
         shutdownSkippedSlot: shutdownSlotKey(localDateKey(), this.settings.shutdownTime),
+        shutdownArmedSlot: '',
         shutdownDeferredUntil: 0
       })
     }
@@ -101,16 +115,37 @@ export class ShutdownScheduler {
     this.settings = updateSettings({
       shutdownDeferredUntil: until,
       shutdownSkipNext: false,
-      shutdownSkippedSlot: ''
+      shutdownSkippedSlot: '',
+      shutdownArmedSlot: ''
     })
     this.toast.hide()
     this.overlays.setBelowShutdownToast(false)
     this.warningShownForKey = ''
     this.acknowledgedSlotKey = ''
+    this.armedSlotKey = ''
     return this.settings
   }
 
+  private persistArmedSlot(slotKey: string): void {
+    if (this.armedSlotKey === slotKey && this.settings.shutdownArmedSlot === slotKey) {
+      return
+    }
+    this.armedSlotKey = slotKey
+    this.settings = updateSettings({ shutdownArmedSlot: slotKey })
+  }
+
+  private clearArmedSlot(): void {
+    this.armedSlotKey = ''
+    if (this.settings.shutdownArmedSlot) {
+      this.settings = updateSettings({ shutdownArmedSlot: '' })
+    }
+  }
+
   private async tick(): Promise<void> {
+    if (this.shuttingDown) {
+      return
+    }
+
     const decision = evaluateDailyShutdown({
       enabled: this.settings.dailyShutdownEnabled,
       nowMs: Date.now(),
@@ -121,7 +156,7 @@ export class ShutdownScheduler {
       skippedSlotKey: this.settings.shutdownSkippedSlot,
       acknowledgedSlotKey: this.acknowledgedSlotKey,
       deferredUntil: this.settings.shutdownDeferredUntil,
-      armedSlotKey: this.armedSlotKey
+      armedSlotKey: this.armedSlotKey || this.settings.shutdownArmedSlot || ''
     })
 
     if (decision.kind !== 'consumeSkipNext' && decision.clearStaleSkip) {
@@ -139,9 +174,9 @@ export class ShutdownScheduler {
         this.warningShownForKey = ''
         return
       case 'warn': {
-        // 进入提前提醒窗口即武装：之后到点才允许真正关机
+        // 进入提前提醒窗口即武装：之后到点才允许真正关机（持久化，防重启丢失）
         if (!decision.deferred) {
-          this.armedSlotKey = decision.slotKey
+          this.persistArmedSlot(decision.slotKey)
         }
         if (decision.silent) {
           this.toast.hide()
@@ -166,8 +201,10 @@ export class ShutdownScheduler {
         this.settings = updateSettings({
           shutdownSkipNext: false,
           shutdownSkippedSlot: '',
+          shutdownArmedSlot: '',
           ...(decision.clearDeferred ? { shutdownDeferredUntil: 0 } : {})
         })
+        this.armedSlotKey = ''
         this.acknowledgedSlotKey = ''
         this.toast.hide()
         this.overlays.setBelowShutdownToast(false)
@@ -181,17 +218,28 @@ export class ShutdownScheduler {
             `[shutdown] skip today's auto-shutdown (started after ${this.settings.shutdownTime}); next run tomorrow`
           )
         }
+        this.clearArmedSlot()
         this.toast.hide()
         this.overlays.setBelowShutdownToast(false)
         return
       }
       case 'shutdown': {
         if (decision.clearDeferred) {
-          this.settings = updateSettings({ shutdownDeferredUntil: 0 })
+          this.settings = updateSettings({ shutdownDeferredUntil: 0, shutdownArmedSlot: '' })
+        } else {
+          this.clearArmedSlot()
         }
         this.toast.hide()
         this.overlays.setBelowShutdownToast(false)
-        await shutdownNow(decision.reason)
+        this.shuttingDown = true
+        try {
+          console.info('[shutdown] executing scheduled shutdown:', decision.reason || 'due')
+          await shutdownNow(decision.reason)
+        } catch (error) {
+          this.shuttingDown = false
+          const message = error instanceof Error ? error.message : String(error)
+          console.error('[shutdown] command failed:', message)
+        }
         return
       }
       default: {

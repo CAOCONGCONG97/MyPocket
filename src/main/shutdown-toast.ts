@@ -9,11 +9,12 @@ export type ShutdownToastPayload = {
 
 export type ShutdownToastLayout = 'main' | 'form'
 
-const TOAST_WIDTH = 400
+const TOAST_WIDTH = 380
 const LAYOUT_HEIGHT: Record<ShutdownToastLayout, number> = {
-  main: 280,
-  // 密码 + 选项 + 返回，避免底部裁切
-  form: 420
+  // 标题 + 摘要 + 倒计时 + 三个按钮（紧凑，避免大块留白）
+  main: 198,
+  // 密码 + 选项 + 返回
+  form: 320
 }
 
 function pageUrl(name: string): string {
@@ -84,7 +85,7 @@ export class ShutdownToastController {
       movable: true,
       skipTaskbar: true,
       show: false,
-      backgroundColor: '#111827',
+      backgroundColor: '#eef2f6',
       webPreferences: {
         preload: this.preloadPath,
         contextIsolation: true,
