@@ -60,15 +60,16 @@
                   <span class="home-widget-hint">点按打开万年历</span>
                 </button>
               </div>
-              <section class="home-aside-card home-aside-notes">
+              <section class="home-aside-card home-aside-clipboard">
                 <div class="home-aside-head">
-                  <p class="home-aside-kicker">最近笔记</p>
-                  <button type="button" class="home-aside-link" id="asideNotesAll">查看全部</button>
+                  <p class="home-aside-kicker">最近剪贴板</p>
+                  <button type="button" class="home-aside-link" id="asideClipboardAll">查看全部</button>
                 </div>
-                <ul class="home-aside-list" id="asideNotes"></ul>
+                <ul class="home-aside-list" id="asideClipboard"></ul>
               </section>
             </div>
             <div class="home-align-row home-align-feed">
+              <div class="home-feed-stack">
               <div class="home-feed-row">
                 <button type="button" class="home-weather" id="weatherCard">
                   <div class="home-weather-now">
@@ -105,24 +106,6 @@
                   <p class="home-feed-meta" id="hotMeta">联网数据</p>
                 </section>
               </div>
-              <div class="home-aside-bottom">
-                <section class="home-aside-card home-aside-clipboard">
-                  <div class="home-aside-head">
-                    <p class="home-aside-kicker">最近剪贴板</p>
-                    <button type="button" class="home-aside-link" id="asideClipboardAll">查看全部</button>
-                  </div>
-                  <ul class="home-aside-list" id="asideClipboard"></ul>
-                </section>
-                <section class="home-aside-card home-aside-history" id="asideHistoryCard" aria-live="polite">
-                  <div class="home-aside-head">
-                    <p class="home-aside-kicker">历史上的今天</p>
-                    <span class="home-aside-meta" id="asideHistoryMeta">加载中…</span>
-                  </div>
-                  <ul class="home-aside-history-list" id="asideHistoryList"></ul>
-                  <p class="home-aside-list"><span class="is-empty" id="asideHistoryEmpty" hidden>暂无条目</span></p>
-                </section>
-              </div>
-            </div>
             <div class="home-tools-block">
               <div class="home-section-head">
                 <p class="home-section-label">常用工具</p>
@@ -204,6 +187,25 @@
                   </span>
                   <strong>决定</strong>
                 </button>
+              </div>
+            </div>
+              </div>
+              <div class="home-aside-bottom">
+                <section class="home-aside-card home-aside-notes">
+                  <div class="home-aside-head">
+                    <p class="home-aside-kicker">最近笔记</p>
+                    <button type="button" class="home-aside-link" id="asideNotesAll">查看全部</button>
+                  </div>
+                  <ul class="home-aside-list" id="asideNotes"></ul>
+                </section>
+                <section class="home-aside-card home-aside-history" id="asideHistoryCard" aria-live="polite">
+                  <div class="home-aside-head">
+                    <p class="home-aside-kicker">历史上的今天</p>
+                    <span class="home-aside-meta" id="asideHistoryMeta">加载中…</span>
+                  </div>
+                  <ul class="home-aside-history-list" id="asideHistoryList"></ul>
+                  <p class="home-aside-list"><span class="is-empty" id="asideHistoryEmpty" hidden>暂无条目</span></p>
+                </section>
               </div>
             </div>
           </div>

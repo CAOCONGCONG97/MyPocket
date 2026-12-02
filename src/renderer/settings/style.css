@@ -44,6 +44,7 @@ body {
 }
 
 .home-aside-rest,
+.home-aside-clipboard,
 .home-aside-notes,
 .home-aside-bottom {
   display: none;
@@ -56,8 +57,18 @@ body {
   gap: 4px;
 }
 
+.home-feed-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  width: 100%;
+}
+
 .home-tools-block {
   min-width: 0;
+  width: 100%;
+  max-width: 100%;
 }
 
 .home-aside-bottom {
@@ -76,6 +87,7 @@ body {
   box-sizing: border-box;
 }
 
+.home-aside-clipboard,
 .home-aside-notes,
 .home-aside-history {
   display: none;
@@ -492,7 +504,7 @@ dialog.pocket-dialog::backdrop,
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  margin-top: 8px;
+  margin-top: 0;
 }
 
 .home-section-head .home-section-label {
@@ -534,7 +546,7 @@ dialog.pocket-dialog::backdrop,
 
   .home-align-row > .home-clock,
   .home-align-row > .home-dashboard,
-  .home-align-row > .home-feed-row {
+  .home-align-row > .home-feed-stack {
     flex: 1 1 auto;
     min-width: 0;
     align-self: flex-start;
@@ -542,7 +554,7 @@ dialog.pocket-dialog::backdrop,
   }
 
   .home-aside-rest,
-  .home-aside-notes {
+  .home-aside-clipboard {
     display: flex;
     flex: 0 0 280px;
     width: 280px;
@@ -556,15 +568,21 @@ dialog.pocket-dialog::backdrop,
     box-sizing: border-box;
   }
 
+  .home-aside-notes {
+    display: flex;
+    flex: 0 0 auto;
+    width: 100%;
+  }
+
   .home-aside-history {
     display: flex;
     flex: 1 1 auto;
   }
 
-  /* 常用工具只对齐天气/热搜左列，不超过日历热搜列宽，不拉满整行 */
+  /* 工具在天气/热搜左列里，跟这一列同宽，不超过日历热搜列，不拉满整行 */
   .home-tools-block {
-    max-width: calc(100% - 280px - 12px);
     width: 100%;
+    max-width: 100%;
   }
 }
 
