@@ -21,6 +21,17 @@
           <div class="home-clock-time" id="homeClockTime">--:--:--</div>
           <div class="home-clock-date" id="homeClockDate">正在读取日期…</div>
         </div>
+        <section class="home-next-card" id="homeNextCard" hidden>
+          <div class="home-next-main">
+            <p class="home-next-kicker">今日下一件事</p>
+            <strong class="home-next-title" id="homeNextTitle">--</strong>
+            <p class="home-next-meta" id="homeNextMeta">--</p>
+          </div>
+          <div class="home-next-actions">
+            <button type="button" class="home-next-btn" id="homeNextSnooze">稍后提醒</button>
+            <button type="button" class="home-next-btn primary" id="homeNextSetup">去设置</button>
+          </div>
+        </section>
         <div class="home-dashboard">
           <button type="button" class="home-widget home-countdown" id="countdownCard">
             <div class="countdown-primary">
@@ -61,13 +72,17 @@
               </div>
             </div>
             <div class="home-weather-days" id="weatherDays"></div>
-            <p class="home-feed-meta" id="weatherMeta">联网数据</p>
+            <div class="home-feed-foot">
+              <p class="home-feed-meta" id="weatherMeta">联网数据</p>
+              <span class="home-feed-refresh" id="weatherRefresh" aria-hidden="true" title="刷新中"></span>
+            </div>
             <p class="home-weather-error" id="weatherError" hidden></p>
           </button>
           <section class="home-hot" id="hotSection">
             <div class="home-hot-head">
               <strong>热搜</strong>
               <div class="home-hot-actions">
+                <span class="home-feed-refresh" id="hotRefresh" aria-hidden="true" title="刷新中"></span>
                 <button type="button" class="home-hot-manage" id="hotManageBtn">订阅</button>
               </div>
             </div>
@@ -79,10 +94,13 @@
           </section>
         </div>
         <div class="home-section-head">
-          <p class="home-section-label">工具</p>
+          <p class="home-section-label">常用工具</p>
           <button type="button" class="home-tools-manage" id="toolsManageBtn">编排</button>
         </div>
-        <div class="home-grid" id="homeToolsGrid">
+        <div class="home-grid" id="pinnedToolsGrid"></div>
+        <button type="button" class="home-tools-fold" id="allToolsToggle" aria-expanded="false">全部工具</button>
+        <div class="home-grid is-folded" id="allToolsGrid" hidden></div>
+        <div class="home-tools-source" id="homeToolsGrid" hidden>
           <button type="button" class="entry-card" data-tool-id="authenticator" id="openAuthenticator">
             <span class="entry-icon" aria-hidden="true">
               <svg viewBox="0 0 24 24"><path d="M12 3 19 6v6c0 4.2-2.8 7.2-7 8.5C7.8 19.2 5 16.2 5 12V6l7-3z"/><path d="m9.2 12.1 1.8 1.8 3.8-4.2"/></svg>
@@ -135,15 +153,27 @@
           </div>
           <aside class="home-aside" id="homeAside" aria-label="快捷一览">
             <section class="home-aside-card">
-              <p class="home-aside-kicker">下一提醒</p>
+              <div class="home-aside-head">
+                <p class="home-aside-kicker">下一提醒</p>
+              </div>
               <strong class="home-aside-value" id="asideRest">--</strong>
+              <div class="home-aside-actions">
+                <button type="button" class="home-aside-link" id="asideRestSetup">去设置</button>
+                <button type="button" class="home-aside-link" id="asideRestSnooze">延后 10 分钟</button>
+              </div>
             </section>
             <section class="home-aside-card">
-              <p class="home-aside-kicker">最近笔记</p>
+              <div class="home-aside-head">
+                <p class="home-aside-kicker">最近笔记</p>
+                <button type="button" class="home-aside-link" id="asideNotesAll">查看全部</button>
+              </div>
               <ul class="home-aside-list" id="asideNotes"></ul>
             </section>
             <section class="home-aside-card">
-              <p class="home-aside-kicker">最近剪贴板</p>
+              <div class="home-aside-head">
+                <p class="home-aside-kicker">最近剪贴板</p>
+                <button type="button" class="home-aside-link" id="asideClipboardAll">查看全部</button>
+              </div>
               <ul class="home-aside-list" id="asideClipboard"></ul>
             </section>
           </aside>

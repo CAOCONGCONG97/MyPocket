@@ -43,8 +43,16 @@ body {
   box-shadow: 0 8px 22px rgba(36, 49, 64, 0.05);
 }
 
+.home-aside-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
 .home-aside-kicker {
-  margin: 0 0 6px;
+  margin: 0;
   font-size: 12px;
   color: #66788a;
 }
@@ -57,6 +65,28 @@ body {
   font-weight: 700;
 }
 
+.home-aside-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.home-aside-link {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #5d7a94;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.home-aside-link:hover {
+  color: #3e5c76;
+}
+
 .home-aside-list {
   margin: 0;
   padding: 0;
@@ -66,17 +96,163 @@ body {
   gap: 6px;
 }
 
-.home-aside-list li {
+.home-aside-list li,
+.home-aside-list button.home-aside-item {
+  display: block;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
   font-size: 12px;
   color: #3a4c5c;
   line-height: 1.35;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  cursor: pointer;
+}
+
+.home-aside-list button.home-aside-item:hover {
+  color: #1d2b3a;
 }
 
 .home-aside-list li.is-empty {
   color: #8a9aab;
+  cursor: default;
+}
+
+.home-next-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 8px;
+  padding: 10px 12px;
+  border: 1px solid #dbe4ec;
+  border-radius: 14px;
+  background: linear-gradient(180deg, #ffffff 0%, #f7fafc 100%);
+}
+
+.home-next-kicker {
+  margin: 0 0 2px;
+  font-size: 11px;
+  color: #7a8b9c;
+}
+
+.home-next-title {
+  display: block;
+  font-size: 15px;
+  color: #1d2b3a;
+}
+
+.home-next-meta {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: #5d7a94;
+}
+
+.home-next-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 0 0 auto;
+}
+
+.home-next-btn {
+  margin: 0;
+  padding: 5px 10px;
+  border: 1px solid #d0dae4;
+  border-radius: 10px;
+  background: #f4f7fa;
+  color: #3e5c76;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.home-next-btn.primary {
+  background: #3e5c76;
+  border-color: #3e5c76;
+  color: #fff;
+}
+
+.home-tools-fold {
+  display: block;
+  width: 100%;
+  margin: 8px 0 0;
+  padding: 8px 10px;
+  border: 1px dashed #d0dae4;
+  border-radius: 12px;
+  background: transparent;
+  color: #5d7a94;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.home-tools-fold[aria-expanded='true'] {
+  margin-bottom: 8px;
+}
+
+.home-feed-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 6px 12px 0;
+}
+
+.home-feed-foot .home-feed-meta {
+  margin: 0;
+}
+
+.home-feed-refresh {
+  width: 12px;
+  height: 12px;
+  border: 1.5px solid #c5d0da;
+  border-top-color: #5d7a94;
+  border-radius: 50%;
+  opacity: 0;
+  flex: 0 0 auto;
+}
+
+.home-weather.is-refreshing .home-feed-refresh,
+.home-hot.is-refreshing .home-feed-refresh {
+  opacity: 0.85;
+  animation: home-spin 0.8s linear infinite;
+}
+
+@keyframes home-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.home-calendar-grid span {
+  position: relative;
+}
+
+.home-calendar-grid span.has-marks::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: 2px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  transform: translateX(-50%);
+  background: #7a8b9c;
+}
+
+.home-calendar-grid span.has-marks.mark-multi::after {
+  width: 6px;
+  border-radius: 999px;
+  background: #3e5c76;
+}
+
+.home-calendar-grid span.mark-count {
+  box-shadow: inset 0 0 0 1px rgba(62, 92, 118, 0.18);
 }
 
 .home-feed-meta {
@@ -195,28 +371,28 @@ form {
 }
 
 .home-clock {
-  margin: 8px 0 0;
-  padding: 14px 14px 12px;
+  margin: 6px 0 0;
+  padding: 8px 12px 8px;
   border: 1px solid #dbe4ec;
-  border-radius: 16px;
+  border-radius: 14px;
   background: linear-gradient(165deg, #ffffff 0%, #f5f8fb 58%, #eef3f7 100%);
-  box-shadow: 0 10px 28px rgba(36, 49, 64, 0.06);
+  box-shadow: 0 8px 20px rgba(36, 49, 64, 0.05);
   text-align: center;
 }
 
 .home-clock-time {
-  font-size: 36px;
+  font-size: 28px;
   font-weight: 700;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.06em;
   line-height: 1;
   color: #1d2b3a;
   font-variant-numeric: tabular-nums;
 }
 
 .home-clock-date {
-  margin-top: 6px;
-  font-size: 12px;
-  line-height: 1.35;
+  margin-top: 4px;
+  font-size: 11px;
+  line-height: 1.3;
   color: #6b7c8d;
 }
 

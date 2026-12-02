@@ -275,7 +275,16 @@ const api = {
   openRestSettings: (): Promise<void> => ipcRenderer.invoke('settings:open-rest'),
   fitHomeWindow: (contentHeight: number): Promise<{ height: number }> =>
     ipcRenderer.invoke('settings:fit-home', contentHeight),
-  pocketSummary: (): Promise<{ restLabel: string; vaultUnlocked: boolean }> => ipcRenderer.invoke('pocket:summary'),
+  pocketSummary: (): Promise<{
+    restLabel: string
+    vaultUnlocked: boolean
+    restEnabled: boolean
+    phase: string | null
+    workRemainingMs: number | null
+    restRemainingMs: number | null
+  }> => ipcRenderer.invoke('pocket:summary'),
+  pocketExtendWork: (minutes: number): Promise<{ ok: boolean; message?: string }> =>
+    ipcRenderer.invoke('pocket:extendWork', minutes),
   homeWidgetsGet: (): Promise<{
     countdowns: Array<{
       id: string

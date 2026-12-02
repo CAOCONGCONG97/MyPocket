@@ -6,14 +6,28 @@ import {
   type HomeToolsState
 } from '../../../shared/home-tools'
 
-export function applyHomeToolsLayout(grid: HTMLElement, state: HomeToolsState): void {
+export function applyHomeToolsLayout(
+  source: HTMLElement,
+  pinnedGrid: HTMLElement,
+  allGrid: HTMLElement,
+  state: HomeToolsState
+): { pinnedCount: number; allCount: number } {
   const normalized = normalizeHomeToolsState(state)
   const byId = new Map(
-    [...grid.querySelectorAll<HTMLElement>('[data-tool-id]')].map((el) => [
+    [...source.querySelectorAll<HTMLElement>('[data-tool-id]')].map((el) => [
       el.dataset.toolId as HomeToolId,
       el
     ])
   )
+  // Also collect from destination grids (after previous layout)
+  for (const grid of [pinnedGrid, allGrid]) {
+    for (const el of grid.querySelectorAll<HTMLElement>('[data-tool-id]')) {
+      byId.set(el.dataset.toolId as HomeToolId, el)
+    }
+  }
+
+  let pinnedCount = 0
+  let allCount = 0
   for (const pref of normalized.tools) {
     const el = byId.get(pref.id)
     if (!el) {
@@ -21,20 +35,19 @@ export function applyHomeToolsLayout(grid: HTMLElement, state: HomeToolsState): 
     }
     el.hidden = pref.hidden
     el.classList.toggle('is-pinned', pref.pinned && !pref.hidden)
-    if (!pref.hidden) {
-      grid.appendChild(el)
-    }
-  }
-  // 隐藏项仍挂在网格末尾，便于下次编排
-  for (const pref of normalized.tools) {
-    if (!pref.hidden) {
+    if (pref.hidden) {
+      source.appendChild(el)
       continue
     }
-    const el = byId.get(pref.id)
-    if (el) {
-      grid.appendChild(el)
+    if (pref.pinned) {
+      pinnedGrid.appendChild(el)
+      pinnedCount += 1
+    } else {
+      allGrid.appendChild(el)
+      allCount += 1
     }
   }
+  return { pinnedCount, allCount }
 }
 
 export function renderToolsManageList(

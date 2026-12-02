@@ -38,6 +38,7 @@ import {
   type HomeToolsState
 } from '../../shared/home-tools'
 import { weatherIconHtml } from '../../shared/weather-icons'
+import { pickTodayNextAction, marksForDateKey, type HomeNextAction } from '../../shared/home-next-action'
 import { formatOnlineFeedMeta, type FeedMetaView } from './controllers/feed'
 import { applyHomeToolsLayout, renderToolsManageList } from './controllers/home-tools'
 const form = document.getElementById('form') as HTMLFormElement
@@ -222,8 +223,12 @@ document.getElementById('backHomeFromBackup')?.addEventListener('click', () => {
   showHome()
 })
 
-function openInside(page: string): void {
-  window.location.href = new URL(`../${page}/index.html?embed=1`, window.location.href).href
+function openInside(page: string, query: Record<string, string> = {}): void {
+  const url = new URL(`../${page}/index.html?embed=1`, window.location.href)
+  for (const [key, value] of Object.entries(query)) {
+    url.searchParams.set(key, value)
+  }
+  window.location.href = url.href
 }
 
 document.getElementById('openAuthenticator')?.addEventListener('click', () => {
@@ -305,6 +310,14 @@ const toolsManageList = document.getElementById('toolsManageList') as HTMLElemen
 const asideRest = document.getElementById('asideRest') as HTMLElement
 const asideNotes = document.getElementById('asideNotes') as HTMLElement
 const asideClipboard = document.getElementById('asideClipboard') as HTMLElement
+const homeNextCard = document.getElementById('homeNextCard') as HTMLElement
+const homeNextTitle = document.getElementById('homeNextTitle') as HTMLElement
+const homeNextMeta = document.getElementById('homeNextMeta') as HTMLElement
+const pinnedToolsGrid = document.getElementById('pinnedToolsGrid') as HTMLElement
+const allToolsGrid = document.getElementById('allToolsGrid') as HTMLElement
+const allToolsToggle = document.getElementById('allToolsToggle') as HTMLButtonElement
+const weatherRefresh = document.getElementById('weatherRefresh') as HTMLElement
+const hotRefresh = document.getElementById('hotRefresh') as HTMLElement
 
 let countdowns: CountdownItem[] = []
 let calendarCursor = new Date()
@@ -315,6 +328,15 @@ let draftTools: HomeToolPref[] = []
 let selectedDateKey = ''
 let lastWeatherData: WeatherSnapshot | null = null
 let lastHotItems: Array<{ rank: number; title: string; url: string; heat?: string }> = []
+let currentNextAction: HomeNextAction | null = null
+let latestSummary: {
+  restLabel: string
+  restEnabled: boolean
+  phase: string | null
+  workRemainingMs: number | null
+  restRemainingMs: number | null
+} | null = null
+let allToolsOpen = false
 
 function currentCountdownKind(): CountdownKind {
   const value = countdownKindInput.value
@@ -447,12 +469,35 @@ function renderMiniCalendar(now = new Date()): void {
   calendarMonthLabel.textContent = `${now.getMonth() + 1}月`
   calendarLunar.textContent = toLunar(now)?.label ?? '农历'
   const { cells } = buildMonthGrid(now)
+  const todayKey = `${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}`
+  const hasRestToday = Boolean(
+    latestSummary?.restEnabled &&
+      ((latestSummary.phase === 'working' && Number(latestSummary.workRemainingMs) > 0) ||
+        latestSummary.phase === 'resting')
+  )
   calendarGrid.innerHTML = ''
   for (const cell of cells) {
     const span = document.createElement('span')
     span.textContent = String(cell.day)
     if (cell.inMonth) span.classList.add('in-month')
     if (cell.isToday) span.classList.add('is-today')
+    if (cell.inMonth && cell.dateKey) {
+      const marks = marksForDateKey(cell.dateKey, countdowns, {
+        todayKey,
+        hasRestToday
+      })
+      if (marks.count > 0) {
+        span.classList.add('has-marks')
+        if (marks.count > 1) span.classList.add('mark-multi')
+        if (marks.count >= 2) span.classList.add('mark-count')
+        span.title = `今日相关 ${marks.count} 项，点按管理`
+        span.style.cursor = 'pointer'
+        span.addEventListener('click', (event) => {
+          event.stopPropagation()
+          countdownDialog.showModal()
+        })
+      }
+    }
     calendarGrid.appendChild(span)
   }
 }
@@ -561,11 +606,30 @@ function renderHomeCountdowns(now = new Date()): void {
         : '点按管理'
 }
 
+function renderNextActionCard(now = new Date()): void {
+  currentNextAction = pickTodayNextAction({
+    restEnabled: latestSummary?.restEnabled ?? true,
+    phase: latestSummary?.phase,
+    workRemainingMs: latestSummary?.workRemainingMs,
+    restRemainingMs: latestSummary?.restRemainingMs,
+    countdowns,
+    now
+  })
+  if (!currentNextAction) {
+    homeNextCard.hidden = true
+    return
+  }
+  homeNextCard.hidden = false
+  homeNextTitle.textContent = currentNextAction.title
+  homeNextMeta.textContent = `${currentNextAction.timeLabel} · 剩余 ${currentNextAction.remainingLabel}`
+}
+
 function renderHomeClock(now = new Date()): void {
   homeClockTime.textContent = formatClockTime(now)
   homeClockDate.textContent = formatClockDate(now)
   renderHomeCountdowns(now)
   renderMiniCalendar(now)
+  renderNextActionCard(now)
 }
 
 async function loadHomeWidgets(): Promise<void> {
@@ -805,10 +869,34 @@ function renderHotManageList(): void {
   })
 }
 
+function syncToolsFold(pinnedCount: number, allCount: number): void {
+  if (allCount <= 0) {
+    allToolsToggle.hidden = true
+    allToolsGrid.hidden = true
+    allToolsToggle.setAttribute('aria-expanded', 'false')
+    return
+  }
+  allToolsToggle.hidden = false
+  allToolsToggle.textContent = allToolsOpen ? '收起全部工具' : `全部工具（${allCount}）`
+  allToolsToggle.setAttribute('aria-expanded', allToolsOpen ? 'true' : 'false')
+  allToolsGrid.hidden = !allToolsOpen
+  if (pinnedCount === 0 && !allToolsOpen) {
+    allToolsOpen = true
+    allToolsToggle.textContent = '收起全部工具'
+    allToolsToggle.setAttribute('aria-expanded', 'true')
+    allToolsGrid.hidden = false
+  }
+}
+
+function layoutHomeTools(): void {
+  const counts = applyHomeToolsLayout(homeToolsGrid, pinnedToolsGrid, allToolsGrid, toolsState)
+  syncToolsFold(counts.pinnedCount, counts.allCount)
+}
+
 async function loadHomeTools(): Promise<void> {
   const raw = await window.pocket.homeToolsGet()
   toolsState = normalizeHomeToolsState(raw)
-  applyHomeToolsLayout(homeToolsGrid, toolsState)
+  layoutHomeTools()
 }
 
 function redrawToolsManage(): void {
@@ -818,7 +906,10 @@ function redrawToolsManage(): void {
 async function refreshAside(): Promise<void> {
   try {
     const summary = await window.pocket.pocketSummary()
+    latestSummary = summary
     asideRest.textContent = summary.restLabel
+    renderNextActionCard()
+    renderMiniCalendar()
   } catch {
     asideRest.textContent = '暂不可用'
   }
@@ -833,9 +924,12 @@ async function refreshAside(): Promise<void> {
       asideNotes.appendChild(empty)
     } else {
       for (const note of notes) {
-        const li = document.createElement('li')
-        li.textContent = note.title || '未命名'
-        asideNotes.appendChild(li)
+        const btn = document.createElement('button')
+        btn.type = 'button'
+        btn.className = 'home-aside-item'
+        btn.textContent = note.title || '未命名'
+        btn.addEventListener('click', () => openInside('notes', { note: note.id }))
+        asideNotes.appendChild(btn)
       }
     }
   } catch {
@@ -851,11 +945,25 @@ async function refreshAside(): Promise<void> {
       empty.textContent = '暂无记录'
       asideClipboard.appendChild(empty)
     } else {
-      for (const item of items) {
-        const li = document.createElement('li')
-        li.textContent = item.kind === 'text' ? item.preview : '[图片]'
-        asideClipboard.appendChild(li)
-      }
+      items.forEach((item, index) => {
+        const btn = document.createElement('button')
+        btn.type = 'button'
+        btn.className = 'home-aside-item'
+        btn.textContent = item.kind === 'text' ? item.preview : '[图片]'
+        btn.addEventListener('click', () => {
+          void (async () => {
+            if (item.kind === 'text') {
+              const result = await window.clipboardHistory.copy(index)
+              if (!result.ok) {
+                openInside('clipboard')
+              }
+              return
+            }
+            openInside('clipboard')
+          })()
+        })
+        asideClipboard.appendChild(btn)
+      })
     }
   } catch {
     asideClipboard.innerHTML = '<li class="is-empty">暂不可用</li>'
@@ -884,10 +992,7 @@ async function persistCountdowns(next: CountdownItem[]): Promise<void> {
 }
 
 async function refreshHome(): Promise<void> {
-  const summary = await window.pocket.pocketSummary()
-  if (asideRest) {
-    asideRest.textContent = summary.restLabel
-  }
+  await refreshAside()
 }
 
 const cloudServer = document.getElementById('cloudServer') as HTMLInputElement
@@ -1279,10 +1384,69 @@ document.getElementById('toolsManageSave')?.addEventListener('click', () => {
       return
     }
     toolsState = normalizeHomeToolsState(await window.pocket.homeToolsSave(draftTools))
-    applyHomeToolsLayout(homeToolsGrid, toolsState)
+    layoutHomeTools()
     toolsManageDialog.close()
     await requestFitHomeWindow()
   })()
+})
+
+allToolsToggle.addEventListener('click', () => {
+  allToolsOpen = !allToolsOpen
+  layoutHomeTools()
+  void requestFitHomeWindow()
+})
+
+document.getElementById('asideRestSetup')?.addEventListener('click', () => {
+  showRestSettings()
+})
+
+document.getElementById('asideRestSnooze')?.addEventListener('click', () => {
+  void (async () => {
+    const result = await window.pocket.pocketExtendWork(10)
+    if (!result.ok) {
+      window.alert(result.message ?? '无法延后')
+      return
+    }
+    await refreshAside()
+  })()
+})
+
+document.getElementById('asideNotesAll')?.addEventListener('click', () => {
+  openInside('notes')
+})
+
+document.getElementById('asideClipboardAll')?.addEventListener('click', () => {
+  openInside('clipboard')
+})
+
+document.getElementById('homeNextSetup')?.addEventListener('click', () => {
+  if (!currentNextAction || currentNextAction.kind === 'rest') {
+    showRestSettings()
+    return
+  }
+  countdownDialog.showModal()
+})
+
+document.getElementById('homeNextSnooze')?.addEventListener('click', () => {
+  void (async () => {
+    if (!currentNextAction || currentNextAction.kind === 'rest') {
+      const result = await window.pocket.pocketExtendWork(10)
+      if (!result.ok) {
+        window.alert(result.message ?? '无法稍后提醒')
+        return
+      }
+      await refreshAside()
+      return
+    }
+    countdownDialog.showModal()
+  })()
+})
+
+window.notes.onChanged(() => {
+  void refreshAside()
+})
+window.clipboardHistory.onChanged(() => {
+  void refreshAside()
 })
 
 document.getElementById('backHomeFromCalendar')?.addEventListener('click', () => {

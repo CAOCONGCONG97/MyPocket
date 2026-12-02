@@ -83,10 +83,29 @@ function registerIpc(): void {
     getHomeTools: () => homeTools
   })
 
-  ipcMain.handle('pocket:summary', () => ({
-    restLabel: loadSettings().restEnabled === false ? '休息提醒已关闭' : restHomeLabel(engineHost?.getSnapshot() ?? null),
-    vaultUnlocked: vault?.isUnlocked() ?? false
-  }))
+  ipcMain.handle('pocket:summary', () => {
+    const settings = loadSettings()
+    const snapshot = engineHost?.getSnapshot() ?? null
+    return {
+      restLabel: settings.restEnabled === false ? '休息提醒已关闭' : restHomeLabel(snapshot),
+      vaultUnlocked: vault?.isUnlocked() ?? false,
+      restEnabled: settings.restEnabled !== false,
+      phase: snapshot?.phase ?? null,
+      workRemainingMs: snapshot?.workRemainingMs ?? null,
+      restRemainingMs: snapshot?.restRemainingMs ?? null
+    }
+  })
+
+  ipcMain.handle('pocket:extendWork', (_event, minutes: number) => {
+    const value = Number(minutes)
+    if (![10, 15, 30].includes(value)) {
+      return { ok: false as const, message: '仅支持延长 10 / 15 / 30 分钟' }
+    }
+    const ok = engineHost?.extendWork(value) ?? false
+    return ok
+      ? { ok: true as const }
+      : { ok: false as const, message: '仅在工作计时阶段可以延长本段' }
+  })
 
   ipcMain.handle('settings:get', () => {
     const settings = loadSettings()
