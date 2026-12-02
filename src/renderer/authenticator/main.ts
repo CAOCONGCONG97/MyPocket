@@ -2,7 +2,8 @@ import './style.css'
 import '../shared/pocket.css'
 import '../shared/embed.css'
 import '../shared/toolbar.css'
-import { bindEmbedBar, embedBarHtml } from '../shared/embed'
+import '../shared/tool-hero.css'
+import { bindEmbedBar, toolHeroHtml } from '../shared/embed'
 
 /** 渲染层本地类型（避免把 Node crypto 的 shared/totp 拉进 web 类型检查） */
 type AccountPublic = {
@@ -123,19 +124,17 @@ async function handleAddFromUri(uri: string): Promise<void> {
 function render(): void {
   const selectedCount = state.selected.size
   root.innerHTML = `
-    ${embedBarHtml()}
-    <header>
-      <div>
-        <h1>认证器</h1>
-        <p class="sub">私人口袋 · 本地 TOTP · 无网络</p>
-      </div>
-      <div class="toolbar">
-        <button class="primary" id="btn-add">添加账号</button>
-        <button id="btn-export-selected" ${selectedCount ? '' : 'disabled'}>导出选中</button>
-        <button id="btn-export-all" ${state.accounts.length ? '' : 'disabled'}>导出全部</button>
-        <button class="danger" id="btn-delete" ${selectedCount ? '' : 'disabled'}>删除选中</button>
-      </div>
-    </header>
+    ${toolHeroHtml({
+      kicker: '本地 TOTP',
+      title: '认证器',
+      hint: '私人口袋 · 本地 TOTP · 无网络',
+      actionsHtml: `
+        <button type="button" class="tool-back primary" id="btn-add">添加账号</button>
+        <button type="button" class="tool-back" id="btn-export-selected" ${selectedCount ? '' : 'disabled'}>导出选中</button>
+        <button type="button" class="tool-back" id="btn-export-all" ${state.accounts.length ? '' : 'disabled'}>导出全部</button>
+        <button type="button" class="tool-back danger" id="btn-delete" ${selectedCount ? '' : 'disabled'}>删除选中</button>
+      `
+    })}
     <div class="note">
       密钥与动态码属于敏感凭据。数据仅保存在本机（${state.encryptionAvailable ? '已用系统凭据加密落盘' : '当前环境加密不可用，请谨慎使用'}）。
       关闭窗口后应用仍在托盘运行。Microsoft Authenticator 等通常无法直接导入历史条目，换机/换 App 多半仍需重新扫码绑定。

@@ -2,7 +2,8 @@ import './style.css'
 import '../shared/pocket.css'
 import '../shared/embed.css'
 import '../shared/toolbar.css'
-import { bindEmbedBar, embedBarHtml } from '../shared/embed'
+import '../shared/tool-hero.css'
+import { bindEmbedBar, toolHeroHtml } from '../shared/embed'
 import { filterVaultEntries, findDuplicateLogin, VAULT_FILTER_ALL } from '../../shared/vault-entries'
 import type { VaultEntry, VaultStatus } from '../../shared/vault-types'
 
@@ -252,7 +253,11 @@ function renderLocked(): void {
         : '还没有保存的密码。输入紧急密码后即可添加。不另设主密码。'
   root.innerHTML = `
     <div id="shell">
-      ${embedBarHtml()}
+      ${toolHeroHtml({
+        kicker: '本地保险库',
+        title: '密码工具箱',
+        hint: '紧急密码解锁 · 只存在本机'
+      })}
       ${warningHtml()}
       <div class="lock-wrap">
         <form class="lock-card" id="unlock-form">
@@ -427,13 +432,11 @@ function renderUnlocked(): void {
     : '当前环境没有系统加密，条目仍只用紧急密码加密，不明文保存'
   root.innerHTML = `
     <div id="shell">
-      ${embedBarHtml()}
-      <header>
-        <div>
-          <h1>密码工具箱</h1>
-          <p class="sub">私人口袋 · 无网络 · <span id="entry-count">${state.entryCount}</span> 条</p>
-        </div>
-        <div class="toolbar">
+      ${toolHeroHtml({
+        kicker: '本地保险库',
+        title: '密码工具箱',
+        hint: `私人口袋 · 无网络 · <span id="entry-count">${state.entryCount}</span> 条`,
+        actionsHtml: `
           <label class="idle-field">
             <span>空闲锁定（分钟）</span>
             <input id="idle-minutes" type="number" min="1" max="240" value="${state.idleLockMinutes}" />
@@ -442,13 +445,13 @@ function renderUnlocked(): void {
             <input id="require-unlock-password" type="checkbox" ${state.requireUnlockPassword !== false ? 'checked' : ''} />
             <span>打开时验证密码</span>
           </label>
-          <button type="button" id="manage-groups">分组</button>
-          <button type="button" class="primary" id="add-entry">添加</button>
-          <button type="button" id="export-vault" ${state.entryCount ? '' : 'disabled'}>导出备份</button>
-          <button type="button" id="import-vault">导入备份</button>
-          <button type="button" id="lock-now">立即锁定</button>
-        </div>
-      </header>
+          <button type="button" class="tool-back" id="manage-groups">分组</button>
+          <button type="button" class="tool-back primary" id="add-entry">添加</button>
+          <button type="button" class="tool-back" id="export-vault" ${state.entryCount ? '' : 'disabled'}>导出备份</button>
+          <button type="button" class="tool-back" id="import-vault">导入备份</button>
+          <button type="button" class="tool-back" id="lock-now">立即锁定</button>
+        `
+      })}
       ${warningHtml()}
       <div class="filters" id="group-filters"></div>
       <div class="search-bar">

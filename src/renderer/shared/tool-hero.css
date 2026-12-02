@@ -1,0 +1,142 @@
+/* 常用工具顶栏：左文案、右操作框，返回固定靠右 */
+.food-hero,
+.tool-hero.food-hero {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 0;
+  padding: 16px 18px;
+  border: 1px solid #dbe4ec;
+  border-radius: 18px;
+  background:
+    radial-gradient(90% 120% at 0% 0%, rgba(62, 92, 118, 0.08), transparent 55%),
+    linear-gradient(180deg, #ffffff 0%, #f4f8fb 100%);
+  box-shadow: 0 10px 28px rgba(36, 49, 64, 0.05);
+  -webkit-app-region: drag;
+  box-sizing: border-box;
+}
+
+.food-hero h1,
+.tool-hero h1 {
+  margin: 0 0 4px;
+  font-size: 22px;
+  letter-spacing: -0.02em;
+  color: #1d2b3a;
+}
+
+.tool-hero-copy {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.tool-hero-hint,
+.food-hero .hint,
+.tool-hero .hint {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: #6b7f93;
+}
+
+.tool-hero-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 10px;
+  flex: 0 0 auto;
+  margin-left: auto;
+  max-width: min(100%, 560px);
+  -webkit-app-region: no-drag;
+}
+
+.tool-hero-actions * {
+  -webkit-app-region: no-drag;
+}
+
+.tool-back {
+  flex: 0 0 auto;
+  margin: 0;
+  padding: 6px 12px;
+  height: 34px;
+  border: 1px solid #d5dee8;
+  border-radius: 999px;
+  background: #fff;
+  color: #3e5c76;
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.tool-back:hover {
+  border-color: #b7c6d4;
+  background: #f4f7fa;
+}
+
+.tool-back.primary,
+.tool-hero-actions > button.primary {
+  background: #3e5c76;
+  border-color: #3e5c76;
+  color: #fff;
+}
+
+.tool-back.danger,
+.tool-hero-actions > button.danger {
+  color: #b42318;
+  border-color: #f0b4ae;
+  background: #fff;
+}
+
+.tool-hero-actions > button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.tool-hero-actions .idle-field {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  height: 34px;
+  margin: 0;
+  padding: 0 8px 0 12px;
+  border: 1px solid #d5dee6;
+  border-radius: 999px;
+  background: #fff;
+}
+
+.tool-hero-actions .idle-field span {
+  font-size: 12px;
+  line-height: 1;
+  color: #243140;
+  white-space: nowrap;
+}
+
+.tool-hero-actions .idle-field input[type='number'] {
+  width: 40px;
+  height: 20px;
+  margin: 0;
+  padding: 0 4px;
+  border: none;
+  border-radius: 8px;
+  background: #f4f7fa;
+  font-size: 12px;
+  text-align: center;
+}
+
+.food-kicker,
+.tool-kicker {
+  margin: 0 0 4px;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  color: #6b7f93;
+}
+
+/* 独立工具窗：顶栏与页面左右留白一致 */
+#app > .food-hero,
+#shell > .food-hero {
+  margin: 12px 14px 0;
+}

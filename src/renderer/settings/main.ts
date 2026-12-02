@@ -134,6 +134,22 @@ async function requestFitHomeWindow(): Promise<void> {
   await window.pocket.fitHomeWindow(contentHeight)
 }
 
+const toolViewParam = new URLSearchParams(window.location.search).get('view')
+const isToolPopup = Boolean(
+  toolViewParam &&
+    ['rest', 'backup', 'haxun', 'calendar', 'food', 'kinship', 'mortgage', 'decide'].includes(
+      toolViewParam
+    )
+)
+
+function leaveToolOrHome(): void {
+  if (isToolPopup) {
+    window.close()
+    return
+  }
+  showHome()
+}
+
 function showHome(): void {
   showPane('home')
   void requestFitHomeWindow()
@@ -141,6 +157,12 @@ function showHome(): void {
 
 function showRestSettings(): void {
   showPane('rest')
+}
+
+function openToolPopup(
+  view: 'rest' | 'backup' | 'haxun' | 'calendar' | 'food' | 'kinship' | 'mortgage' | 'decide'
+): void {
+  void window.pocket.openToolView(view)
 }
 
 function showBackup(): void {
@@ -234,33 +256,65 @@ form.addEventListener('submit', async (event) => {
 })
 
 document.getElementById('openRestSettings')?.addEventListener('click', () => {
-  showRestSettings()
+  openToolPopup('rest')
 })
 
 document.getElementById('backHome')?.addEventListener('click', () => {
-  showHome()
+  leaveToolOrHome()
 })
 
 document.getElementById('popRest')?.addEventListener('click', () => {
-  void window.pocket.openRestSettings().then(() => {
-    showHome()
-  })
+  openToolPopup('rest')
 })
 
-if (new URLSearchParams(window.location.search).get('view') === 'rest') {
-  document.getElementById('restBar')?.setAttribute('hidden', '')
+if (toolViewParam === 'rest') {
+  document.getElementById('popRest')?.setAttribute('hidden', '')
   showRestSettings()
+} else if (toolViewParam === 'backup') {
+  showBackup()
+} else if (toolViewParam === 'haxun') {
+  showHaxun()
+} else if (toolViewParam === 'calendar') {
+  showCalendar()
+} else if (toolViewParam === 'food') {
+  showFood()
+} else if (toolViewParam === 'kinship') {
+  showKinship()
+} else if (toolViewParam === 'mortgage') {
+  showMortgage()
+} else if (toolViewParam === 'decide') {
+  showDecide()
 }
 
 document.getElementById('openBackup')?.addEventListener('click', () => {
-  showBackup()
+  openToolPopup('backup')
 })
 
 document.getElementById('backHomeFromBackup')?.addEventListener('click', () => {
-  showHome()
+  leaveToolOrHome()
 })
 
 function openInside(page: string, query: Record<string, string> = {}): void {
+  if (page === 'authenticator') {
+    void window.pocket.openAuthenticator()
+    return
+  }
+  if (page === 'vault') {
+    void window.pocket.openVault()
+    return
+  }
+  if (page === 'notes') {
+    void window.pocket.openNotes()
+    return
+  }
+  if (page === 'clipboard') {
+    void window.pocket.openClipboard()
+    return
+  }
+  if (page === 'devbox') {
+    void window.pocket.openDevbox()
+    return
+  }
   const url = new URL(`../${page}/index.html?embed=1`, window.location.href)
   for (const [key, value] of Object.entries(query)) {
     url.searchParams.set(key, value)
@@ -269,31 +323,31 @@ function openInside(page: string, query: Record<string, string> = {}): void {
 }
 
 document.getElementById('openAuthenticator')?.addEventListener('click', () => {
-  openInside('authenticator')
+  void window.pocket.openAuthenticator()
 })
 
 document.getElementById('openVault')?.addEventListener('click', () => {
-  openInside('vault')
+  void window.pocket.openVault()
 })
 
 document.getElementById('openHaxun')?.addEventListener('click', () => {
-  showHaxun()
+  openToolPopup('haxun')
 })
 
 document.getElementById('backHomeFromHaxun')?.addEventListener('click', () => {
-  showHome()
+  leaveToolOrHome()
 })
 
 document.getElementById('openNotes')?.addEventListener('click', () => {
-  openInside('notes')
+  void window.pocket.openNotes()
 })
 
 document.getElementById('openDevbox')?.addEventListener('click', () => {
-  openInside('devbox')
+  void window.pocket.openDevbox()
 })
 
 document.getElementById('openClipboard')?.addEventListener('click', () => {
-  openInside('clipboard')
+  void window.pocket.openClipboard()
 })
 
 const homeClockTime = document.getElementById('homeClockTime') as HTMLElement
@@ -1950,7 +2004,7 @@ document.getElementById('countdownForm')?.addEventListener('submit', (event) => 
 })
 
 document.getElementById('calendarCard')?.addEventListener('click', () => {
-  showCalendar()
+  openToolPopup('calendar')
 })
 
 weatherCard.addEventListener('click', () => {
@@ -2075,7 +2129,7 @@ allToolsToggle.addEventListener('click', () => {
 })
 
 document.getElementById('asideRestSetup')?.addEventListener('click', () => {
-  showRestSettings()
+  openToolPopup('rest')
 })
 
 document.getElementById('asideRestSnooze')?.addEventListener('click', () => {
@@ -2125,11 +2179,11 @@ window.clipboardHistory.onChanged(() => {
 })
 
 document.getElementById('openFood')?.addEventListener('click', () => {
-  showFood()
+  openToolPopup('food')
 })
 
 document.getElementById('backHomeFromFood')?.addEventListener('click', () => {
-  showHome()
+  leaveToolOrHome()
 })
 
 renderKinshipChips()
@@ -2137,11 +2191,11 @@ renderDecideOptions()
 setMortgageMethod('equal_payment')
 
 document.getElementById('openKinship')?.addEventListener('click', () => {
-  showKinship()
+  openToolPopup('kinship')
 })
 
 document.getElementById('backHomeFromKinship')?.addEventListener('click', () => {
-  showHome()
+  leaveToolOrHome()
 })
 
 document.getElementById('kinshipCalcBtn')?.addEventListener('click', () => {
@@ -2168,11 +2222,11 @@ kinshipText?.addEventListener('keydown', (event) => {
 })
 
 document.getElementById('openMortgage')?.addEventListener('click', () => {
-  showMortgage()
+  openToolPopup('mortgage')
 })
 
 document.getElementById('backHomeFromMortgage')?.addEventListener('click', () => {
-  showHome()
+  leaveToolOrHome()
 })
 
 mortgageMethodPayment?.addEventListener('click', () => {
@@ -2189,11 +2243,11 @@ document.getElementById('mortgageForm')?.addEventListener('submit', (event) => {
 })
 
 document.getElementById('openDecide')?.addEventListener('click', () => {
-  showDecide()
+  openToolPopup('decide')
 })
 
 document.getElementById('backHomeFromDecide')?.addEventListener('click', () => {
-  showHome()
+  leaveToolOrHome()
 })
 
 document.getElementById('decideAddForm')?.addEventListener('submit', (event) => {
@@ -2256,7 +2310,7 @@ document.getElementById('foodNextPage')?.addEventListener('click', () => {
 })
 
 document.getElementById('backHomeFromCalendar')?.addEventListener('click', () => {
-  showHome()
+  leaveToolOrHome()
 })
 
 document.getElementById('calendarPrevMonth')?.addEventListener('click', () => {

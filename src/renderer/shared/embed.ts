@@ -7,19 +7,51 @@ export function goHome(): void {
   window.location.href = new URL('../settings/index.html', window.location.href).href
 }
 
-export function embedBarHtml(): string {
-  if (!isEmbedded()) {
-    return ''
-  }
-  return `<div class="embed-bar"><button type="button" id="embed-back">返回</button><button type="button" id="embed-pop">弹出窗口</button></div>`
+/** 与食谱同款的工具顶栏：操作与「返回」放在右侧，「返回」永远最右。 */
+export function toolHeroHtml(options: {
+  kicker: string
+  title: string
+  hint?: string
+  actionsHtml?: string
+}): string {
+  const hint = options.hint ? `<p class="hint tool-hero-hint">${options.hint}</p>` : ''
+  return `
+    <header class="food-hero tool-hero">
+      <div class="tool-hero-copy">
+        <p class="food-kicker">${options.kicker}</p>
+        <h1>${options.title}</h1>
+        ${hint}
+      </div>
+      <div class="tool-hero-actions">
+        ${options.actionsHtml ?? ''}
+        <button type="button" class="tool-back" id="tool-back">返回</button>
+      </div>
+    </header>
+  `
 }
 
-export function bindEmbedBar(openStandalone: () => Promise<void>): void {
+/** @deprecated 改用 toolHeroHtml；保留空实现以免旧调用打断渲染。 */
+export function embedBarHtml(): string {
+  return ''
+}
+
+export function bindToolHero(): void {
+  document.getElementById('tool-back')?.addEventListener('click', () => {
+    if (isEmbedded()) {
+      goHome()
+      return
+    }
+    window.close()
+  })
+}
+
+export function bindEmbedBar(_openStandalone: () => Promise<void>): void {
+  bindToolHero()
   document.getElementById('embed-back')?.addEventListener('click', () => {
     goHome()
   })
   document.getElementById('embed-pop')?.addEventListener('click', () => {
-    void openStandalone().then(() => {
+    void _openStandalone().then(() => {
       goHome()
     })
   })

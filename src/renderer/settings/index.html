@@ -8,6 +8,7 @@
     <link rel="stylesheet" href="./style.css" />
     <link rel="stylesheet" href="../shared/pocket.css" />
     <link rel="stylesheet" href="../shared/toolbar.css" />
+    <link rel="stylesheet" href="../shared/tool-hero.css" />
   </head>
   <body>
     <main class="page">
@@ -82,6 +83,7 @@
                 <p class="home-feed-meta" id="hotMeta">联网数据</p>
               </section>
             </div>
+            <div class="home-tools-block">
             <div class="home-section-head">
               <p class="home-section-label">常用工具</p>
               <button type="button" class="home-tools-manage" id="toolsManageBtn">编排</button>
@@ -163,9 +165,10 @@
                 <strong>决定</strong>
               </button>
             </div>
+            </div>
           </div>
           <aside class="home-aside" id="homeAside" aria-label="快捷一览">
-            <section class="home-aside-card">
+            <section class="home-aside-card home-aside-rest">
               <div class="home-aside-head">
                 <p class="home-aside-kicker">下一提醒</p>
               </div>
@@ -175,28 +178,30 @@
                 <button type="button" class="home-aside-link" id="asideRestSnooze">延后 10 分钟</button>
               </div>
             </section>
-            <section class="home-aside-card">
+            <section class="home-aside-card home-aside-notes">
               <div class="home-aside-head">
                 <p class="home-aside-kicker">最近笔记</p>
                 <button type="button" class="home-aside-link" id="asideNotesAll">查看全部</button>
               </div>
               <ul class="home-aside-list" id="asideNotes"></ul>
             </section>
-            <section class="home-aside-card">
-              <div class="home-aside-head">
-                <p class="home-aside-kicker">最近剪贴板</p>
-                <button type="button" class="home-aside-link" id="asideClipboardAll">查看全部</button>
-              </div>
-              <ul class="home-aside-list" id="asideClipboard"></ul>
-            </section>
-            <section class="home-aside-card home-aside-history" id="asideHistoryCard" aria-live="polite">
-              <div class="home-aside-head">
-                <p class="home-aside-kicker">历史上的今天</p>
-                <span class="home-aside-meta" id="asideHistoryMeta">加载中…</span>
-              </div>
-              <ul class="home-aside-history-list" id="asideHistoryList"></ul>
-              <p class="home-aside-list"><span class="is-empty" id="asideHistoryEmpty" hidden>暂无条目</span></p>
-            </section>
+            <div class="home-aside-bottom">
+              <section class="home-aside-card home-aside-clipboard">
+                <div class="home-aside-head">
+                  <p class="home-aside-kicker">最近剪贴板</p>
+                  <button type="button" class="home-aside-link" id="asideClipboardAll">查看全部</button>
+                </div>
+                <ul class="home-aside-list" id="asideClipboard"></ul>
+              </section>
+              <section class="home-aside-card home-aside-history" id="asideHistoryCard" aria-live="polite">
+                <div class="home-aside-head">
+                  <p class="home-aside-kicker">历史上的今天</p>
+                  <span class="home-aside-meta" id="asideHistoryMeta">加载中…</span>
+                </div>
+                <ul class="home-aside-history-list" id="asideHistoryList"></ul>
+                <p class="home-aside-list"><span class="is-empty" id="asideHistoryEmpty" hidden>暂无条目</span></p>
+              </section>
+            </div>
           </aside>
         </div>
       </section>
@@ -282,12 +287,15 @@
       </dialog>
 
       <section id="calendarView" hidden>
-        <div class="embed-bar window-bar">
-          <button type="button" id="backHomeFromCalendar">返回</button>
-        </div>
-        <header class="hero almanac-hero">
-          <h1>万年历</h1>
-          <p class="hint" id="calendarDetailToday">今天</p>
+        <header class="food-hero almanac-hero">
+          <div class="tool-hero-copy">
+            <p class="food-kicker">黄历宜忌</p>
+            <h1>万年历</h1>
+            <p class="hint" id="calendarDetailToday">今天</p>
+          </div>
+          <div class="tool-hero-actions">
+            <button type="button" class="tool-back" id="backHomeFromCalendar">返回</button>
+          </div>
         </header>
         <div class="almanac-layout">
           <div class="almanac-card almanac-month-pane">
@@ -343,17 +351,17 @@
       <section id="foodView" hidden>
         <div class="food-shell">
           <header class="food-hero">
-            <div class="tool-hero-main">
-              <button type="button" class="tool-back" id="backHomeFromFood">返回</button>
-              <div>
-                <p class="food-kicker">食材与家常菜</p>
-                <h1>食谱</h1>
-                <p class="hint">蓝灰白桌面查询台：营养成分与菜谱分栏浏览，失败时尽量使用本地缓存。</p>
-              </div>
+            <div class="tool-hero-copy">
+              <p class="food-kicker">食材与家常菜</p>
+              <h1>食谱</h1>
+              <p class="hint">蓝灰白桌面查询台：营养成分与菜谱分栏浏览，失败时尽量使用本地缓存。</p>
             </div>
-            <div class="food-segment" role="tablist" aria-label="查询类型">
-              <button type="button" class="food-segment-btn is-active" id="foodTabNutrition" data-food-tab="nutrition">营养</button>
-              <button type="button" class="food-segment-btn" id="foodTabRecipe" data-food-tab="recipe">菜谱</button>
+            <div class="tool-hero-actions">
+              <div class="food-segment" role="tablist" aria-label="查询类型">
+                <button type="button" class="food-segment-btn is-active" id="foodTabNutrition" data-food-tab="nutrition">营养</button>
+                <button type="button" class="food-segment-btn" id="foodTabRecipe" data-food-tab="recipe">菜谱</button>
+              </div>
+              <button type="button" class="tool-back" id="backHomeFromFood">返回</button>
             </div>
           </header>
           <div class="food-layout">
@@ -389,14 +397,14 @@
 
       <section id="kinshipView" hidden>
         <div class="tool-shell">
-          <header class="tool-hero">
-            <div class="tool-hero-main">
+          <header class="tool-hero food-hero">
+            <div class="tool-hero-copy">
+              <p class="tool-kicker">亲戚称谓</p>
+              <h1>称呼计算</h1>
+              <p class="hint">用「的」连接关系，例如「妈妈的哥哥」。也可点快捷键拼关系链。</p>
+            </div>
+            <div class="tool-hero-actions">
               <button type="button" class="tool-back" id="backHomeFromKinship">返回</button>
-              <div>
-                <p class="tool-kicker">亲戚称谓</p>
-                <h1>称呼计算</h1>
-                <p class="hint">用「的」连接关系，例如「妈妈的哥哥」。也可点快捷键拼关系链。</p>
-              </div>
             </div>
           </header>
           <div class="tool-layout">
@@ -425,14 +433,14 @@
 
       <section id="mortgageView" hidden>
         <div class="tool-shell">
-          <header class="tool-hero">
-            <div class="tool-hero-main">
+          <header class="tool-hero food-hero">
+            <div class="tool-hero-copy">
+              <p class="tool-kicker">还款测算</p>
+              <h1>房贷计算器</h1>
+              <p class="hint">本地等额本息 / 等额本金测算，适合快速估月供与利息。</p>
+            </div>
+            <div class="tool-hero-actions">
               <button type="button" class="tool-back" id="backHomeFromMortgage">返回</button>
-              <div>
-                <p class="tool-kicker">还款测算</p>
-                <h1>房贷计算器</h1>
-                <p class="hint">本地等额本息 / 等额本金测算，适合快速估月供与利息。</p>
-              </div>
             </div>
           </header>
           <div class="tool-layout">
@@ -472,14 +480,14 @@
 
       <section id="decideView" hidden>
         <div class="tool-shell">
-          <header class="tool-hero">
-            <div class="tool-hero-main">
+          <header class="tool-hero food-hero">
+            <div class="tool-hero-copy">
+              <p class="tool-kicker">转盘抽签</p>
+              <h1>做个决定</h1>
+              <p class="hint">写下几个选项，转一次盘，让蓝灰白转盘帮你拍板。</p>
+            </div>
+            <div class="tool-hero-actions">
               <button type="button" class="tool-back" id="backHomeFromDecide">返回</button>
-              <div>
-                <p class="tool-kicker">转盘抽签</p>
-                <h1>做个决定</h1>
-                <p class="hint">写下几个选项，转一次盘，让蓝灰白转盘帮你拍板。</p>
-              </div>
             </div>
           </header>
           <div class="decide-layout">
@@ -512,14 +520,17 @@
       </section>
 
       <section id="backupView" hidden>
-        <div class="embed-bar window-bar" id="backupBar">
-          <button type="button" id="backHomeFromBackup">返回</button>
-        </div>
-        <header class="hero">
-          <h1>备份</h1>
-          <p class="hint">
-            手动备份和恢复各做一次。内容是休息与关机设置、认证器、密码库、备忘录。备份密码和紧急密码不是同一个，忘记备份密码后无法解开。不会自动同步。服务器只保存密文。
-          </p>
+        <header class="food-hero" id="backupBar">
+          <div class="tool-hero-copy">
+            <p class="food-kicker">云端密文</p>
+            <h1>备份</h1>
+            <p class="hint">
+              手动备份和恢复各做一次。内容是休息与关机设置、认证器、密码库、备忘录。备份密码和紧急密码不是同一个，忘记备份密码后无法解开。不会自动同步。服务器只保存密文。
+            </p>
+          </div>
+          <div class="tool-hero-actions">
+            <button type="button" class="tool-back" id="backHomeFromBackup">返回</button>
+          </div>
         </header>
         <div class="field">
           <label for="cloudServer">服务器地址（HTTPS）</label>
@@ -543,14 +554,17 @@
       </section>
 
       <section id="haxunView" hidden>
-        <div class="embed-bar window-bar">
-          <button type="button" id="backHomeFromHaxun">返回</button>
-        </div>
-        <header class="hero">
-          <h1>安全助手</h1>
-          <p class="hint">
-            不会常驻后台扫描。打开下方开关并保存登录信息后，按快捷键（默认 Ctrl+Shift+I）开始约 30 秒限时填写：期间每 1.5 秒尝试写入公司邮箱、账号密码和认证器动态验证码，到时自动停。不会替你点击登录。只填写装在 Program Files\HaxunVPN 里的安全助手登录窗口。邮箱和密码在 Windows 凭据管理器，不进密码库。
-          </p>
+        <header class="food-hero">
+          <div class="tool-hero-copy">
+            <p class="food-kicker">限时填写</p>
+            <h1>安全助手</h1>
+            <p class="hint">
+              不会常驻后台扫描。打开下方开关并保存登录信息后，按快捷键（默认 Ctrl+Shift+I）开始约 30 秒限时填写：期间每 1.5 秒尝试写入公司邮箱、账号密码和认证器动态验证码，到时自动停。不会替你点击登录。只填写装在 Program Files\HaxunVPN 里的安全助手登录窗口。邮箱和密码在 Windows 凭据管理器，不进密码库。
+            </p>
+          </div>
+          <div class="tool-hero-actions">
+            <button type="button" class="tool-back" id="backHomeFromHaxun">返回</button>
+          </div>
         </header>
         <div class="switch-row">
           <div class="copy">
@@ -598,13 +612,16 @@
       </section>
 
       <section id="settingsView" hidden>
-        <div class="embed-bar window-bar" id="restBar">
-          <button type="button" id="backHome">返回</button>
-          <button type="button" id="popRest">弹出窗口</button>
-        </div>
-        <header class="hero">
-          <h1>设置提醒</h1>
-          <p class="hint">改动保存后作用于下一轮计时；进行中的休息不会被回溯缩短。</p>
+        <header class="food-hero" id="restBar">
+          <div class="tool-hero-copy">
+            <p class="food-kicker">休息与关机</p>
+            <h1>设置提醒</h1>
+            <p class="hint">改动保存后作用于下一轮计时；进行中的休息不会被回溯缩短。</p>
+          </div>
+          <div class="tool-hero-actions">
+            <button type="button" class="tool-back" id="popRest">弹出窗口</button>
+            <button type="button" class="tool-back" id="backHome">返回</button>
+          </div>
         </header>
 
         <form id="form">

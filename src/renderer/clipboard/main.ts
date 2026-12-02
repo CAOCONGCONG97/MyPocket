@@ -2,7 +2,8 @@ import './style.css'
 import '../shared/pocket.css'
 import '../shared/embed.css'
 import '../shared/toolbar.css'
-import { bindEmbedBar, embedBarHtml } from '../shared/embed'
+import '../shared/tool-hero.css'
+import { bindEmbedBar, toolHeroHtml } from '../shared/embed'
 
 type PublicClip = { kind: 'text'; preview: string } | { kind: 'image'; thumb: string }
 
@@ -26,16 +27,12 @@ function renderItem(item: PublicClip, index: number): string {
 
 function render(): void {
   root.innerHTML = `
-    ${embedBarHtml()}
-    <header>
-      <div>
-        <h1>剪贴板</h1>
-        <p class="sub">最近 ${items.length} 条 · 只存在本机 · 点击写回剪贴板</p>
-      </div>
-      <div class="toolbar">
-        <button type="button" class="danger" id="clear-history" ${items.length ? '' : 'disabled'}>清空</button>
-      </div>
-    </header>
+    ${toolHeroHtml({
+      kicker: '本地历史',
+      title: '剪贴板',
+      hint: `最近 ${items.length} 条 · 只存在本机 · 点击写回剪贴板`,
+      actionsHtml: `<button type="button" class="tool-back danger" id="clear-history" ${items.length ? '' : 'disabled'}>清空</button>`
+    })}
     <main>
       ${
         items.length === 0

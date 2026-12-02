@@ -31,7 +31,7 @@ body {
   flex-direction: column;
 }
 
-header {
+header:not(.food-hero):not(.tool-hero) {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;

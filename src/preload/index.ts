@@ -314,6 +314,9 @@ const api = {
     conflicts: Array<{ accelerator: string; owners: string[] }>
   }> => ipcRenderer.invoke('homeHotkeys:save', hotkeys),
   openRestSettings: (): Promise<void> => ipcRenderer.invoke('settings:open-rest'),
+  openToolView: (
+    view: 'rest' | 'backup' | 'haxun' | 'calendar' | 'food' | 'kinship' | 'mortgage' | 'decide'
+  ): Promise<void> => ipcRenderer.invoke('settings:open-tool', view),
   fitHomeWindow: (contentHeight: number): Promise<{ height: number }> =>
     ipcRenderer.invoke('settings:fit-home', contentHeight),
   pocketSummary: (): Promise<{

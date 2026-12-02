@@ -80,101 +80,105 @@ function windowIconPath(): string | undefined {
   return undefined
 }
 
+export type SettingsToolView =
+  | 'rest'
+  | 'backup'
+  | 'haxun'
+  | 'calendar'
+  | 'food'
+  | 'kinship'
+  | 'mortgage'
+  | 'decide'
+
+const SETTINGS_TOOL_META: Record<
+  SettingsToolView,
+  { title: string; width: number; height: number }
+> = {
+  rest: { title: '设置提醒', width: 520, height: 720 },
+  backup: { title: '备份', width: 640, height: 720 },
+  haxun: { title: '安全助手', width: 640, height: 780 },
+  calendar: { title: '万年历', width: 980, height: 760 },
+  food: { title: '食谱', width: 980, height: 760 },
+  kinship: { title: '称呼计算', width: 860, height: 720 },
+  mortgage: { title: '房贷计算器', width: 860, height: 720 },
+  decide: { title: '做个决定', width: 860, height: 720 }
+}
+
 export class SettingsWindowController {
   private window: BrowserWindow | null = null
-  private restWindow: BrowserWindow | null = null
+  private readonly toolWindows = new Map<SettingsToolView, BrowserWindow>()
   private fittingHome = false
 
   constructor(private readonly preloadPath: string) {}
 
   showHaxun(): void {
-    const created = !this.window || this.window.isDestroyed()
-    this.open()
-    const contents = this.window?.webContents
-    if (!contents) {
-      return
-    }
-    const send = (): void => contents.send('settings:show-haxun')
-    if (created || contents.isLoading()) {
-      contents.once('did-finish-load', send)
-    } else {
-      send()
-    }
+    this.openTool('haxun')
   }
 
   showBackup(): void {
-    const created = !this.window || this.window.isDestroyed()
-    this.open()
-    const contents = this.window?.webContents
-    if (!contents) {
-      return
-    }
-    const send = (): void => contents.send('settings:show-backup')
-    if (created || contents.isLoading()) {
-      contents.once('did-finish-load', send)
-    } else {
-      send()
-    }
+    this.openTool('backup')
   }
 
   showFood(): void {
-    const created = !this.window || this.window.isDestroyed()
-    this.open()
-    const contents = this.window?.webContents
-    if (!contents) {
-      return
-    }
-    const send = (): void => contents.send('settings:show-food')
-    if (created || contents.isLoading()) {
-      contents.once('did-finish-load', send)
-    } else {
-      send()
-    }
+    this.openTool('food')
   }
 
   showKinship(): void {
-    const created = !this.window || this.window.isDestroyed()
-    this.open()
-    const contents = this.window?.webContents
-    if (!contents) {
-      return
-    }
-    const send = (): void => contents.send('settings:show-kinship')
-    if (created || contents.isLoading()) {
-      contents.once('did-finish-load', send)
-    } else {
-      send()
-    }
+    this.openTool('kinship')
   }
 
   showMortgage(): void {
-    const created = !this.window || this.window.isDestroyed()
-    this.open()
-    const contents = this.window?.webContents
-    if (!contents) {
-      return
-    }
-    const send = (): void => contents.send('settings:show-mortgage')
-    if (created || contents.isLoading()) {
-      contents.once('did-finish-load', send)
-    } else {
-      send()
-    }
+    this.openTool('mortgage')
   }
 
   showDecide(): void {
-    const created = !this.window || this.window.isDestroyed()
-    this.open()
-    const contents = this.window?.webContents
-    if (!contents) {
+    this.openTool('decide')
+  }
+
+  showCalendar(): void {
+    this.openTool('calendar')
+  }
+
+  /** 常用工具独立弹窗，避免挤占首页。 */
+  openTool(view: SettingsToolView): void {
+    const existing = this.toolWindows.get(view)
+    if (existing && !existing.isDestroyed()) {
+      existing.show()
+      existing.focus()
       return
     }
-    const send = (): void => contents.send('settings:show-decide')
-    if (created || contents.isLoading()) {
-      contents.once('did-finish-load', send)
-    } else {
-      send()
+    const meta = SETTINGS_TOOL_META[view]
+    const win = new BrowserWindow({
+      width: meta.width,
+      height: meta.height,
+      minWidth: 420,
+      minHeight: 480,
+      resizable: true,
+      minimizable: true,
+      maximizable: false,
+      title: `${APP_DISPLAY_NAME} — ${meta.title}`,
+      show: false,
+      autoHideMenuBar: true,
+      backgroundColor: '#eef2f6',
+      icon: windowIconPath(),
+      webPreferences: {
+        preload: this.preloadPath,
+        contextIsolation: true,
+        nodeIntegration: false,
+        sandbox: false
+      }
+    })
+    this.toolWindows.set(view, win)
+    win.once('ready-to-show', () => win.show())
+    win.on('closed', () => {
+      this.toolWindows.delete(view)
+    })
+    const page = pageUrl('settings')
+    if (page.startsWith('http://') || page.startsWith('https://')) {
+      void win.loadURL(`${page}?view=${view}`)
+      return
     }
+    void win.loadFile(page, { query: { view } })
   }
 
   /** 按首页内容抬高窗口，不超过当前屏工作区；小屏不够时留给页面滚动。 */
@@ -310,43 +314,9 @@ export class SettingsWindowController {
     }
   }
 
-  /** 把休息设置弹出成独立窗口。主窗口里的「设置提醒」仍留在首页流程中。 */
+  /** 把休息设置弹出成独立窗口。 */
   openRest(): void {
-    if (this.restWindow && !this.restWindow.isDestroyed()) {
-      this.restWindow.show()
-      this.restWindow.focus()
-      return
-    }
-    this.restWindow = new BrowserWindow({
-      width: 520,
-      height: 720,
-      minWidth: 420,
-      minHeight: 480,
-      resizable: true,
-      minimizable: true,
-      maximizable: false,
-      title: `${APP_DISPLAY_NAME} — 设置提醒`,
-      show: false,
-      autoHideMenuBar: true,
-      backgroundColor: '#eef2f6',
-      icon: windowIconPath(),
-      webPreferences: {
-        preload: this.preloadPath,
-        contextIsolation: true,
-        nodeIntegration: false,
-        sandbox: false
-      }
-    })
-    this.restWindow.once('ready-to-show', () => this.restWindow?.show())
-    this.restWindow.on('closed', () => {
-      this.restWindow = null
-    })
-    const page = pageUrl('settings')
-    if (page.startsWith('http://') || page.startsWith('https://')) {
-      void this.restWindow.loadURL(`${page}?view=rest`)
-      return
-    }
-    void this.restWindow.loadFile(page, { query: { view: 'rest' } })
+    this.openTool('rest')
   }
 }
 

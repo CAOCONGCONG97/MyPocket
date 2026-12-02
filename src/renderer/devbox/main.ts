@@ -2,7 +2,8 @@ import './style.css'
 import '../shared/pocket.css'
 import '../shared/embed.css'
 import '../shared/toolbar.css'
-import { bindEmbedBar, embedBarHtml } from '../shared/embed'
+import '../shared/tool-hero.css'
+import { bindEmbedBar, toolHeroHtml } from '../shared/embed'
 import { analyzeJson, confirmUnwrap, containerPaths, escapeJsonLayer, formatJson, minifyJson, openMatchedPaths, renderJsonDocument, sortJson } from '../../shared/devbox/json-view'
 import { json5ToStandard } from '../../shared/devbox/json5'
 import { jsonToJava } from '../../shared/devbox/java-entity'
@@ -53,12 +54,16 @@ function render(): void {
   const drafts = state.drafts
   root.style.setProperty('--devbox-font', `${state.prefs.fontSize}px`)
   root.innerHTML = `
-    ${embedBarHtml()}
+    ${toolHeroHtml({
+      kicker: '开发工具',
+      title: '开发',
+      hint: 'JSON / JWT / Diff / 编解码等本地小工具',
+      actionsHtml: '<button type="button" class="tool-back" id="clear-all">清空全部</button>'
+    })}
     <div class="tabs">
       ${(['json', 'jwt', 'diff', 'codec', 'secret', 'time', 'stack'] as DevboxTab[])
         .map((tab) => `<button type="button" data-tab="${tab}" class="${drafts.tab === tab ? 'active' : ''}">${tabLabel(tab)}</button>`)
         .join('')}
-      <button type="button" id="clear-all">清空全部</button>
     </div>
     ${subtabs(drafts)}
     <section class="panel ${drafts.tab === 'json' ? 'active' : ''}" id="panel-json">
