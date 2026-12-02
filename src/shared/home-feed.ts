@@ -23,7 +23,7 @@ export type WeatherResult =
   | { ok: true; data: WeatherSnapshot }
   | { ok: false; message: string }
 
-export type HotSourceId = 'weibo' | 'baidu' | 'toutiao' | 'bilibili' | 'ithome'
+export type HotSourceId = 'weibo' | 'baidu' | 'toutiao' | 'bilibili' | 'zhihu' | 'ithome'
 
 export type HotSourceDef = {
   id: HotSourceId
@@ -61,6 +61,7 @@ export const HOT_SOURCE_DEFS: HotSourceDef[] = [
   { id: 'baidu', label: '百度' },
   { id: 'toutiao', label: '头条' },
   { id: 'bilibili', label: 'B站' },
+  { id: 'zhihu', label: '知乎' },
   { id: 'ithome', label: 'IT之家' }
 ]
 
@@ -203,6 +204,23 @@ export function ithomeArticleUrl(newsId: number): string {
   const folder = Math.floor(newsId / 1000)
   const file = String(newsId % 1000).padStart(3, '0')
   return `https://www.ithome.com/0/${folder}/${file}.htm`
+}
+
+/** 知乎热榜 target → 可在系统浏览器打开的问题页 */
+export function zhihuQuestionUrl(target: { url?: unknown; id?: unknown } | null | undefined): string {
+  if (!target) {
+    return ''
+  }
+  const apiUrl = String(target.url ?? '')
+  const fromApi = /\/questions\/(\d+)/.exec(apiUrl)
+  if (fromApi?.[1]) {
+    return `https://www.zhihu.com/question/${fromApi[1]}`
+  }
+  const id = String(target.id ?? '').trim()
+  if (/^\d+$/.test(id)) {
+    return `https://www.zhihu.com/question/${id}`
+  }
+  return ''
 }
 
 export type WttrPayload = {

@@ -2,6 +2,7 @@ import {
   HOT_LIST_LIMIT,
   formatHeat,
   ithomeArticleUrl,
+  zhihuQuestionUrl,
   type HotItem,
   type HotListResult,
   type HotSourceId
@@ -138,11 +139,30 @@ async function fetchIthome(): Promise<HotItem[]> {
   )
 }
 
+async function fetchZhihu(): Promise<HotItem[]> {
+  const raw = (await fetchJson('https://api.zhihu.com/topstory/hot-list?limit=20')) as {
+    data?: Array<Record<string, unknown>>
+  }
+  return takeItems(
+    (raw.data ?? []).map((item, index) => {
+      const target = (item.target as Record<string, unknown> | undefined) ?? undefined
+      const heatText = String(item.detail_text ?? '').trim()
+      return {
+        rank: index + 1,
+        title: String(target?.title ?? '').trim(),
+        url: zhihuQuestionUrl(target),
+        heat: heatText || undefined
+      }
+    })
+  )
+}
+
 const FETCHERS: Record<HotSourceId, () => Promise<HotItem[]>> = {
   weibo: fetchWeibo,
   baidu: fetchBaidu,
   toutiao: fetchToutiao,
   bilibili: fetchBilibili,
+  zhihu: fetchZhihu,
   ithome: fetchIthome
 }
 

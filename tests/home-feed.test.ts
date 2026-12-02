@@ -5,7 +5,8 @@ import {
   ithomeArticleUrl,
   normalizeHomeFeedPrefs,
   parseWttrWeather,
-  weatherTextFromCode
+  weatherTextFromCode,
+  zhihuQuestionUrl
 } from '../src/shared/home-feed'
 
 describe('home feed helpers', () => {
@@ -15,6 +16,9 @@ describe('home feed helpers', () => {
     expect(weatherTextFromCode(308)).toBe('大雨')
     expect(formatHeat(12345)).toBe('1.2万')
     expect(ithomeArticleUrl(1035602)).toBe('https://www.ithome.com/0/1035/602.htm')
+    expect(
+      zhihuQuestionUrl({ url: 'https://api.zhihu.com/questions/2110360942190109969', id: 2110360942190109969 })
+    ).toBe('https://www.zhihu.com/question/2110360942190109969')
   })
 
   it('normalizes hot source prefs and keeps at least known sources', () => {
@@ -31,6 +35,7 @@ describe('home feed helpers', () => {
     expect(prefs.hotSources[0]?.id).toBe('bilibili')
     expect(prefs.hotSources.find((item) => item.id === 'weibo')?.enabled).toBe(false)
     expect(prefs.hotSources.map((item) => item.id)).toContain('baidu')
+    expect(prefs.hotSources.map((item) => item.id)).toContain('zhihu')
     expect(prefs.activeHotSource).toBe('bilibili')
   })
 
