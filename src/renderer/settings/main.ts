@@ -885,14 +885,6 @@ async function persistCountdowns(next: CountdownItem[]): Promise<void> {
 
 async function refreshHome(): Promise<void> {
   const summary = await window.pocket.pocketSummary()
-  const restStatus = document.getElementById('restStatus')
-  const vaultStatus = document.getElementById('vaultStatus')
-  if (restStatus) {
-    restStatus.textContent = summary.restLabel
-  }
-  if (vaultStatus) {
-    vaultStatus.textContent = summary.vaultUnlocked ? '密码库已解锁' : '密码库已锁定'
-  }
   if (asideRest) {
     asideRest.textContent = summary.restLabel
   }
