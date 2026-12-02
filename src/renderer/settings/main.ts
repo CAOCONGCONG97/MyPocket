@@ -323,14 +323,26 @@ const foodPager = document.getElementById('foodPager') as HTMLElement
 const foodPageLabel = document.getElementById('foodPageLabel') as HTMLElement
 const foodTabNutrition = document.getElementById('foodTabNutrition') as HTMLButtonElement
 const foodTabRecipe = document.getElementById('foodTabRecipe') as HTMLButtonElement
+const foodDetail = document.getElementById('foodDetail') as HTMLElement
+const foodDetailKicker = document.getElementById('foodDetailKicker') as HTMLElement
+const foodDetailTitle = document.getElementById('foodDetailTitle') as HTMLElement
+const foodDetailBody = document.getElementById('foodDetailBody') as HTMLElement
+const foodPanelResults = document.querySelector('.food-panel-results') as HTMLElement
+const asideHistoryList = document.getElementById('asideHistoryList') as HTMLElement
+const asideHistoryMeta = document.getElementById('asideHistoryMeta') as HTMLElement
+const asideHistoryEmpty = document.getElementById('asideHistoryEmpty') as HTMLElement
 let almanacRemoteRequest = 0
 let almanacHistoryRequest = 0
+let asideHistoryRequest = 0
 let holidayMarksByDate: Record<string, DayHolidayMark> = {}
 const holidayMarksLoadedYears = new Set<number>()
 let foodMode: 'nutrition' | 'recipe' = 'nutrition'
 let foodPage = 1
 let foodTotalPages = 1
 let foodLastKeyword = ''
+let foodNutritionItems: FoodNutritionItem[] = []
+let foodRecipeItems: FoodRecipeItem[] = []
+let foodSelectedId = ''
 const weatherCard = document.getElementById('weatherCard') as HTMLButtonElement
 const weatherCityEl = document.getElementById('weatherCity') as HTMLElement
 const weatherTempEl = document.getElementById('weatherTemp') as HTMLElement
@@ -571,9 +583,14 @@ function applyHolidayDetail(dateKey: string): void {
   almanacDetailHoliday.textContent = mark.kind === 'work' ? `${mark.name}·班` : `${mark.name}·休`
 }
 
-function renderHistoryItems(items: HistoryEventItem[]): void {
-  almanacHistoryList.innerHTML = ''
-  const limited = items.slice(0, 12)
+function fillHistoryList(
+  listEl: HTMLElement,
+  emptyEl: HTMLElement,
+  items: HistoryEventItem[],
+  limit: number
+): void {
+  listEl.innerHTML = ''
+  const limited = items.slice(0, limit)
   for (const item of limited) {
     const li = document.createElement('li')
     const year = document.createElement('em')
@@ -581,9 +598,53 @@ function renderHistoryItems(items: HistoryEventItem[]): void {
     const title = document.createElement('span')
     title.textContent = item.title
     li.append(year, title)
-    almanacHistoryList.appendChild(li)
+    listEl.appendChild(li)
   }
-  almanacHistoryEmpty.hidden = limited.length > 0
+  emptyEl.hidden = limited.length > 0
+}
+
+function renderHistoryItems(items: HistoryEventItem[]): void {
+  fillHistoryList(almanacHistoryList, almanacHistoryEmpty, items, 12)
+}
+
+function todayDateKey(now = new Date()): string {
+  return `${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}`
+}
+
+async function refreshAsideHistory(): Promise<void> {
+  const requestId = ++asideHistoryRequest
+  asideHistoryMeta.textContent = '加载中…'
+  asideHistoryList.innerHTML = ''
+  asideHistoryEmpty.hidden = true
+  try {
+    const view = await window.pocket.timelessqHistory(todayDateKey())
+    if (requestId !== asideHistoryRequest) {
+      return
+    }
+    if (!view.ok) {
+      asideHistoryMeta.textContent = '暂不可用'
+      asideHistoryEmpty.hidden = false
+      asideHistoryEmpty.textContent = view.message
+        ? `暂时无法获取（${view.message}）`
+        : '暂时无法获取'
+      return
+    }
+    fillHistoryList(asideHistoryList, asideHistoryEmpty, view.items, 5)
+    const hint = view.fromCache ? '缓存' : '联网'
+    asideHistoryMeta.textContent =
+      view.items.length > 0 ? `${Math.min(view.items.length, 5)} 条 · ${hint}` : `暂无 · ${hint}`
+    if (view.items.length === 0) {
+      asideHistoryEmpty.textContent = '今天暂无收录'
+      asideHistoryEmpty.hidden = false
+    }
+  } catch (error) {
+    if (requestId !== asideHistoryRequest) {
+      return
+    }
+    asideHistoryMeta.textContent = '暂不可用'
+    asideHistoryEmpty.hidden = false
+    asideHistoryEmpty.textContent = error instanceof Error ? error.message : '暂时无法获取'
+  }
 }
 
 function loadAlmanacHistory(dateKey: string): void {
@@ -756,64 +817,157 @@ function showCalendar(): void {
   showPane('calendar')
 }
 
+function clearFoodDetail(): void {
+  foodSelectedId = ''
+  foodDetail.hidden = true
+  foodPanelResults?.classList.remove('has-detail')
+  foodDetailTitle.textContent = '—'
+  foodDetailBody.innerHTML = ''
+}
+
+function showNutritionDetail(item: FoodNutritionItem): void {
+  foodSelectedId = item.id
+  foodDetail.hidden = false
+  foodPanelResults?.classList.add('has-detail')
+  foodDetailKicker.textContent = '营养详情 · 每 100g'
+  foodDetailTitle.textContent = item.name
+  foodDetailBody.innerHTML = ''
+  const summary = document.createElement('p')
+  summary.textContent = item.summary
+  foodDetailBody.appendChild(summary)
+  const grid = document.createElement('div')
+  grid.className = 'food-nutri-grid'
+  const chips: Array<[string, string]> = [
+    ['能量', item.energyKcal == null ? '—' : `${item.energyKcal} kcal`],
+    ['蛋白', item.proteinG == null ? '—' : `${item.proteinG} g`],
+    ['脂肪', item.fatG == null ? '—' : `${item.fatG} g`],
+    ['碳水', item.carbohydrateG == null ? '—' : `${item.carbohydrateG} g`],
+    ['纤维', item.fiberG == null ? '—' : `${item.fiberG} g`]
+  ]
+  for (const [label, value] of chips) {
+    const chip = document.createElement('div')
+    chip.className = 'food-nutri-chip'
+    chip.textContent = `${label} ${value}`
+    grid.appendChild(chip)
+  }
+  foodDetailBody.appendChild(grid)
+}
+
+function showRecipeDetail(item: FoodRecipeItem): void {
+  foodSelectedId = item.id
+  foodDetail.hidden = false
+  foodPanelResults?.classList.add('has-detail')
+  foodDetailKicker.textContent = '菜谱详情'
+  foodDetailTitle.textContent = item.name
+  foodDetailBody.innerHTML = ''
+  const desc = document.createElement('p')
+  desc.textContent = item.description || '暂无简介'
+  const meta = document.createElement('p')
+  meta.className = 'food-meta'
+  meta.textContent = [
+    `口味 ${item.taste}`,
+    `做法 ${item.method}`,
+    item.duration == null ? null : `${item.duration} 分钟`,
+    item.difficulty == null ? null : `难度 ${item.difficulty}`
+  ]
+    .filter(Boolean)
+    .join(' · ')
+  foodDetailBody.append(desc, meta)
+  if (item.ingredients.length > 0) {
+    const heading = document.createElement('strong')
+    heading.textContent = '用料'
+    const list = document.createElement('ul')
+    for (const ing of item.ingredients) {
+      const li = document.createElement('li')
+      li.textContent = ing
+      list.appendChild(li)
+    }
+    foodDetailBody.append(heading, list)
+  }
+  if (item.steps.length > 0) {
+    const heading = document.createElement('strong')
+    heading.textContent = '步骤'
+    const steps = document.createElement('ol')
+    for (const step of item.steps) {
+      const li = document.createElement('li')
+      li.textContent = step
+      steps.appendChild(li)
+    }
+    foodDetailBody.append(heading, steps)
+  }
+}
+
 function setFoodTab(mode: 'nutrition' | 'recipe'): void {
   foodMode = mode
   foodTabNutrition.classList.toggle('is-active', mode === 'nutrition')
   foodTabRecipe.classList.toggle('is-active', mode === 'recipe')
   foodKeyword.placeholder = mode === 'nutrition' ? '例如：鸡蛋、牛奶' : '例如：番茄炒蛋、红烧肉'
+  foodResults.classList.toggle('is-recipe', mode === 'recipe')
+  clearFoodDetail()
 }
 
 function renderNutritionCards(items: FoodNutritionItem[]): void {
+  foodNutritionItems = items
   foodResults.innerHTML = ''
+  foodResults.classList.remove('is-recipe')
   for (const item of items) {
-    const card = document.createElement('article')
+    const card = document.createElement('button')
+    card.type = 'button'
     card.className = 'food-card'
+    if (item.id === foodSelectedId) card.classList.add('is-active')
     const title = document.createElement('strong')
     title.textContent = item.name
-    const summary = document.createElement('p')
-    summary.textContent = item.summary
-    card.append(title, summary)
+    const grid = document.createElement('div')
+    grid.className = 'food-nutri-grid'
+    const bits: Array<[string, string | null]> = [
+      ['能量', item.energyKcal == null ? null : `${item.energyKcal}`],
+      ['蛋白', item.proteinG == null ? null : `${item.proteinG}g`],
+      ['脂肪', item.fatG == null ? null : `${item.fatG}g`],
+      ['碳水', item.carbohydrateG == null ? null : `${item.carbohydrateG}g`]
+    ]
+    for (const [label, value] of bits) {
+      if (!value) continue
+      const chip = document.createElement('div')
+      chip.className = 'food-nutri-chip'
+      chip.textContent = `${label} ${value}`
+      grid.appendChild(chip)
+    }
+    card.append(title, grid)
+    card.addEventListener('click', () => {
+      showNutritionDetail(item)
+      renderNutritionCards(foodNutritionItems)
+    })
     foodResults.appendChild(card)
   }
 }
 
 function renderRecipeCards(items: FoodRecipeItem[]): void {
+  foodRecipeItems = items
   foodResults.innerHTML = ''
+  foodResults.classList.add('is-recipe')
   for (const item of items) {
-    const card = document.createElement('article')
+    const card = document.createElement('button')
+    card.type = 'button'
     card.className = 'food-card'
+    if (item.id === foodSelectedId) card.classList.add('is-active')
     const title = document.createElement('strong')
     title.textContent = item.name
     const desc = document.createElement('p')
     desc.textContent = item.description || '暂无简介'
     const meta = document.createElement('p')
     meta.className = 'food-meta'
-    const bits = [
+    meta.textContent = [
       `口味 ${item.taste}`,
       `做法 ${item.method}`,
-      item.duration == null ? null : `${item.duration} 分钟`,
-      item.difficulty == null ? null : `难度 ${item.difficulty}`
-    ].filter(Boolean)
-    meta.textContent = bits.join(' · ')
+      item.duration == null ? null : `${item.duration} 分钟`
+    ]
+      .filter(Boolean)
+      .join(' · ')
     card.append(title, desc, meta)
-    if (item.ingredients.length > 0) {
-      const list = document.createElement('ul')
-      for (const ing of item.ingredients.slice(0, 8)) {
-        const li = document.createElement('li')
-        li.textContent = ing
-        list.appendChild(li)
-      }
-      card.appendChild(list)
-    }
-    if (item.steps.length > 0) {
-      const steps = document.createElement('ol')
-      for (const step of item.steps.slice(0, 6)) {
-        const li = document.createElement('li')
-        li.textContent = step
-        steps.appendChild(li)
-      }
-      card.appendChild(steps)
-    }
+    card.addEventListener('click', () => {
+      showRecipeDetail(item)
+      renderRecipeCards(foodRecipeItems)
+    })
     foodResults.appendChild(card)
   }
 }
@@ -829,6 +983,7 @@ async function runFoodSearch(page = 1): Promise<void> {
   foodStatus.textContent = '查询中…'
   foodResults.innerHTML = ''
   foodPager.hidden = true
+  clearFoodDetail()
   const view =
     foodMode === 'nutrition'
       ? await window.pocket.timelessqNutrition({ keyword, page })
@@ -840,9 +995,13 @@ async function runFoodSearch(page = 1): Promise<void> {
   foodTotalPages = Math.max(1, view.page.totalPages || 1)
   foodPage = view.page.currentPage || page
   if (foodMode === 'nutrition') {
-    renderNutritionCards(view.page.items as FoodNutritionItem[])
+    const items = view.page.items as FoodNutritionItem[]
+    renderNutritionCards(items)
+    if (items[0]) showNutritionDetail(items[0])
   } else {
-    renderRecipeCards(view.page.items as FoodRecipeItem[])
+    const items = view.page.items as FoodRecipeItem[]
+    renderRecipeCards(items)
+    if (items[0]) showRecipeDetail(items[0])
   }
   const hint = view.fromCache ? '缓存' : '联网'
   foodStatus.textContent =
@@ -1266,6 +1425,7 @@ async function refreshAside(): Promise<void> {
   } catch {
     asideClipboard.innerHTML = '<li class="is-empty">暂不可用</li>'
   }
+  await refreshAsideHistory()
 }
 
 async function loadHomeFeed(): Promise<void> {

@@ -171,6 +171,14 @@
               </div>
               <ul class="home-aside-list" id="asideClipboard"></ul>
             </section>
+            <section class="home-aside-card home-aside-history" id="asideHistoryCard" aria-live="polite">
+              <div class="home-aside-head">
+                <p class="home-aside-kicker">历史上的今天</p>
+                <span class="home-aside-meta" id="asideHistoryMeta">加载中…</span>
+              </div>
+              <ul class="home-aside-history-list" id="asideHistoryList"></ul>
+              <p class="home-aside-list"><span class="is-empty" id="asideHistoryEmpty" hidden>暂无条目</span></p>
+            </section>
           </aside>
         </div>
       </section>
@@ -318,24 +326,41 @@
         <div class="embed-bar window-bar">
           <button type="button" id="backHomeFromFood">返回</button>
         </div>
-        <header class="hero">
-          <h1>食谱</h1>
-          <p class="hint">查询食物营养与家常菜做法。数据来自 timelessq，失败时尽量使用本地缓存。</p>
-        </header>
-        <div class="food-tabs" role="tablist">
-          <button type="button" class="food-tab is-active" id="foodTabNutrition" data-food-tab="nutrition">营养</button>
-          <button type="button" class="food-tab" id="foodTabRecipe" data-food-tab="recipe">菜谱</button>
-        </div>
-        <form class="food-search" id="foodSearchForm">
-          <input id="foodKeyword" type="search" maxlength="40" placeholder="例如：鸡蛋、番茄炒蛋" autocomplete="off" required />
-          <button type="submit" class="primary" id="foodSearchBtn">查询</button>
-        </form>
-        <p class="food-status" id="foodStatus">输入关键词后查询</p>
-        <div class="food-results" id="foodResults"></div>
-        <div class="food-pager" id="foodPager" hidden>
-          <button type="button" id="foodPrevPage">上一页</button>
-          <span id="foodPageLabel">1 / 1</span>
-          <button type="button" id="foodNextPage">下一页</button>
+        <div class="food-shell">
+          <header class="food-hero">
+            <div>
+              <p class="food-kicker">食材与家常菜</p>
+              <h1>食谱</h1>
+              <p class="hint">蓝灰白桌面查询台：营养成分与菜谱分栏浏览，失败时尽量使用本地缓存。</p>
+            </div>
+            <div class="food-segment" role="tablist" aria-label="查询类型">
+              <button type="button" class="food-segment-btn is-active" id="foodTabNutrition" data-food-tab="nutrition">营养</button>
+              <button type="button" class="food-segment-btn" id="foodTabRecipe" data-food-tab="recipe">菜谱</button>
+            </div>
+          </header>
+          <div class="food-layout">
+            <aside class="food-panel food-panel-search">
+              <form class="food-search" id="foodSearchForm">
+                <label class="food-label" for="foodKeyword">关键词</label>
+                <input id="foodKeyword" type="search" maxlength="40" placeholder="例如：鸡蛋、牛奶" autocomplete="off" required />
+                <button type="submit" class="primary food-search-btn" id="foodSearchBtn">查询</button>
+              </form>
+              <p class="food-status" id="foodStatus">输入关键词后查询</p>
+              <div class="food-pager" id="foodPager" hidden>
+                <button type="button" id="foodPrevPage">上一页</button>
+                <span id="foodPageLabel">1 / 1</span>
+                <button type="button" id="foodNextPage">下一页</button>
+              </div>
+            </aside>
+            <div class="food-panel food-panel-results">
+              <div class="food-results" id="foodResults"></div>
+              <aside class="food-detail" id="foodDetail" hidden>
+                <p class="food-detail-kicker" id="foodDetailKicker">详情</p>
+                <strong class="food-detail-title" id="foodDetailTitle">—</strong>
+                <div class="food-detail-body" id="foodDetailBody"></div>
+              </aside>
+            </div>
+          </div>
         </div>
       </section>
 
