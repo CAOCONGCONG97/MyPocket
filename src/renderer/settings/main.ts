@@ -551,18 +551,25 @@ function renderWeather(data: WeatherSnapshot): void {
   weatherTextEl.textContent = data.text
   weatherRangeEl.textContent = `今 ${Math.round(data.high)}° / ${Math.round(data.low)}°`
   weatherDaysEl.innerHTML = ''
-  for (const day of data.days.slice(0, 5)) {
+  data.days.slice(0, 5).forEach((day, index) => {
     const cell = document.createElement('div')
-    cell.className = 'home-weather-day'
+    cell.className = index === 0 ? 'home-weather-day is-today' : 'home-weather-day'
     const label = document.createElement('span')
-    label.textContent = day.weekday || day.date.slice(5)
+    label.className = 'home-weather-day-label'
+    label.textContent = index === 0 ? '今天' : day.weekday || day.date.slice(5)
     const text = document.createElement('span')
+    text.className = 'home-weather-day-text'
     text.textContent = day.text
-    const range = document.createElement('strong')
-    range.textContent = `${Math.round(day.high)}/${Math.round(day.low)}`
-    cell.append(label, text, range)
+    const temps = document.createElement('span')
+    temps.className = 'home-weather-day-temps'
+    const high = document.createElement('strong')
+    high.textContent = `${Math.round(day.high)}°`
+    const low = document.createElement('em')
+    low.textContent = `${Math.round(day.low)}°`
+    temps.append(high, low)
+    cell.append(label, text, temps)
     weatherDaysEl.appendChild(cell)
-  }
+  })
 }
 
 function showWeatherError(message: string): void {
