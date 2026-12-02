@@ -144,6 +144,10 @@ export class HaxunAutofillController {
     return formatHotkeyLabel(this.hotkey)
   }
 
+  hotkeyAccelerator(): string {
+    return this.hotkey
+  }
+
   isScanning(): boolean {
     return this.scanEndsAt > Date.now()
   }

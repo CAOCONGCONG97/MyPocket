@@ -21,17 +21,6 @@
           <div class="home-clock-time" id="homeClockTime">--:--:--</div>
           <div class="home-clock-date" id="homeClockDate">正在读取日期…</div>
         </div>
-        <section class="home-next-card" id="homeNextCard" hidden>
-          <div class="home-next-main">
-            <p class="home-next-kicker">今日下一件事</p>
-            <strong class="home-next-title" id="homeNextTitle">--</strong>
-            <p class="home-next-meta" id="homeNextMeta">--</p>
-          </div>
-          <div class="home-next-actions">
-            <button type="button" class="home-next-btn" id="homeNextSnooze">稍后提醒</button>
-            <button type="button" class="home-next-btn primary" id="homeNextSetup">去设置</button>
-          </div>
-        </section>
         <div class="home-dashboard">
           <button type="button" class="home-widget home-countdown" id="countdownCard">
             <div class="countdown-primary">
@@ -250,8 +239,9 @@
       <dialog id="toolsManageDialog">
         <div class="countdown-form">
           <h2>工具编排</h2>
-          <p class="hint">可置顶、排序、隐藏。偏好保存在本机。</p>
+          <p class="hint">可置顶、排序、隐藏，并为每个工具设置全局快捷键。偏好保存在本机。</p>
           <div id="toolsManageList" class="hot-manage-list"></div>
+          <p class="ok" id="toolsHotkeyError" hidden></p>
           <div class="cloud-actions">
             <button type="button" class="primary" id="toolsManageSave">保存</button>
             <button type="button" id="toolsManageCancel">取消</button>

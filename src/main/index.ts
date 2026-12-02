@@ -32,9 +32,11 @@ import { HomeWidgetsStore } from './home-widgets-store'
 import { HomeFeedStore } from './home-feed-store'
 import { HomeFeedCache } from './home-feed-cache'
 import { HomeToolsStore } from './home-tools-store'
+import { HomeHotkeysController } from './home-hotkeys-controller'
 import { registerHomeFeedIpc } from './features/home-feed-ipc'
 import { registerBackupIpc } from './features/backup-ipc'
 import { registerHomeWidgetsIpc } from './features/home-widgets-ipc'
+import type { HomeToolId } from '../shared/home-tools'
 
 let engineHost: EngineHost | null = null
 let shutdownScheduler: ShutdownScheduler | null = null
@@ -54,6 +56,7 @@ let homeWidgets: HomeWidgetsStore | null = null
 let homeFeed: HomeFeedStore | null = null
 let homeFeedCache: HomeFeedCache | null = null
 let homeTools: HomeToolsStore | null = null
+let homeHotkeys: HomeHotkeysController | null = null
 let tray: AppTrayController | null = null
 let haxunAutofill: HaxunAutofillController | null = null
 let quitting = false
@@ -537,6 +540,14 @@ async function bootstrap(): Promise<void> {
   homeFeed = new HomeFeedStore()
   homeFeedCache = new HomeFeedCache()
   homeTools = new HomeToolsStore()
+  homeHotkeys = new HomeHotkeysController()
+  ipcMain.handle('homeHotkeys:get', () => homeHotkeys?.get() ?? { hotkeys: {}, labels: {}, conflicts: [] })
+  ipcMain.handle('homeHotkeys:save', (_event, hotkeys: Partial<Record<HomeToolId, string>>) => {
+    if (!homeHotkeys) {
+      throw new Error('工具快捷键尚未初始化')
+    }
+    return homeHotkeys.save(hotkeys)
+  })
   registerIpc()
 
   // 认证器 IPC 尽早挂上，首次设密引导阶段也可从托盘外调用（托盘在 startRuntime 后才有）
@@ -589,6 +600,20 @@ async function bootstrap(): Promise<void> {
     return authenticator?.peekCodeForAutofill(preferred || undefined) ?? null
   })
   haxunAutofill.init()
+  homeHotkeys?.bind({
+    openAuthenticator: () => authenticator?.open(),
+    openHaxun: () => settingsWindow?.showHaxun(),
+    openVault: () => vault?.open(),
+    openNotes: () => notes?.open(),
+    openClipboard: () => clipboardHistory?.open(),
+    openDevbox: () => devbox?.open(),
+    openBackup: () => settingsWindow?.showBackup(),
+    openRest: () => settingsWindow?.openRest(),
+    getExtraAccelerators: () => {
+      const accel = haxunAutofill?.hotkeyAccelerator() ?? ''
+      return accel ? [{ id: 'haxun-fill', label: '助手填写', accelerator: accel }] : []
+    }
+  })
   ipcMain.handle('settings:open-rest', () => {
     settingsWindow?.openRest()
   })
@@ -644,6 +669,7 @@ app.on('window-all-closed', () => {
 app.on('before-quit', () => {
   quitting = true
   haxunAutofill?.stop()
+  homeHotkeys?.dispose()
   devbox?.discard('quit')
   vault?.dispose()
   clipboardHistory?.dispose()

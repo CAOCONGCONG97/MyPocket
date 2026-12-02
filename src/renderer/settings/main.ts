@@ -38,7 +38,8 @@ import {
   type HomeToolsState
 } from '../../shared/home-tools'
 import { weatherIconHtml } from '../../shared/weather-icons'
-import { pickTodayNextAction, marksForDateKey, type HomeNextAction } from '../../shared/home-next-action'
+import { marksForDateKey } from '../../shared/home-next-action'
+import type { HomeToolId } from '../../shared/home-tools'
 import { formatOnlineFeedMeta, type FeedMetaView } from './controllers/feed'
 import { applyHomeToolsLayout, renderToolsManageList } from './controllers/home-tools'
 const form = document.getElementById('form') as HTMLFormElement
@@ -310,14 +311,10 @@ const toolsManageList = document.getElementById('toolsManageList') as HTMLElemen
 const asideRest = document.getElementById('asideRest') as HTMLElement
 const asideNotes = document.getElementById('asideNotes') as HTMLElement
 const asideClipboard = document.getElementById('asideClipboard') as HTMLElement
-const homeNextCard = document.getElementById('homeNextCard') as HTMLElement
-const homeNextTitle = document.getElementById('homeNextTitle') as HTMLElement
-const homeNextMeta = document.getElementById('homeNextMeta') as HTMLElement
 const pinnedToolsGrid = document.getElementById('pinnedToolsGrid') as HTMLElement
 const allToolsGrid = document.getElementById('allToolsGrid') as HTMLElement
 const allToolsToggle = document.getElementById('allToolsToggle') as HTMLButtonElement
-const weatherRefresh = document.getElementById('weatherRefresh') as HTMLElement
-const hotRefresh = document.getElementById('hotRefresh') as HTMLElement
+const toolsHotkeyError = document.getElementById('toolsHotkeyError') as HTMLElement
 
 let countdowns: CountdownItem[] = []
 let calendarCursor = new Date()
@@ -325,10 +322,10 @@ let feedPrefs: HomeFeedPrefs | null = null
 let draftHotSources: HotSourcePref[] = []
 let toolsState: HomeToolsState = normalizeHomeToolsState(null)
 let draftTools: HomeToolPref[] = []
+let draftHotkeys: Partial<Record<HomeToolId, string>> = {}
 let selectedDateKey = ''
 let lastWeatherData: WeatherSnapshot | null = null
 let lastHotItems: Array<{ rank: number; title: string; url: string; heat?: string }> = []
-let currentNextAction: HomeNextAction | null = null
 let latestSummary: {
   restLabel: string
   restEnabled: boolean
@@ -606,30 +603,11 @@ function renderHomeCountdowns(now = new Date()): void {
         : '点按管理'
 }
 
-function renderNextActionCard(now = new Date()): void {
-  currentNextAction = pickTodayNextAction({
-    restEnabled: latestSummary?.restEnabled ?? true,
-    phase: latestSummary?.phase,
-    workRemainingMs: latestSummary?.workRemainingMs,
-    restRemainingMs: latestSummary?.restRemainingMs,
-    countdowns,
-    now
-  })
-  if (!currentNextAction) {
-    homeNextCard.hidden = true
-    return
-  }
-  homeNextCard.hidden = false
-  homeNextTitle.textContent = currentNextAction.title
-  homeNextMeta.textContent = `${currentNextAction.timeLabel} · 剩余 ${currentNextAction.remainingLabel}`
-}
-
 function renderHomeClock(now = new Date()): void {
   homeClockTime.textContent = formatClockTime(now)
   homeClockDate.textContent = formatClockDate(now)
   renderHomeCountdowns(now)
   renderMiniCalendar(now)
-  renderNextActionCard(now)
 }
 
 async function loadHomeWidgets(): Promise<void> {
@@ -900,7 +878,7 @@ async function loadHomeTools(): Promise<void> {
 }
 
 function redrawToolsManage(): void {
-  renderToolsManageList(toolsManageList, draftTools, redrawToolsManage)
+  renderToolsManageList(toolsManageList, draftTools, draftHotkeys, redrawToolsManage)
 }
 
 async function refreshAside(): Promise<void> {
@@ -908,7 +886,6 @@ async function refreshAside(): Promise<void> {
     const summary = await window.pocket.pocketSummary()
     latestSummary = summary
     asideRest.textContent = summary.restLabel
-    renderNextActionCard()
     renderMiniCalendar()
   } catch {
     asideRest.textContent = '暂不可用'
@@ -1368,9 +1345,14 @@ document.getElementById('hotManageSave')?.addEventListener('click', () => {
 })
 
 document.getElementById('toolsManageBtn')?.addEventListener('click', () => {
-  draftTools = toolsState.tools.map((item) => ({ ...item }))
-  redrawToolsManage()
-  toolsManageDialog.showModal()
+  void (async () => {
+    draftTools = toolsState.tools.map((item) => ({ ...item }))
+    const hotkeys = await window.pocket.homeHotkeysGet()
+    draftHotkeys = { ...(hotkeys.hotkeys as Partial<Record<HomeToolId, string>>) }
+    toolsHotkeyError.hidden = true
+    redrawToolsManage()
+    toolsManageDialog.showModal()
+  })()
 })
 
 document.getElementById('toolsManageCancel')?.addEventListener('click', () => {
@@ -1381,6 +1363,14 @@ document.getElementById('toolsManageSave')?.addEventListener('click', () => {
   void (async () => {
     if (draftTools.every((item) => item.hidden)) {
       window.alert('请至少保留一个工具')
+      return
+    }
+    toolsHotkeyError.hidden = true
+    try {
+      await window.pocket.homeHotkeysSave(draftHotkeys as Record<string, string>)
+    } catch (error) {
+      toolsHotkeyError.hidden = false
+      toolsHotkeyError.textContent = error instanceof Error ? error.message : '快捷键保存失败'
       return
     }
     toolsState = normalizeHomeToolsState(await window.pocket.homeToolsSave(draftTools))
@@ -1419,27 +1409,8 @@ document.getElementById('asideClipboardAll')?.addEventListener('click', () => {
   openInside('clipboard')
 })
 
-document.getElementById('homeNextSetup')?.addEventListener('click', () => {
-  if (!currentNextAction || currentNextAction.kind === 'rest') {
-    showRestSettings()
-    return
-  }
-  countdownDialog.showModal()
-})
-
-document.getElementById('homeNextSnooze')?.addEventListener('click', () => {
-  void (async () => {
-    if (!currentNextAction || currentNextAction.kind === 'rest') {
-      const result = await window.pocket.pocketExtendWork(10)
-      if (!result.ok) {
-        window.alert(result.message ?? '无法稍后提醒')
-        return
-      }
-      await refreshAside()
-      return
-    }
-    countdownDialog.showModal()
-  })()
+window.pocket.onShowBackup(() => {
+  showBackup()
 })
 
 window.notes.onChanged(() => {

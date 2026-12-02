@@ -1,4 +1,8 @@
 import {
+  acceleratorFromKeyboardEvent,
+  formatHotkeyLabel
+} from '../../../shared/haxun-autofill'
+import {
   HOME_TOOL_DEFS,
   normalizeHomeToolsState,
   type HomeToolId,
@@ -19,7 +23,6 @@ export function applyHomeToolsLayout(
       el
     ])
   )
-  // Also collect from destination grids (after previous layout)
   for (const grid of [pinnedGrid, allGrid]) {
     for (const el of grid.querySelectorAll<HTMLElement>('[data-tool-id]')) {
       byId.set(el.dataset.toolId as HomeToolId, el)
@@ -53,13 +56,14 @@ export function applyHomeToolsLayout(
 export function renderToolsManageList(
   host: HTMLElement,
   draft: HomeToolPref[],
+  draftHotkeys: Partial<Record<HomeToolId, string>>,
   onChange: () => void
 ): void {
   host.innerHTML = ''
   draft.forEach((item, index) => {
     const def = HOME_TOOL_DEFS.find((row) => row.id === item.id)
     const row = document.createElement('div')
-    row.className = 'hot-manage-row'
+    row.className = 'hot-manage-row tools-manage-row'
     const label = document.createElement('label')
     const visible = document.createElement('input')
     visible.type = 'checkbox'
@@ -102,7 +106,40 @@ export function renderToolsManageList(
       onChange()
     })
 
-    row.append(label, pin, up, down)
+    const hotkey = document.createElement('input')
+    hotkey.type = 'text'
+    hotkey.className = 'tools-hotkey-input'
+    hotkey.readOnly = true
+    hotkey.placeholder = '点按录制快捷键'
+    hotkey.value = draftHotkeys[item.id] ? formatHotkeyLabel(draftHotkeys[item.id]!) : ''
+    hotkey.addEventListener('keydown', (event) => {
+      event.preventDefault()
+      event.stopPropagation()
+      if (event.key === 'Escape' || event.key === 'Backspace' || event.key === 'Delete') {
+        delete draftHotkeys[item.id]
+        hotkey.value = ''
+        onChange()
+        return
+      }
+      const accelerator = acceleratorFromKeyboardEvent(event)
+      if (!accelerator) {
+        return
+      }
+      draftHotkeys[item.id] = accelerator
+      hotkey.value = formatHotkeyLabel(accelerator)
+      onChange()
+    })
+
+    const clear = document.createElement('button')
+    clear.type = 'button'
+    clear.textContent = '清'
+    clear.addEventListener('click', () => {
+      delete draftHotkeys[item.id]
+      hotkey.value = ''
+      onChange()
+    })
+
+    row.append(label, pin, up, down, hotkey, clear)
     host.appendChild(row)
   })
 }

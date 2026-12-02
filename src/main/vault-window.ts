@@ -10,6 +10,7 @@ import { hasPasswordConfigured, loadSettings } from './settings-store'
 import { verifyPassword } from '../core/password'
 import { bindSessionHooks } from './platform'
 import { VaultStore } from './vault/vault-store'
+import { VaultPrefsStore } from './vault-prefs-store'
 
 function pageUrl(name: string): string {
   if (process.env.ELECTRON_RENDERER_URL) {
@@ -32,6 +33,7 @@ function localDateStamp(now = new Date()): string {
  */
 export class VaultController {
   private store: VaultStore | null = null
+  private prefs: VaultPrefsStore | null = null
   private mainWindow: BrowserWindow | null = null
   private ipcRegistered = false
   private idleTimer: NodeJS.Timeout | null = null
@@ -39,6 +41,8 @@ export class VaultController {
   /** 仅记住本工具箱最近一次写入剪贴板的密码，30 秒后若仍是它才清空。 */
   private ownedClipboard: string | null = null
   private clipboardTimer: NodeJS.Timeout | null = null
+  /** 当前解锁会话口令，仅用于关闭密码验证时写入本机安全存储。 */
+  private sessionPlain: string | null = null
 
   constructor(private readonly preloadPath: string) {}
 
@@ -82,12 +86,15 @@ export class VaultController {
     if (!this.store) {
       this.store = new VaultStore()
     }
+    if (!this.prefs) {
+      this.prefs = new VaultPrefsStore()
+    }
     this.registerIpc()
     if (!this.unbindSession) {
       this.unbindSession = bindSessionHooks({
         onLock: () => this.lockFromSession(),
         onUnlock: () => {
-          // 系统解锁后不自动打开保险库，必须重新输入紧急密码
+          // 系统解锁后不自动打开保险库；若关闭了密码验证则在 open 时再自动解
         },
         onSuspend: () => this.lockFromSession(),
         onResume: () => {
@@ -102,9 +109,11 @@ export class VaultController {
 
   open(): void {
     this.init()
+    this.tryAutoUnlock()
     if (this.mainWindow && !this.mainWindow.isDestroyed()) {
       this.mainWindow.show()
       this.mainWindow.focus()
+      this.publish()
       return
     }
     this.mainWindow = new BrowserWindow({
@@ -191,9 +200,38 @@ export class VaultController {
     return this.store
   }
 
-  private currentStatus(): VaultStatus {
+  private currentStatus(): VaultStatus & { requireUnlockPassword: boolean } {
     const settings = loadSettings()
-    return this.requireStore().status(hasPasswordConfigured(settings))
+    return {
+      ...this.requireStore().status(hasPasswordConfigured(settings)),
+      requireUnlockPassword: this.prefs?.get().requireUnlockPassword ?? true
+    }
+  }
+
+  private tryAutoUnlock(): void {
+    const prefs = this.prefs
+    const store = this.store
+    if (!prefs || !store || store.isUnlocked()) {
+      return
+    }
+    if (prefs.get().requireUnlockPassword) {
+      return
+    }
+    const remembered = prefs.readRememberedPassword()
+    if (!remembered) {
+      return
+    }
+    const settings = loadSettings()
+    if (!hasPasswordConfigured(settings) || !verifyPassword(remembered, settings.passwordHash)) {
+      prefs.clearRememberedPassword()
+      return
+    }
+    try {
+      store.unlock(remembered)
+      this.sessionPlain = remembered
+    } catch {
+      prefs.clearRememberedPassword()
+    }
   }
 
   private publish(): void {
@@ -210,6 +248,7 @@ export class VaultController {
       return
     }
     store.lock()
+    this.sessionPlain = null
     this.publish()
   }
 
@@ -251,17 +290,53 @@ export class VaultController {
       }
       try {
         this.requireStore().unlock(plain)
+        this.sessionPlain = plain
       } catch (error) {
         const message = error instanceof Error ? error.message : '无法打开保险库'
         return { ok: false, message, status: this.currentStatus() }
+      }
+      if (this.prefs && !this.prefs.get().requireUnlockPassword) {
+        this.prefs.rememberPassword(plain)
       }
       const status = this.currentStatus()
       this.publish()
       return { ok: true, status }
     })
 
+    ipcMain.handle('vault:prefs', () => this.prefs?.get() ?? { requireUnlockPassword: true })
+    ipcMain.handle('vault:setRequireUnlockPassword', (_event, required: boolean) => {
+      if (!this.prefs) {
+        this.prefs = new VaultPrefsStore()
+      }
+      if (required) {
+        const prefs = this.prefs.setRequireUnlockPassword(true)
+        this.publish()
+        return { ok: true, prefs, status: this.currentStatus() }
+      }
+      if (!this.requireStore().isUnlocked() || !this.sessionPlain) {
+        return {
+          ok: false,
+          message: '请先解锁，再关闭密码验证',
+          prefs: this.prefs.get(),
+          status: this.currentStatus()
+        }
+      }
+      if (!this.prefs.rememberPassword(this.sessionPlain)) {
+        return {
+          ok: false,
+          message: '本机安全存储不可用，无法关闭密码验证',
+          prefs: this.prefs.get(),
+          status: this.currentStatus()
+        }
+      }
+      const prefs = this.prefs.setRequireUnlockPassword(false)
+      this.publish()
+      return { ok: true, prefs, status: this.currentStatus() }
+    })
+
     ipcMain.handle('vault:lock', () => {
       this.requireStore().lock()
+      this.sessionPlain = null
       const status = this.currentStatus()
       this.publish()
       return status

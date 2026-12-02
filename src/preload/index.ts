@@ -114,6 +114,10 @@ const vaultApi = {
   }> => ipcRenderer.invoke('vault:import'),
   setIdleMinutes: (minutes: number): Promise<{ idleLockMinutes: number; status: VaultStatus }> =>
     ipcRenderer.invoke('vault:idle', minutes),
+  setRequireUnlockPassword: (
+    required: boolean
+  ): Promise<{ ok: boolean; message?: string; prefs?: { requireUnlockPassword: boolean }; status?: VaultStatus }> =>
+    ipcRenderer.invoke('vault:setRequireUnlockPassword', required),
   acknowledgeWarning: (): Promise<VaultStatus> => ipcRenderer.invoke('vault:ack-warning'),
   abandon: (): Promise<{ ok: boolean; cancelled?: boolean; status?: VaultStatus }> =>
     ipcRenderer.invoke('vault:abandon'),
@@ -272,6 +276,23 @@ const api = {
     ipcRenderer.on('settings:show-haxun', listener)
     return () => ipcRenderer.removeListener('settings:show-haxun', listener)
   },
+  onShowBackup: (handler: () => void): (() => void) => {
+    const listener = (): void => handler()
+    ipcRenderer.on('settings:show-backup', listener)
+    return () => ipcRenderer.removeListener('settings:show-backup', listener)
+  },
+  homeHotkeysGet: (): Promise<{
+    hotkeys: Record<string, string>
+    labels: Record<string, string>
+    conflicts: Array<{ accelerator: string; owners: string[] }>
+  }> => ipcRenderer.invoke('homeHotkeys:get'),
+  homeHotkeysSave: (
+    hotkeys: Record<string, string>
+  ): Promise<{
+    hotkeys: Record<string, string>
+    labels: Record<string, string>
+    conflicts: Array<{ accelerator: string; owners: string[] }>
+  }> => ipcRenderer.invoke('homeHotkeys:save', hotkeys),
   openRestSettings: (): Promise<void> => ipcRenderer.invoke('settings:open-rest'),
   fitHomeWindow: (contentHeight: number): Promise<{ height: number }> =>
     ipcRenderer.invoke('settings:fit-home', contentHeight),

@@ -69,4 +69,6 @@ export type VaultStatus = {
   groups: VaultGroup[]
   storagePath: string
   loadError: string | null
+  /** 为 false 时可用本机记住的口令自动解锁 */
+  requireUnlockPassword?: boolean
 }
