@@ -21,23 +21,32 @@ body {
 .home-body {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 12px;
+  gap: 10px;
   align-items: start;
 }
 
 .home-primary {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.home-align-row {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
   min-width: 0;
 }
 
 .home-aside {
   display: none;
-  flex-direction: column;
-  gap: 10px;
-  align-self: start;
-  margin-top: 0;
-  padding-top: 0;
-  max-height: calc(100vh - 24px);
-  overflow: auto;
+}
+
+.home-aside-rest,
+.home-aside-notes,
+.home-aside-bottom {
+  display: none;
 }
 
 .home-tools-block {
@@ -45,10 +54,10 @@ body {
 }
 
 .home-aside-bottom {
-  display: flex;
   flex-direction: column;
   gap: 10px;
   min-height: 0;
+  flex: 0 0 auto;
 }
 
 .home-aside-card {
@@ -57,11 +66,12 @@ body {
   border: 1px solid #dbe4ec;
   border-radius: 14px;
   box-shadow: 0 8px 22px rgba(36, 49, 64, 0.05);
+  box-sizing: border-box;
 }
 
 .home-aside-notes,
 .home-aside-history {
-  display: flex;
+  display: none;
   flex-direction: column;
   min-height: 0;
 }
@@ -489,75 +499,46 @@ dialog.pocket-dialog::backdrop,
 }
 
 @media (min-width: 900px) {
-  /* 左列（时钟/日历/热搜/工具）定行高；右卡用 height:0+min-height:100% 贴齐底边，不撑高左卡 */
+  /* 行间距 10px = 时钟到日历间距；右卡 stretch 贴齐左卡底边，左卡自身不撑高 */
   .home-body {
-    grid-template-columns: minmax(0, 1fr) 260px;
-    grid-template-rows: auto auto auto auto;
-    align-items: start;
-    column-gap: 12px;
-    row-gap: 10px;
+    grid-template-columns: minmax(0, 1fr);
   }
 
-  .home-primary,
-  .home-aside {
-    display: contents;
+  .home-align-row {
+    flex-direction: row;
+    align-items: stretch;
+    gap: 12px;
   }
 
-  .home-aside {
-    max-height: none;
-    overflow: visible;
-  }
-
-  .home-clock {
-    grid-column: 1;
-    grid-row: 1;
-  }
-
-  .home-aside-rest {
-    grid-column: 2;
-    grid-row: 1;
-    height: 0;
-    min-height: 100%;
-    box-sizing: border-box;
-  }
-
-  .home-dashboard {
-    grid-column: 1;
-    grid-row: 2;
+  .home-align-row > .home-clock,
+  .home-align-row > .home-dashboard,
+  .home-align-row > .home-feed-row {
+    flex: 1 1 auto;
+    min-width: 0;
+    align-self: flex-start;
     margin-top: 0;
   }
 
+  .home-aside-rest,
   .home-aside-notes {
-    grid-column: 2;
-    grid-row: 2;
-    height: 0;
-    min-height: 100%;
-    box-sizing: border-box;
-  }
-
-  .home-feed-row {
-    grid-column: 1;
-    grid-row: 3;
-    margin-top: 0;
+    display: flex;
+    flex: 0 0 260px;
+    width: 260px;
   }
 
   .home-aside-bottom {
-    grid-column: 2;
-    grid-row: 3;
-    height: 0;
-    min-height: 100%;
-    box-sizing: border-box;
+    display: flex;
+    flex: 0 0 260px;
+    width: 260px;
   }
 
   .home-aside-history {
+    display: flex;
     flex: 1 1 auto;
-    min-height: 0;
   }
 
-  /* 常用工具只在天气/热搜下方左列，保持原来紧凑宽度，不要拉满整行 */
   .home-tools-block {
-    grid-column: 1;
-    grid-row: 4;
+    max-width: 100%;
   }
 }
 
@@ -641,7 +622,7 @@ form {
   grid-template-columns: 1fr 1fr;
   gap: 10px;
   align-items: stretch;
-  margin-top: 10px;
+  margin-top: 0;
 }
 
 .home-feed-row {
@@ -649,7 +630,7 @@ form {
   grid-template-columns: 1fr 1fr;
   gap: 10px;
   align-items: stretch;
-  margin-top: 10px;
+  margin-top: 0;
 }
 
 .home-widget {

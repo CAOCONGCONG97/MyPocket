@@ -616,17 +616,17 @@ async function bootstrap(): Promise<void> {
   haxunAutofill.init()
   homeHotkeys?.bind({
     openAuthenticator: () => authenticator?.open(),
-    openHaxun: () => settingsWindow?.openTool('haxun'),
+    openHaxun: () => settingsWindow?.showHaxun(),
     openVault: () => vault?.open(),
     openNotes: () => notes?.open(),
     openClipboard: () => clipboardHistory?.open(),
     openDevbox: () => devbox?.open(),
-    openBackup: () => settingsWindow?.openTool('backup'),
-    openRest: () => settingsWindow?.openTool('rest'),
-    openFood: () => settingsWindow?.openTool('food'),
-    openKinship: () => settingsWindow?.openTool('kinship'),
-    openMortgage: () => settingsWindow?.openTool('mortgage'),
-    openDecide: () => settingsWindow?.openTool('decide'),
+    openBackup: () => settingsWindow?.showBackup(),
+    openRest: () => settingsWindow?.openRest(),
+    openFood: () => settingsWindow?.showFood(),
+    openKinship: () => settingsWindow?.showKinship(),
+    openMortgage: () => settingsWindow?.showMortgage(),
+    openDecide: () => settingsWindow?.showDecide(),
     getExtraAccelerators: () => {
       const accel = haxunAutofill?.hotkeyAccelerator() ?? ''
       return accel ? [{ id: 'haxun-fill', label: '助手填写', accelerator: accel }] : []

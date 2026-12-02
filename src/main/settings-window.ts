@@ -111,35 +111,50 @@ export class SettingsWindowController {
 
   constructor(private readonly preloadPath: string) {}
 
+  private showInMain(channel: string): void {
+    const created = !this.window || this.window.isDestroyed()
+    this.open()
+    const contents = this.window?.webContents
+    if (!contents) {
+      return
+    }
+    const send = (): void => contents.send(channel)
+    if (created || contents.isLoading()) {
+      contents.once('did-finish-load', send)
+    } else {
+      send()
+    }
+  }
+
   showHaxun(): void {
-    this.openTool('haxun')
+    this.showInMain('settings:show-haxun')
   }
 
   showBackup(): void {
-    this.openTool('backup')
+    this.showInMain('settings:show-backup')
   }
 
   showFood(): void {
-    this.openTool('food')
+    this.showInMain('settings:show-food')
   }
 
   showKinship(): void {
-    this.openTool('kinship')
+    this.showInMain('settings:show-kinship')
   }
 
   showMortgage(): void {
-    this.openTool('mortgage')
+    this.showInMain('settings:show-mortgage')
   }
 
   showDecide(): void {
-    this.openTool('decide')
+    this.showInMain('settings:show-decide')
   }
 
   showCalendar(): void {
-    this.openTool('calendar')
+    this.showInMain('settings:show-calendar')
   }
 
-  /** 常用工具独立弹窗，避免挤占首页。 */
+  /** 显式弹出独立工具窗（首页「弹出窗口」按钮）。 */
   openTool(view: SettingsToolView): void {
     const existing = this.toolWindows.get(view)
     if (existing && !existing.isDestroyed()) {
