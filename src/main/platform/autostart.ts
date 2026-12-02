@@ -73,9 +73,9 @@ function regDeleteStartupApproved(valueName: string): void {
   }
 }
 
-/** Win11 StartupApproved：前 4 字节 0x02=启用，0x03=禁用。 */
+/** Win11 StartupApproved：前 4 字节 0x02=启用，0x03=禁用。reg /d 用连续十六进制，不要逗号。 */
 function regEnableStartupApproved(valueName: string): void {
-  const hex = '02,00,00,00,00,00,00,00,00,00,00,00'
+  const hex = '020000000000000000000000'
   execFileSync(
     'reg.exe',
     [
