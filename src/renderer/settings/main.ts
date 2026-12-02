@@ -333,7 +333,7 @@ let latestSummary: {
   workRemainingMs: number | null
   restRemainingMs: number | null
 } | null = null
-let allToolsOpen = false
+let allToolsOpen = true
 
 function currentCountdownKind(): CountdownKind {
   const value = countdownKindInput.value
@@ -848,22 +848,33 @@ function renderHotManageList(): void {
 }
 
 function syncToolsFold(pinnedCount: number, allCount: number): void {
-  if (allCount <= 0) {
+  const visibleCount = pinnedCount + allCount
+  if (visibleCount <= 0) {
     allToolsToggle.hidden = true
+    pinnedToolsGrid.hidden = true
     allToolsGrid.hidden = true
+    pinnedToolsGrid.classList.remove('is-collapsed')
+    allToolsGrid.classList.remove('is-collapsed')
     allToolsToggle.setAttribute('aria-expanded', 'false')
     return
   }
+
   allToolsToggle.hidden = false
-  allToolsToggle.textContent = allToolsOpen ? '收起全部工具' : `全部工具（${allCount}）`
+  allToolsToggle.textContent = allToolsOpen ? '收起全部工具' : '展开全部工具'
   allToolsToggle.setAttribute('aria-expanded', allToolsOpen ? 'true' : 'false')
-  allToolsGrid.hidden = !allToolsOpen
-  if (pinnedCount === 0 && !allToolsOpen) {
-    allToolsOpen = true
-    allToolsToggle.textContent = '收起全部工具'
-    allToolsToggle.setAttribute('aria-expanded', 'true')
-    allToolsGrid.hidden = false
+
+  if (!allToolsOpen) {
+    pinnedToolsGrid.hidden = true
+    allToolsGrid.hidden = true
+    pinnedToolsGrid.classList.add('is-collapsed')
+    allToolsGrid.classList.add('is-collapsed')
+    return
   }
+
+  pinnedToolsGrid.hidden = pinnedCount === 0
+  allToolsGrid.hidden = allCount === 0
+  pinnedToolsGrid.classList.toggle('is-collapsed', pinnedCount === 0)
+  allToolsGrid.classList.toggle('is-collapsed', allCount === 0)
 }
 
 function layoutHomeTools(): void {
