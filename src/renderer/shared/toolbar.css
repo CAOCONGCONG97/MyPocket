@@ -1,5 +1,5 @@
 /* 顶栏操作：同一套小圆角按钮。宽窗口标题在左、按钮在右一行；窄窗口才换行。 */
-header:not(.hero) {
+header:not(.hero):not(.food-hero):not(.tool-hero) {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -11,12 +11,12 @@ header:not(.hero) {
   -webkit-app-region: drag;
 }
 
-header:not(.hero) button,
-header:not(.hero) input,
-header:not(.hero) select,
-header:not(.hero) textarea,
-header:not(.hero) a,
-header:not(.hero) label,
+header:not(.hero):not(.food-hero):not(.tool-hero) button,
+header:not(.hero):not(.food-hero):not(.tool-hero) input,
+header:not(.hero):not(.food-hero):not(.tool-hero) select,
+header:not(.hero):not(.food-hero):not(.tool-hero) textarea,
+header:not(.hero):not(.food-hero):not(.tool-hero) a,
+header:not(.hero):not(.food-hero):not(.tool-hero) label,
 .hero button,
 .hero input,
 .hero a {
@@ -28,7 +28,7 @@ header:not(.hero) label,
   -webkit-app-region: drag;
 }
 
-header:not(.hero) > div:first-child {
+header:not(.hero):not(.food-hero):not(.tool-hero) > div:first-child {
   flex: 0 1 auto;
   min-width: 0;
 }
@@ -140,11 +140,11 @@ header .toolbar .idle-field input {
 }
 
 @media (max-width: 700px) {
-  header:not(.hero) {
+  header:not(.hero):not(.food-hero):not(.tool-hero) {
     flex-wrap: wrap;
   }
 
-  header:not(.hero) .toolbar {
+  header:not(.hero):not(.food-hero):not(.tool-hero) .toolbar {
     flex: 1 1 100%;
   }
 }

@@ -296,6 +296,11 @@ const api = {
     ipcRenderer.on('settings:show-mortgage', listener)
     return () => ipcRenderer.removeListener('settings:show-mortgage', listener)
   },
+  onShowDecide: (handler: () => void): (() => void) => {
+    const listener = (): void => handler()
+    ipcRenderer.on('settings:show-decide', listener)
+    return () => ipcRenderer.removeListener('settings:show-decide', listener)
+  },
   homeHotkeysGet: (): Promise<{
     hotkeys: Record<string, string>
     labels: Record<string, string>
@@ -309,6 +314,9 @@ const api = {
     conflicts: Array<{ accelerator: string; owners: string[] }>
   }> => ipcRenderer.invoke('homeHotkeys:save', hotkeys),
   openRestSettings: (): Promise<void> => ipcRenderer.invoke('settings:open-rest'),
+  openToolView: (
+    view: 'rest' | 'backup' | 'haxun' | 'calendar' | 'food' | 'kinship' | 'mortgage' | 'decide'
+  ): Promise<void> => ipcRenderer.invoke('settings:open-tool', view),
   fitHomeWindow: (contentHeight: number): Promise<{ height: number }> =>
     ipcRenderer.invoke('settings:fit-home', contentHeight),
   pocketSummary: (): Promise<{

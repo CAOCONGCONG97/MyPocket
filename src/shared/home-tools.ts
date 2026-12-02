@@ -12,6 +12,7 @@ export type HomeToolId =
   | 'food'
   | 'kinship'
   | 'mortgage'
+  | 'decide'
 
 export type HomeToolDef = {
   id: HomeToolId
@@ -40,7 +41,8 @@ export const HOME_TOOL_DEFS: HomeToolDef[] = [
   { id: 'rest', label: '提醒', elementId: 'openRestSettings' },
   { id: 'food', label: '食谱', elementId: 'openFood' },
   { id: 'kinship', label: '称呼', elementId: 'openKinship' },
-  { id: 'mortgage', label: '房贷', elementId: 'openMortgage' }
+  { id: 'mortgage', label: '房贷', elementId: 'openMortgage' },
+  { id: 'decide', label: '决定', elementId: 'openDecide' }
 ]
 
 export function defaultHomeToolsState(): HomeToolsState {

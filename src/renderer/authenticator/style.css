@@ -32,7 +32,7 @@ body {
   flex-direction: column;
 }
 
-header {
+header:not(.food-hero):not(.tool-hero) {
   display: flex;
   align-items: center;
   justify-content: space-between;

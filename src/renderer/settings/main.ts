@@ -62,6 +62,12 @@ import {
   type MortgageMethod
 } from '../../shared/mortgage'
 import type { HomeToolId } from '../../shared/home-tools'
+import {
+  DEFAULT_DECIDE_OPTIONS,
+  normalizeDecideOptions,
+  pickDecideIndex,
+  wheelRotationForIndex
+} from '../../shared/decide'
 import { formatOnlineFeedMeta, type FeedMetaView } from './controllers/feed'
 import { applyHomeToolsLayout, renderToolsManageList } from './controllers/home-tools'
 const form = document.getElementById('form') as HTMLFormElement
@@ -91,8 +97,9 @@ const calendarView = document.getElementById('calendarView') as HTMLElement
 const foodView = document.getElementById('foodView') as HTMLElement
 const kinshipView = document.getElementById('kinshipView') as HTMLElement
 const mortgageView = document.getElementById('mortgageView') as HTMLElement
+const decideView = document.getElementById('decideView') as HTMLElement
 
-type HomePane = 'home' | 'rest' | 'backup' | 'haxun' | 'calendar' | 'food' | 'kinship' | 'mortgage'
+type HomePane = 'home' | 'rest' | 'backup' | 'haxun' | 'calendar' | 'food' | 'kinship' | 'mortgage' | 'decide'
 
 function showPane(pane: HomePane): void {
   homeView.hidden = pane !== 'home'
@@ -103,6 +110,7 @@ function showPane(pane: HomePane): void {
   foodView.hidden = pane !== 'food'
   kinshipView.hidden = pane !== 'kinship'
   mortgageView.hidden = pane !== 'mortgage'
+  decideView.hidden = pane !== 'decide'
 }
 
 function measureHomeContentHeight(): number {
@@ -126,6 +134,22 @@ async function requestFitHomeWindow(): Promise<void> {
   await window.pocket.fitHomeWindow(contentHeight)
 }
 
+const toolViewParam = new URLSearchParams(window.location.search).get('view')
+const isToolPopup = Boolean(
+  toolViewParam &&
+    ['rest', 'backup', 'haxun', 'calendar', 'food', 'kinship', 'mortgage', 'decide'].includes(
+      toolViewParam
+    )
+)
+
+function leaveToolOrHome(): void {
+  if (isToolPopup) {
+    window.close()
+    return
+  }
+  showHome()
+}
+
 function showHome(): void {
   showPane('home')
   void requestFitHomeWindow()
@@ -133,6 +157,12 @@ function showHome(): void {
 
 function showRestSettings(): void {
   showPane('rest')
+}
+
+function openToolPopup(
+  view: 'rest' | 'backup' | 'haxun' | 'calendar' | 'food' | 'kinship' | 'mortgage' | 'decide'
+): void {
+  void window.pocket.openToolView(view)
 }
 
 function showBackup(): void {
@@ -226,33 +256,65 @@ form.addEventListener('submit', async (event) => {
 })
 
 document.getElementById('openRestSettings')?.addEventListener('click', () => {
-  showRestSettings()
+  openToolPopup('rest')
 })
 
 document.getElementById('backHome')?.addEventListener('click', () => {
-  showHome()
+  leaveToolOrHome()
 })
 
 document.getElementById('popRest')?.addEventListener('click', () => {
-  void window.pocket.openRestSettings().then(() => {
-    showHome()
-  })
+  openToolPopup('rest')
 })
 
-if (new URLSearchParams(window.location.search).get('view') === 'rest') {
-  document.getElementById('restBar')?.setAttribute('hidden', '')
+if (toolViewParam === 'rest') {
+  document.getElementById('popRest')?.setAttribute('hidden', '')
   showRestSettings()
+} else if (toolViewParam === 'backup') {
+  showBackup()
+} else if (toolViewParam === 'haxun') {
+  showHaxun()
+} else if (toolViewParam === 'calendar') {
+  showCalendar()
+} else if (toolViewParam === 'food') {
+  showFood()
+} else if (toolViewParam === 'kinship') {
+  showKinship()
+} else if (toolViewParam === 'mortgage') {
+  showMortgage()
+} else if (toolViewParam === 'decide') {
+  showDecide()
 }
 
 document.getElementById('openBackup')?.addEventListener('click', () => {
-  showBackup()
+  openToolPopup('backup')
 })
 
 document.getElementById('backHomeFromBackup')?.addEventListener('click', () => {
-  showHome()
+  leaveToolOrHome()
 })
 
 function openInside(page: string, query: Record<string, string> = {}): void {
+  if (page === 'authenticator') {
+    void window.pocket.openAuthenticator()
+    return
+  }
+  if (page === 'vault') {
+    void window.pocket.openVault()
+    return
+  }
+  if (page === 'notes') {
+    void window.pocket.openNotes()
+    return
+  }
+  if (page === 'clipboard') {
+    void window.pocket.openClipboard()
+    return
+  }
+  if (page === 'devbox') {
+    void window.pocket.openDevbox()
+    return
+  }
   const url = new URL(`../${page}/index.html?embed=1`, window.location.href)
   for (const [key, value] of Object.entries(query)) {
     url.searchParams.set(key, value)
@@ -261,31 +323,31 @@ function openInside(page: string, query: Record<string, string> = {}): void {
 }
 
 document.getElementById('openAuthenticator')?.addEventListener('click', () => {
-  openInside('authenticator')
+  void window.pocket.openAuthenticator()
 })
 
 document.getElementById('openVault')?.addEventListener('click', () => {
-  openInside('vault')
+  void window.pocket.openVault()
 })
 
 document.getElementById('openHaxun')?.addEventListener('click', () => {
-  showHaxun()
+  openToolPopup('haxun')
 })
 
 document.getElementById('backHomeFromHaxun')?.addEventListener('click', () => {
-  showHome()
+  leaveToolOrHome()
 })
 
 document.getElementById('openNotes')?.addEventListener('click', () => {
-  openInside('notes')
+  void window.pocket.openNotes()
 })
 
 document.getElementById('openDevbox')?.addEventListener('click', () => {
-  openInside('devbox')
+  void window.pocket.openDevbox()
 })
 
 document.getElementById('openClipboard')?.addEventListener('click', () => {
-  openInside('clipboard')
+  void window.pocket.openClipboard()
 })
 
 const homeClockTime = document.getElementById('homeClockTime') as HTMLElement
@@ -1090,7 +1152,9 @@ function showKinship(): void {
 const mortgagePrincipal = document.getElementById('mortgagePrincipal') as HTMLInputElement
 const mortgageYears = document.getElementById('mortgageYears') as HTMLInputElement
 const mortgageRate = document.getElementById('mortgageRate') as HTMLInputElement
-const mortgageMethod = document.getElementById('mortgageMethod') as HTMLSelectElement
+const mortgageMethod = document.getElementById('mortgageMethod') as HTMLInputElement
+const mortgageMethodPayment = document.getElementById('mortgageMethodPayment') as HTMLButtonElement
+const mortgageMethodPrincipal = document.getElementById('mortgageMethodPrincipal') as HTMLButtonElement
 const mortgageStatus = document.getElementById('mortgageStatus') as HTMLElement
 const mortgageSummary = document.getElementById('mortgageSummary') as HTMLElement
 const mortgageFirst = document.getElementById('mortgageFirst') as HTMLElement
@@ -1099,6 +1163,12 @@ const mortgageInterest = document.getElementById('mortgageInterest') as HTMLElem
 const mortgageTotal = document.getElementById('mortgageTotal') as HTMLElement
 const mortgageTable = document.getElementById('mortgageTable') as HTMLTableElement
 const mortgageTableBody = document.getElementById('mortgageTableBody') as HTMLElement
+
+function setMortgageMethod(method: MortgageMethod): void {
+  mortgageMethod.value = method
+  mortgageMethodPayment.classList.toggle('is-active', method === 'equal_payment')
+  mortgageMethodPrincipal.classList.toggle('is-active', method === 'equal_principal')
+}
 
 function runMortgageCalc(): void {
   const input = normalizeMortgageInput({
@@ -1131,6 +1201,83 @@ function runMortgageCalc(): void {
 
 function showMortgage(): void {
   showPane('mortgage')
+}
+
+const DECIDE_COLORS = ['#7f9eb8', '#a7bccf', '#5f7f9a', '#c5d3df', '#6f8eaa', '#9bb0c4', '#88a4bb', '#b7c6d4']
+const decideOptionList = document.getElementById('decideOptionList') as HTMLElement
+const decideOptionInput = document.getElementById('decideOptionInput') as HTMLInputElement
+const decideWheel = document.getElementById('decideWheel') as HTMLElement
+const decideResult = document.getElementById('decideResult') as HTMLElement
+const decideSpinBtn = document.getElementById('decideSpinBtn') as HTMLButtonElement
+const decideOptionsHint = document.getElementById('decideOptionsHint') as HTMLElement
+
+let decideOptions = normalizeDecideOptions([...DEFAULT_DECIDE_OPTIONS])
+let decideRotation = 0
+let decideSpinning = false
+
+function paintDecideWheel(): void {
+  const n = decideOptions.length
+  if (n <= 0) {
+    decideWheel.style.background = '#e7eef4'
+    return
+  }
+  const slice = 360 / n
+  const stops: string[] = []
+  for (let i = 0; i < n; i += 1) {
+    const color = DECIDE_COLORS[i % DECIDE_COLORS.length]
+    const start = i * slice
+    const end = (i + 1) * slice
+    stops.push(`${color} ${start}deg ${end}deg`)
+  }
+  decideWheel.style.background = `conic-gradient(from -90deg, ${stops.join(', ')})`
+  decideWheel.style.transform = `rotate(${decideRotation}deg)`
+}
+
+function renderDecideOptions(): void {
+  decideOptionList.innerHTML = ''
+  for (const label of decideOptions) {
+    const li = document.createElement('li')
+    const text = document.createElement('span')
+    text.textContent = label
+    const remove = document.createElement('button')
+    remove.type = 'button'
+    remove.textContent = '删除'
+    remove.addEventListener('click', () => {
+      if (decideSpinning) return
+      decideOptions = normalizeDecideOptions(decideOptions.filter((item) => item !== label))
+      renderDecideOptions()
+      paintDecideWheel()
+      decideResult.textContent = '准备好转盘'
+    })
+    li.append(text, remove)
+    decideOptionList.appendChild(li)
+  }
+  decideOptionsHint.textContent = `当前 ${decideOptions.length} 项 · 至少 2 项，最多 12 项`
+  paintDecideWheel()
+}
+
+function spinDecideWheel(): void {
+  if (decideSpinning) return
+  const options = normalizeDecideOptions(decideOptions)
+  decideOptions = options
+  renderDecideOptions()
+  const index = pickDecideIndex(options.length)
+  const delta = wheelRotationForIndex(index, options.length, 5 + Math.floor(Math.random() * 3))
+  decideSpinning = true
+  decideSpinBtn.disabled = true
+  decideResult.textContent = '转动中…'
+  decideRotation += delta
+  paintDecideWheel()
+  window.setTimeout(() => {
+    decideSpinning = false
+    decideSpinBtn.disabled = false
+    decideResult.textContent = options[index] ?? '再转一次'
+  }, 4100)
+}
+
+function showDecide(): void {
+  showPane('decide')
+  renderDecideOptions()
 }
 
 function renderHomeCountdowns(now = new Date()): void {
@@ -1857,7 +2004,7 @@ document.getElementById('countdownForm')?.addEventListener('submit', (event) => 
 })
 
 document.getElementById('calendarCard')?.addEventListener('click', () => {
-  showCalendar()
+  openToolPopup('calendar')
 })
 
 weatherCard.addEventListener('click', () => {
@@ -1982,7 +2129,7 @@ allToolsToggle.addEventListener('click', () => {
 })
 
 document.getElementById('asideRestSetup')?.addEventListener('click', () => {
-  showRestSettings()
+  openToolPopup('rest')
 })
 
 document.getElementById('asideRestSnooze')?.addEventListener('click', () => {
@@ -2020,6 +2167,10 @@ window.pocket.onShowMortgage(() => {
   showMortgage()
 })
 
+window.pocket.onShowDecide(() => {
+  showDecide()
+})
+
 window.notes.onChanged(() => {
   void refreshAside()
 })
@@ -2028,21 +2179,23 @@ window.clipboardHistory.onChanged(() => {
 })
 
 document.getElementById('openFood')?.addEventListener('click', () => {
-  showFood()
+  openToolPopup('food')
 })
 
 document.getElementById('backHomeFromFood')?.addEventListener('click', () => {
-  showHome()
+  leaveToolOrHome()
 })
 
 renderKinshipChips()
+renderDecideOptions()
+setMortgageMethod('equal_payment')
 
 document.getElementById('openKinship')?.addEventListener('click', () => {
-  showKinship()
+  openToolPopup('kinship')
 })
 
 document.getElementById('backHomeFromKinship')?.addEventListener('click', () => {
-  showHome()
+  leaveToolOrHome()
 })
 
 document.getElementById('kinshipCalcBtn')?.addEventListener('click', () => {
@@ -2069,16 +2222,60 @@ kinshipText?.addEventListener('keydown', (event) => {
 })
 
 document.getElementById('openMortgage')?.addEventListener('click', () => {
-  showMortgage()
+  openToolPopup('mortgage')
 })
 
 document.getElementById('backHomeFromMortgage')?.addEventListener('click', () => {
-  showHome()
+  leaveToolOrHome()
+})
+
+mortgageMethodPayment?.addEventListener('click', () => {
+  setMortgageMethod('equal_payment')
+})
+
+mortgageMethodPrincipal?.addEventListener('click', () => {
+  setMortgageMethod('equal_principal')
 })
 
 document.getElementById('mortgageForm')?.addEventListener('submit', (event) => {
   event.preventDefault()
   runMortgageCalc()
+})
+
+document.getElementById('openDecide')?.addEventListener('click', () => {
+  openToolPopup('decide')
+})
+
+document.getElementById('backHomeFromDecide')?.addEventListener('click', () => {
+  leaveToolOrHome()
+})
+
+document.getElementById('decideAddForm')?.addEventListener('submit', (event) => {
+  event.preventDefault()
+  if (decideSpinning) return
+  const next = normalizeDecideOptions([...decideOptions, decideOptionInput.value])
+  decideOptions = next
+  decideOptionInput.value = ''
+  renderDecideOptions()
+  decideOptionInput.focus()
+})
+
+document.getElementById('decideResetBtn')?.addEventListener('click', () => {
+  if (decideSpinning) return
+  decideOptions = normalizeDecideOptions([...DEFAULT_DECIDE_OPTIONS])
+  decideResult.textContent = '准备好转盘'
+  renderDecideOptions()
+})
+
+document.getElementById('decideClearBtn')?.addEventListener('click', () => {
+  if (decideSpinning) return
+  decideOptions = normalizeDecideOptions([...DEFAULT_DECIDE_OPTIONS])
+  decideResult.textContent = '准备好转盘'
+  renderDecideOptions()
+})
+
+decideSpinBtn?.addEventListener('click', () => {
+  spinDecideWheel()
 })
 
 document.getElementById('foodTabNutrition')?.addEventListener('click', () => {
@@ -2113,7 +2310,7 @@ document.getElementById('foodNextPage')?.addEventListener('click', () => {
 })
 
 document.getElementById('backHomeFromCalendar')?.addEventListener('click', () => {
-  showHome()
+  leaveToolOrHome()
 })
 
 document.getElementById('calendarPrevMonth')?.addEventListener('click', () => {

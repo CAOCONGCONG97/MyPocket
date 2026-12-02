@@ -2,7 +2,8 @@ import './style.css'
 import '../shared/pocket.css'
 import '../shared/embed.css'
 import '../shared/toolbar.css'
-import { bindEmbedBar, embedBarHtml } from '../shared/embed'
+import '../shared/tool-hero.css'
+import { bindEmbedBar, toolHeroHtml } from '../shared/embed'
 import { filterNotes, type NoteFilter, type NoteRecord } from '../../shared/notes'
 import { textToRichDoc, type RichNode } from '../../shared/rich-note'
 import { createRichEditor, toolbarHtml, type RichEditorHandle } from './rich-editor'
@@ -92,16 +93,12 @@ function render(): void {
   const visible = visibleNotes()
   destroyRichEditor()
   root.innerHTML = `
-    ${embedBarHtml()}
-    <header>
-      <div>
-        <h1>备忘录</h1>
-        <p class="sub">只存在本机 · 分组与密码箱共用 · ${visible.length} 条</p>
-      </div>
-      <div class="toolbar">
-        <button type="button" class="primary" id="add-note">新建</button>
-      </div>
-    </header>
+    ${toolHeroHtml({
+      kicker: '本地备忘',
+      title: '备忘录',
+      hint: `只存在本机 · 分组与密码箱共用 · ${visible.length} 条`,
+      actionsHtml: '<button type="button" class="tool-back primary" id="add-note">新建</button>'
+    })}
     <div class="filters">
       ${filters
         .map(

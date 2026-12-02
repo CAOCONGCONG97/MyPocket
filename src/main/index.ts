@@ -616,23 +616,50 @@ async function bootstrap(): Promise<void> {
   haxunAutofill.init()
   homeHotkeys?.bind({
     openAuthenticator: () => authenticator?.open(),
-    openHaxun: () => settingsWindow?.showHaxun(),
+    openHaxun: () => settingsWindow?.openTool('haxun'),
     openVault: () => vault?.open(),
     openNotes: () => notes?.open(),
     openClipboard: () => clipboardHistory?.open(),
     openDevbox: () => devbox?.open(),
-    openBackup: () => settingsWindow?.showBackup(),
-    openRest: () => settingsWindow?.openRest(),
-    openFood: () => settingsWindow?.showFood(),
-    openKinship: () => settingsWindow?.showKinship(),
-    openMortgage: () => settingsWindow?.showMortgage(),
+    openBackup: () => settingsWindow?.openTool('backup'),
+    openRest: () => settingsWindow?.openTool('rest'),
+    openFood: () => settingsWindow?.openTool('food'),
+    openKinship: () => settingsWindow?.openTool('kinship'),
+    openMortgage: () => settingsWindow?.openTool('mortgage'),
+    openDecide: () => settingsWindow?.openTool('decide'),
     getExtraAccelerators: () => {
       const accel = haxunAutofill?.hotkeyAccelerator() ?? ''
       return accel ? [{ id: 'haxun-fill', label: '助手填写', accelerator: accel }] : []
     }
   })
   ipcMain.handle('settings:open-rest', () => {
-    settingsWindow?.openRest()
+    settingsWindow?.openTool('rest')
+  })
+  ipcMain.handle('settings:open-tool', (_event, view: string) => {
+    const allowed = new Set([
+      'rest',
+      'backup',
+      'haxun',
+      'calendar',
+      'food',
+      'kinship',
+      'mortgage',
+      'decide'
+    ])
+    if (!allowed.has(view)) {
+      return
+    }
+    settingsWindow?.openTool(
+      view as
+        | 'rest'
+        | 'backup'
+        | 'haxun'
+        | 'calendar'
+        | 'food'
+        | 'kinship'
+        | 'mortgage'
+        | 'decide'
+    )
   })
 
   ipcMain.handle('settings:fit-home', (_event, contentHeight: number) => {

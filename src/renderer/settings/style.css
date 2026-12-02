@@ -19,39 +19,51 @@ body {
 }
 
 .home-body {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  min-width: 0;
-}
-
-.home-stage {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 10px;
-  align-items: stretch;
+  gap: 12px;
+  align-items: start;
+}
+
+.home-primary {
+  min-width: 0;
 }
 
 .home-aside {
-  display: flex;
+  display: none;
   flex-direction: column;
   gap: 10px;
-  min-width: 0;
-  min-height: 0;
-  height: 100%;
+  align-self: start;
+  margin-top: 0;
+  padding-top: 0;
+  max-height: calc(100vh - 24px);
   overflow: auto;
 }
 
-.home-aside-card {
+.home-tools-block {
+  min-width: 0;
+}
+
+.home-aside-bottom {
   display: flex;
   flex-direction: column;
-  flex: 1 1 0;
+  gap: 10px;
   min-height: 0;
+}
+
+.home-aside-card {
   padding: 12px;
   background: linear-gradient(180deg, #ffffff 0%, #f7fafc 100%);
   border: 1px solid #dbe4ec;
   border-radius: 14px;
   box-shadow: 0 8px 22px rgba(36, 49, 64, 0.05);
+}
+
+.home-aside-notes,
+.home-aside-history {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
 }
 
 .home-aside-head {
@@ -105,8 +117,6 @@ body {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  flex: 1 1 auto;
-  min-height: 0;
 }
 
 .home-aside-list li,
@@ -150,8 +160,7 @@ body {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  flex: 1 1 auto;
-  min-height: 0;
+  max-height: 168px;
   overflow: auto;
 }
 
@@ -480,32 +489,75 @@ dialog.pocket-dialog::backdrop,
 }
 
 @media (min-width: 900px) {
-  .home-stage {
-    /* 宽列倒计时/天气 · 窄列日历/热搜 · 右栏同高同底 */
-    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) 260px;
-    grid-template-areas:
-      'countdown calendar aside'
-      'weather hot .';
+  /* 左列（时钟/日历/热搜/工具）定行高；右卡用 height:0+min-height:100% 贴齐底边，不撑高左卡 */
+  .home-body {
+    grid-template-columns: minmax(0, 1fr) 260px;
+    grid-template-rows: auto auto auto auto;
+    align-items: start;
+    column-gap: 12px;
+    row-gap: 10px;
   }
 
-  .home-countdown {
-    grid-area: countdown;
-  }
-
-  .home-calendar {
-    grid-area: calendar;
+  .home-primary,
+  .home-aside {
+    display: contents;
   }
 
   .home-aside {
-    grid-area: aside;
+    max-height: none;
+    overflow: visible;
   }
 
-  .home-weather {
-    grid-area: weather;
+  .home-clock {
+    grid-column: 1;
+    grid-row: 1;
   }
 
-  .home-hot {
-    grid-area: hot;
+  .home-aside-rest {
+    grid-column: 2;
+    grid-row: 1;
+    height: 0;
+    min-height: 100%;
+    box-sizing: border-box;
+  }
+
+  .home-dashboard {
+    grid-column: 1;
+    grid-row: 2;
+    margin-top: 0;
+  }
+
+  .home-aside-notes {
+    grid-column: 2;
+    grid-row: 2;
+    height: 0;
+    min-height: 100%;
+    box-sizing: border-box;
+  }
+
+  .home-feed-row {
+    grid-column: 1;
+    grid-row: 3;
+    margin-top: 0;
+  }
+
+  .home-aside-bottom {
+    grid-column: 2;
+    grid-row: 3;
+    height: 0;
+    min-height: 100%;
+    box-sizing: border-box;
+  }
+
+  .home-aside-history {
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+
+  /* 常用工具只在天气/热搜下方左列，保持原来紧凑宽度，不要拉满整行 */
+  .home-tools-block {
+    grid-column: 1;
+    grid-row: 4;
   }
 }
 
@@ -584,10 +636,20 @@ form {
   color: #6b7c8d;
 }
 
-.home-tools-block {
+.home-dashboard {
   display: grid;
-  gap: 8px;
-  min-width: 0;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  align-items: stretch;
+  margin-top: 10px;
+}
+
+.home-feed-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  align-items: stretch;
+  margin-top: 10px;
 }
 
 .home-widget {
@@ -1614,24 +1676,6 @@ button.home-widget:hover {
   gap: 14px;
 }
 
-.food-hero {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 16px 18px;
-  border: 1px solid #dbe4ec;
-  border-radius: 18px;
-  background:
-    radial-gradient(90% 120% at 0% 0%, rgba(62, 92, 118, 0.08), transparent 55%),
-    linear-gradient(180deg, #ffffff 0%, #f4f8fb 100%);
-  box-shadow: 0 10px 28px rgba(36, 49, 64, 0.05);
-}
-
-.food-hero h1 {
-  margin: 0 0 4px;
-}
-
 .food-kicker {
   margin: 0 0 4px;
   font-size: 12px;
@@ -1711,12 +1755,65 @@ button.home-widget:hover {
   color: #6b7f93;
 }
 
+.food-search-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 42px;
+  padding: 0 12px;
+  border: 1px solid #d5dee8;
+  border-radius: 12px;
+  background: linear-gradient(180deg, #ffffff 0%, #f7fafc 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8);
+  box-sizing: border-box;
+}
+
+.food-search-field:focus-within {
+  border-color: #9eb4c8;
+  box-shadow: 0 0 0 3px rgba(62, 92, 118, 0.12);
+}
+
+.food-search-icon {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  color: #6b7f93;
+  flex: 0 0 auto;
+}
+
+.food-search-icon svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.food-search-field input,
 .food-search input {
   width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  outline: none;
+  font-size: 14px;
+  color: #243447;
 }
 
 .food-search-btn {
   width: 100%;
+}
+
+.mortgage-method {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
 }
 
 .food-status {
@@ -2051,6 +2148,152 @@ form.tool-panel {
 .mortgage-table th:first-child,
 .mortgage-table td:first-child {
   text-align: left;
+}
+
+.decide-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+}
+
+@media (min-width: 880px) {
+  .decide-layout {
+    grid-template-columns: 280px minmax(0, 1fr);
+  }
+}
+
+.decide-add {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.decide-option-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 8px;
+  max-height: min(42vh, 360px);
+  overflow: auto;
+}
+
+.decide-option-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid #e1e9f0;
+  border-radius: 12px;
+  background: #fff;
+  color: #243447;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.decide-option-list button {
+  margin: 0;
+  padding: 4px 8px;
+  border: 1px solid #d5dee8;
+  border-radius: 8px;
+  background: #eef3f7;
+  color: #3e5c76;
+  font-size: 12px;
+}
+
+.decide-wheel-panel {
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  padding: 18px 16px 16px;
+}
+
+.decide-wheel-stage {
+  position: relative;
+  width: min(320px, 100%);
+  aspect-ratio: 1;
+}
+
+.decide-pointer {
+  position: absolute;
+  top: -2px;
+  left: 50%;
+  z-index: 3;
+  width: 0;
+  height: 0;
+  border-left: 10px solid transparent;
+  border-right: 10px solid transparent;
+  border-top: 18px solid #3e5c76;
+  transform: translateX(-50%);
+  filter: drop-shadow(0 2px 2px rgba(36, 49, 64, 0.18));
+}
+
+.decide-wheel {
+  position: absolute;
+  inset: 12px;
+  border-radius: 50%;
+  border: 6px solid #fff;
+  box-shadow:
+    0 0 0 1px #d5dee8,
+    0 14px 28px rgba(36, 49, 64, 0.12);
+  background: conic-gradient(#7f9eb8 0deg 60deg, #a7bccf 60deg 120deg, #5f7f9a 120deg 180deg, #c5d3df 180deg 240deg, #6f8eaa 240deg 300deg, #9bb0c4 300deg 360deg);
+  transition: transform 4s cubic-bezier(0.12, 0.75, 0.08, 1);
+}
+
+.decide-hub {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 2;
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  background: linear-gradient(180deg, #ffffff 0%, #eef3f7 100%);
+  border: 1px solid #d5dee8;
+  box-shadow: 0 8px 18px rgba(36, 49, 64, 0.12);
+}
+
+.decide-hub::after {
+  content: 'GO';
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: #3e5c76;
+}
+
+.decide-result {
+  min-height: 1.4em;
+  font-size: 20px;
+  color: #243447;
+  text-align: center;
+}
+
+.decide-spin-btn {
+  min-width: 160px;
+}
+
+.decide-option-list,
+.decide-wheel-panel {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.decide-option-list::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+  display: none;
 }
 
 .home-grid {
