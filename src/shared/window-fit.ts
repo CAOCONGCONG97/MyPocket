@@ -34,6 +34,6 @@ export function fitWindowHeight(input: FitWindowHeightInput): number {
 }
 
 export function defaultHomeWindowHeight(): number {
-  // 通栏时钟 + 下左倒计时/右日历 + 工具网格，默认一屏展全
-  return 880
+  // 通栏时钟 + 下左倒计时/右日历 + 4 列工具瓷砖，默认一屏展全
+  return 780
 }
