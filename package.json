@@ -1,6 +1,6 @@
 {
   "name": "mypocket",
-  "version": "0.1.47",
+  "version": "0.1.48",
   "description": "私人口袋：休息提醒、每日关机、认证器、密码库、备忘录、剪贴板与开发工具箱",
   "repository": {
     "type": "git",
@@ -10,11 +10,118 @@
   "author": "CAOCONGCONG97",
   "license": "Apache-2.0",
   "private": true,
+  "scripts": {
+    "dev": "electron-vite dev",
+    "build": "electron-vite build",
+    "preview": "electron-vite preview",
+    "build:haxun-helper": "node scripts/build-haxun-helper.mjs",
+    "test": "npm run build:haxun-helper && vitest run",
+    "test:watch": "vitest",
+    "e2e:notes": "npm run build && node scripts/e2e/notes-e2e.mjs",
+    "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
+    "icons": "node scripts/build-icons.mjs A",
+    "pack:win": "npm run build:haxun-helper && npm run build && electron-builder --win --x64",
+    "e2e:overlay": "npm run build && node scripts/e2e/overlay-e2e.mjs",
+    "e2e:haxun": "npm run build:haxun-helper && node scripts/e2e/haxun-e2e.mjs",
+    "dist": "npm run pack:win"
+  },
   "dependencies": {
     "bcryptjs": "^2.4.3",
     "des.js": "^1.1.0",
     "jsqr": "^1.4.0",
     "koffi": "^3.4.0",
     "qrcode": "^1.5.4"
+  },
+  "devDependencies": {
+    "@resvg/resvg-js": "^2.6.2",
+    "@tiptap/core": "^3.35.1",
+    "@tiptap/extension-image": "^3.35.1",
+    "@tiptap/extension-list": "^3.35.1",
+    "@tiptap/extensions": "^3.35.1",
+    "@tiptap/pm": "^3.35.1",
+    "@tiptap/starter-kit": "^3.35.1",
+    "@types/bcryptjs": "^2.4.6",
+    "@types/node": "^22.10.2",
+    "@types/qrcode": "^1.5.6",
+    "dompurify": "^3.5.0",
+    "electron": "^33.2.1",
+    "electron-builder": "^25.1.8",
+    "electron-vite": "^2.3.0",
+    "rcedit": "^4.0.1",
+    "typescript": "^5.7.2",
+    "vite": "^5.4.11",
+    "vitest": "^2.1.8"
+  },
+  "build": {
+    "appId": "com.chaopin.mypocket",
+    "productName": "私人口袋",
+    "afterPack": "./build/afterPack.cjs",
+    "asarUnpack": [
+      "node_modules/koffi/**",
+      "node_modules/@koromix/**"
+    ],
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "out/**/*",
+      "!out/e2e/**",
+      "package.json",
+      "resources/**/*"
+    ],
+    "extraResources": [
+      {
+        "from": "resources/tray.png",
+        "to": "tray.png"
+      },
+      {
+        "from": "resources/tray-16.png",
+        "to": "tray-16.png"
+      },
+      {
+        "from": "resources/tray-24.png",
+        "to": "tray-24.png"
+      },
+      {
+        "from": "resources/icon.ico",
+        "to": "icon.ico"
+      },
+      {
+        "from": "resources/haxun-fill/haxun-fill.exe",
+        "to": "haxun-fill/haxun-fill.exe"
+      }
+    ],
+    "win": {
+      "icon": "resources/icon.ico",
+      "signAndEditExecutable": false,
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "私人口袋-${version}-${arch}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "私人口袋",
+      "uninstallDisplayName": "私人口袋",
+      "artifactName": "私人口袋-${version}-setup.${ext}"
+    },
+    "portable": {
+      "artifactName": "私人口袋-${version}-portable.${ext}"
+    }
   }
 }
