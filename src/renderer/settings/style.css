@@ -298,18 +298,18 @@ button.home-widget:hover {
   width: 100%;
   height: 100%;
   margin: 0;
-  padding: 10px;
+  padding: 12px 11px 10px;
   text-align: left;
-  color: inherit;
-  background: linear-gradient(165deg, #e8eef4 0%, #f7fafc 55%, #eef3f7 100%);
-  border: 1px solid #c5d0db;
+  color: #e7eef5;
+  background: linear-gradient(155deg, #4a6073 0%, #3a5164 42%, #2f4558 100%);
+  border: 1px solid #455b6e;
   border-radius: 12px;
   box-shadow: var(--shadow);
   box-sizing: border-box;
 }
 
 .home-weather:hover {
-  border-color: #9eb0c2;
+  border-color: #6a8093;
 }
 
 .home-weather-city-row {
@@ -322,12 +322,12 @@ button.home-widget:hover {
 .home-weather-city {
   font-size: 14px;
   font-weight: 700;
-  color: #2a3f52;
+  color: #f3f7fb;
 }
 
 .home-weather-hint {
   font-size: 11px;
-  color: #7a8b9c;
+  color: #b7c6d4;
 }
 
 .home-weather-main {
@@ -337,19 +337,19 @@ button.home-widget:hover {
 }
 
 .home-weather-temp {
-  font-size: 32px;
+  font-size: 40px;
   font-weight: 700;
-  line-height: 1;
-  color: #243140;
+  line-height: 0.95;
+  color: #ffffff;
   font-variant-numeric: tabular-nums;
 }
 
 .home-weather-side {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 3px;
   font-size: 13px;
-  color: #3e5c76;
+  color: #d7e2eb;
 }
 
 .home-weather-days {
@@ -363,25 +363,25 @@ button.home-widget:hover {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 1px;
-  padding: 5px 1px;
+  gap: 2px;
+  padding: 6px 2px;
   border-radius: 8px;
-  background: rgba(255, 255, 255, 0.72);
-  border: 1px solid #d7e0e8;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.12);
   font-size: 10px;
-  color: #4a6073;
+  color: #c9d6e2;
 }
 
 .home-weather-day strong {
-  font-size: 12px;
-  color: #243140;
+  font-size: 11px;
+  color: #f5f8fb;
   font-variant-numeric: tabular-nums;
 }
 
 .home-weather-error {
   margin: 0;
   font-size: 12px;
-  color: #8a4b4b;
+  color: #f0c9c9;
 }
 
 .home-hot {
