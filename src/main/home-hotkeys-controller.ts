@@ -24,6 +24,7 @@ export type HomeHotkeyActions = {
   openFood: () => void
   openKinship: () => void
   openMortgage: () => void
+  openDecide: () => void
   getExtraAccelerators?: () => Array<{ id: string; label: string; accelerator: string }>
 }
 
@@ -149,6 +150,9 @@ export class HomeHotkeysController {
         break
       case 'mortgage':
         actions.openMortgage()
+        break
+      case 'decide':
+        actions.openDecide()
         break
       default:
         break
