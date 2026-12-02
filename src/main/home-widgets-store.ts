@@ -1,6 +1,6 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { app } from 'electron'
+import { JsonFileStore } from './json-file-store'
 import {
   DEFAULT_COUNTDOWN_TITLE,
   DEFAULT_OFFWORK_TIME,
@@ -15,20 +15,19 @@ import {
 } from '../shared/home-widgets'
 
 export class HomeWidgetsStore {
-  private readonly filePath: string
-  private state: HomeWidgetsState
+  private readonly store: JsonFileStore<HomeWidgetsState>
 
   constructor(filePath?: string) {
-    const dir = app.getPath('userData')
-    if (!existsSync(dir)) {
-      mkdirSync(dir, { recursive: true })
-    }
-    this.filePath = filePath ?? join(dir, HOME_WIDGETS_FILE)
-    this.state = this.read()
+    this.store = new JsonFileStore<HomeWidgetsState>({
+      filePath: filePath ?? join(app.getPath('userData'), HOME_WIDGETS_FILE),
+      version: 1,
+      createDefault: defaultHomeWidgets,
+      migrate: (raw) => normalizeHomeWidgets(raw)
+    })
   }
 
   get(): HomeWidgetsState {
-    return this.state
+    return this.store.get()
   }
 
   saveCountdowns(
@@ -49,16 +48,16 @@ export class HomeWidgetsStore {
       anniversaryDate: item.anniversaryDate,
       targetIso: item.targetIso
     }))
-    this.state = normalizeHomeWidgets({
-      countdowns: next.length > 0 ? next : defaultHomeWidgets().countdowns
-    })
-    this.write()
-    return this.state
+    return this.store.set(
+      normalizeHomeWidgets({
+        countdowns: next.length > 0 ? next : defaultHomeWidgets().countdowns
+      })
+    )
   }
 
   /** 兼容旧 IPC：有 targetIso 则按普通倒计时改写第一条 */
   saveCountdown(input: { title?: string; targetIso?: string }): HomeWidgetsState {
-    const current = this.state.countdowns[0]
+    const current = this.store.get().countdowns[0]
     const title = input.title ?? current?.title ?? DEFAULT_COUNTDOWN_TITLE
     if (input.targetIso) {
       return this.saveCountdowns([
@@ -68,7 +67,7 @@ export class HomeWidgetsStore {
           title,
           targetIso: input.targetIso
         },
-        ...this.state.countdowns.slice(1)
+        ...this.store.get().countdowns.slice(1)
       ])
     }
     const item: CountdownItem =
@@ -87,23 +86,7 @@ export class HomeWidgetsStore {
             anniversaryDate: current?.anniversaryDate,
             targetIso: current?.targetIso
           }
-    return this.saveCountdowns([item, ...this.state.countdowns.slice(1)])
-  }
-
-  private read(): HomeWidgetsState {
-    try {
-      const raw = JSON.parse(readFileSync(this.filePath, 'utf8')) as unknown
-      return normalizeHomeWidgets(raw)
-    } catch {
-      const initial = defaultHomeWidgets()
-      this.state = initial
-      this.write()
-      return initial
-    }
-  }
-
-  private write(): void {
-    writeFileSync(this.filePath, JSON.stringify(this.state, null, 2), 'utf8')
+    return this.saveCountdowns([item, ...this.store.get().countdowns.slice(1)])
   }
 }
 

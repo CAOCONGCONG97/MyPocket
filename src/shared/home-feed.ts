@@ -19,9 +19,11 @@ export type WeatherSnapshot = {
   updatedAt: number
 }
 
+export type WeatherProvider = 'met.no' | 'wttr.in'
+
 export type WeatherResult =
-  | { ok: true; data: WeatherSnapshot }
-  | { ok: false; message: string }
+  | { ok: true; data: WeatherSnapshot; provider: WeatherProvider }
+  | { ok: false; message: string; provider?: WeatherProvider }
 
 export type HotSourceId = 'weibo' | 'baidu' | 'toutiao' | 'bilibili' | 'zhihu' | 'ithome'
 
@@ -532,6 +534,7 @@ export function parseMetForecast(
   const today = days[0]!
   return {
     ok: true,
+    provider: 'met.no',
     data: {
       city: place.name,
       query,
@@ -586,6 +589,7 @@ export function parseWttrWeather(payload: WttrPayload, query: string, now = Date
 
   return {
     ok: true,
+    provider: 'wttr.in',
     data: {
       city,
       query,

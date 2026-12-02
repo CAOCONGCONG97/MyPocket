@@ -7,7 +7,7 @@ import {
   type WttrPayload
 } from '../shared/home-feed'
 
-const UA = 'MyPocket/0.1.57 (+https://github.com/CAOCONGCONG97/MyPocket)'
+const UA = 'MyPocket/0.1.58 (+https://github.com/CAOCONGCONG97/MyPocket)'
 
 async function fetchJson(url: string): Promise<unknown> {
   const response = await fetch(url, {
@@ -31,7 +31,7 @@ async function geocodeCity(query: string) {
 async function fetchMetWeather(query: string): Promise<WeatherResult> {
   const place = await geocodeCity(query)
   if (!place) {
-    return { ok: false, message: '找不到该城市，请换个中文地名试试' }
+    return { ok: false, message: '找不到该城市，请换个中文地名试试', provider: 'met.no' }
   }
   const url =
     `https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=${place.latitude}` +

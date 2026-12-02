@@ -1,6 +1,6 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { app } from 'electron'
+import { JsonFileStore } from './json-file-store'
 import {
   HOME_FEED_FILE,
   defaultHomeFeedPrefs,
@@ -11,58 +11,40 @@ import {
 } from '../shared/home-feed'
 
 export class HomeFeedStore {
-  private readonly filePath: string
-  private prefs: HomeFeedPrefs
+  private readonly store: JsonFileStore<HomeFeedPrefs>
 
   constructor(filePath?: string) {
-    const dir = app.getPath('userData')
-    if (!existsSync(dir)) {
-      mkdirSync(dir, { recursive: true })
-    }
-    this.filePath = filePath ?? join(dir, HOME_FEED_FILE)
-    this.prefs = this.read()
+    this.store = new JsonFileStore<HomeFeedPrefs>({
+      filePath: filePath ?? join(app.getPath('userData'), HOME_FEED_FILE),
+      version: 1,
+      createDefault: defaultHomeFeedPrefs,
+      migrate: (raw) => normalizeHomeFeedPrefs(raw)
+    })
   }
 
   get(): HomeFeedPrefs {
-    return this.prefs
+    return this.store.get()
   }
 
   setWeatherCity(city: string): HomeFeedPrefs {
-    const next = normalizeHomeFeedPrefs({
-      ...this.prefs,
-      weatherCity: String(city ?? '').trim()
-    })
-    this.prefs = next
-    this.write()
-    return this.prefs
+    return this.store.set(
+      normalizeHomeFeedPrefs({
+        ...this.store.get(),
+        weatherCity: String(city ?? '').trim()
+      })
+    )
   }
 
   saveHotPrefs(input: {
     hotSources?: HotSourcePref[]
     activeHotSource?: HotSourceId | string
   }): HomeFeedPrefs {
-    this.prefs = normalizeHomeFeedPrefs({
-      ...this.prefs,
-      hotSources: input.hotSources ?? this.prefs.hotSources,
-      activeHotSource: input.activeHotSource ?? this.prefs.activeHotSource
-    })
-    this.write()
-    return this.prefs
-  }
-
-  private read(): HomeFeedPrefs {
-    try {
-      const raw = JSON.parse(readFileSync(this.filePath, 'utf8')) as unknown
-      return normalizeHomeFeedPrefs(raw)
-    } catch {
-      const initial = defaultHomeFeedPrefs()
-      this.prefs = initial
-      this.write()
-      return initial
-    }
-  }
-
-  private write(): void {
-    writeFileSync(this.filePath, JSON.stringify(this.prefs, null, 2), 'utf8')
+    return this.store.set(
+      normalizeHomeFeedPrefs({
+        ...this.store.get(),
+        hotSources: input.hotSources ?? this.store.get().hotSources,
+        activeHotSource: input.activeHotSource ?? this.store.get().activeHotSource
+      })
+    )
   }
 }

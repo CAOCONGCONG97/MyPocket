@@ -323,22 +323,28 @@ const api = {
     hotSources: Array<{ id: string; enabled: boolean }>
     activeHotSource: string
   }> => ipcRenderer.invoke('homeFeed:getPrefs'),
-  homeFeedWeather: (): Promise<
-    | {
-        ok: true
-        data: {
-          city: string
-          query: string
-          temp: number
-          text: string
-          high: number
-          low: number
-          days: Array<{ date: string; weekday: string; text: string; high: number; low: number }>
-          updatedAt: number
-        }
-      }
-    | { ok: false; message: string }
-  > => ipcRenderer.invoke('homeFeed:weather'),
+  homeFeedWeather: (): Promise<{
+    ok: boolean
+    data?: {
+      city: string
+      query: string
+      temp: number
+      text: string
+      high: number
+      low: number
+      days: Array<{ date: string; weekday: string; text: string; high: number; low: number }>
+      updatedAt: number
+    }
+    message?: string
+    meta: {
+      source: string
+      provider: string
+      fetchedAt: number
+      fromCache: boolean
+      stale: boolean
+      error?: string
+    }
+  }> => ipcRenderer.invoke('homeFeed:weather'),
   homeFeedSetWeatherCity: (
     city: string
   ): Promise<{
@@ -347,21 +353,28 @@ const api = {
       hotSources: Array<{ id: string; enabled: boolean }>
       activeHotSource: string
     }
-    weather:
-      | {
-          ok: true
-          data: {
-            city: string
-            query: string
-            temp: number
-            text: string
-            high: number
-            low: number
-            days: Array<{ date: string; weekday: string; text: string; high: number; low: number }>
-            updatedAt: number
-          }
-        }
-      | { ok: false; message: string }
+    weather: {
+      ok: boolean
+      data?: {
+        city: string
+        query: string
+        temp: number
+        text: string
+        high: number
+        low: number
+        days: Array<{ date: string; weekday: string; text: string; high: number; low: number }>
+        updatedAt: number
+      }
+      message?: string
+      meta: {
+        source: string
+        provider: string
+        fetchedAt: number
+        fromCache: boolean
+        stale: boolean
+        error?: string
+      }
+    }
   }> => ipcRenderer.invoke('homeFeed:setWeatherCity', city),
   homeFeedSaveHotPrefs: (input: {
     hotSources?: Array<{ id: string; enabled: boolean }>
@@ -373,17 +386,29 @@ const api = {
   }> => ipcRenderer.invoke('homeFeed:saveHotPrefs', input),
   homeFeedHotList: (
     source?: string
-  ): Promise<
-    | {
-        ok: true
-        source: string
-        items: Array<{ rank: number; title: string; url: string; heat?: string }>
-        updatedAt: number
-      }
-    | { ok: false; source: string; message: string }
-  > => ipcRenderer.invoke('homeFeed:hotList', source),
+  ): Promise<{
+    ok: boolean
+    source: string
+    items: Array<{ rank: number; title: string; url: string; heat?: string }>
+    message?: string
+    meta: {
+      source: string
+      provider: string
+      fetchedAt: number
+      fromCache: boolean
+      stale: boolean
+      error?: string
+    }
+  }> => ipcRenderer.invoke('homeFeed:hotList', source),
   homeFeedOpenLink: (href: string): Promise<{ ok: boolean; message?: string }> =>
     ipcRenderer.invoke('homeFeed:openLink', href),
+  homeToolsGet: (): Promise<{
+    tools: Array<{ id: string; pinned: boolean; hidden: boolean }>
+  } | null> => ipcRenderer.invoke('homeTools:get'),
+  homeToolsSave: (
+    tools: Array<{ id: string; pinned: boolean; hidden: boolean }>
+  ): Promise<{ tools: Array<{ id: string; pinned: boolean; hidden: boolean }> }> =>
+    ipcRenderer.invoke('homeTools:save', tools),
   cloudGet: (): Promise<{ serverUrl: string; hasToken: boolean; hasBackupPassword: boolean }> =>
     ipcRenderer.invoke('cloud:get'),
   cloudSave: (input: {

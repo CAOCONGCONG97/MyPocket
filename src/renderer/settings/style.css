@@ -13,9 +13,136 @@ body {
 }
 
 .page {
-  max-width: 560px;
+  max-width: min(1100px, 100%);
   margin: 0 auto;
   padding: 12px 16px 16px;
+}
+
+.home-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+}
+
+.home-primary {
+  min-width: 0;
+}
+
+.home-aside {
+  display: none;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.home-aside-card {
+  padding: 12px;
+  background: linear-gradient(180deg, #ffffff 0%, #f7fafc 100%);
+  border: 1px solid #dbe4ec;
+  border-radius: 14px;
+  box-shadow: 0 8px 22px rgba(36, 49, 64, 0.05);
+}
+
+.home-aside-kicker {
+  margin: 0 0 6px;
+  font-size: 12px;
+  color: #66788a;
+}
+
+.home-aside-value {
+  display: block;
+  font-size: 14px;
+  line-height: 1.4;
+  color: #243140;
+  font-weight: 700;
+}
+
+.home-aside-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.home-aside-list li {
+  font-size: 12px;
+  color: #3a4c5c;
+  line-height: 1.35;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.home-aside-list li.is-empty {
+  color: #8a9aab;
+}
+
+.home-feed-meta {
+  margin: 6px 12px 0;
+  font-size: 11px;
+  color: #7a8b9c;
+  text-align: left;
+}
+
+.home-weather.is-refreshing,
+.home-hot.is-refreshing {
+  opacity: 0.92;
+}
+
+.home-weather.is-refreshing .home-feed-meta,
+.home-hot.is-refreshing .home-feed-meta {
+  color: #5d7a94;
+}
+
+.home-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.home-section-head .home-section-label {
+  margin: 0;
+}
+
+.home-tools-manage {
+  border: 0;
+  background: transparent;
+  color: #5d7a94;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 4px 6px;
+}
+
+.home-tools-manage:hover {
+  color: #3e5c76;
+}
+
+.entry-card.is-pinned strong::after {
+  content: ' · 顶';
+  font-size: 11px;
+  color: #7a8b9c;
+  font-weight: 600;
+}
+
+@media (min-width: 900px) {
+  .home-body {
+    grid-template-columns: minmax(0, 1fr) 260px;
+  }
+
+  .home-aside {
+    display: flex;
+    position: sticky;
+    top: 8px;
+  }
+
+  .home-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 
 .hero {
@@ -870,7 +997,7 @@ button.home-widget:hover {
 
 .home-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
   margin-top: 0;
 }

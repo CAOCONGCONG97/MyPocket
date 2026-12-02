@@ -32,7 +32,14 @@ import {
   type HotSourcePref,
   type WeatherSnapshot
 } from '../../shared/home-feed'
+import {
+  normalizeHomeToolsState,
+  type HomeToolPref,
+  type HomeToolsState
+} from '../../shared/home-tools'
 import { weatherIconHtml } from '../../shared/weather-icons'
+import { formatOnlineFeedMeta, type FeedMetaView } from './controllers/feed'
+import { applyHomeToolsLayout, renderToolsManageList } from './controllers/home-tools'
 const form = document.getElementById('form') as HTMLFormElement
 const modeFixed = document.getElementById('modeFixed') as HTMLInputElement
 const modeCumulative = document.getElementById('modeCumulative') as HTMLInputElement
@@ -282,19 +289,32 @@ const weatherTextEl = document.getElementById('weatherText') as HTMLElement
 const weatherRangeEl = document.getElementById('weatherRange') as HTMLElement
 const weatherDaysEl = document.getElementById('weatherDays') as HTMLElement
 const weatherErrorEl = document.getElementById('weatherError') as HTMLElement
+const weatherMetaEl = document.getElementById('weatherMeta') as HTMLElement
 const weatherCityDialog = document.getElementById('weatherCityDialog') as HTMLDialogElement
 const weatherCityInput = document.getElementById('weatherCityInput') as HTMLInputElement
 const weatherCityError = document.getElementById('weatherCityError') as HTMLElement
+const hotSection = document.getElementById('hotSection') as HTMLElement
 const hotTabsEl = document.getElementById('hotTabs') as HTMLElement
 const hotListEl = document.getElementById('hotList') as HTMLElement
+const hotMetaEl = document.getElementById('hotMeta') as HTMLElement
 const hotManageDialog = document.getElementById('hotManageDialog') as HTMLDialogElement
 const hotManageList = document.getElementById('hotManageList') as HTMLElement
+const homeToolsGrid = document.getElementById('homeToolsGrid') as HTMLElement
+const toolsManageDialog = document.getElementById('toolsManageDialog') as HTMLDialogElement
+const toolsManageList = document.getElementById('toolsManageList') as HTMLElement
+const asideRest = document.getElementById('asideRest') as HTMLElement
+const asideNotes = document.getElementById('asideNotes') as HTMLElement
+const asideClipboard = document.getElementById('asideClipboard') as HTMLElement
 
 let countdowns: CountdownItem[] = []
 let calendarCursor = new Date()
 let feedPrefs: HomeFeedPrefs | null = null
 let draftHotSources: HotSourcePref[] = []
+let toolsState: HomeToolsState = normalizeHomeToolsState(null)
+let draftTools: HomeToolPref[] = []
 let selectedDateKey = ''
+let lastWeatherData: WeatherSnapshot | null = null
+let lastHotItems: Array<{ rank: number; title: string; url: string; heat?: string }> = []
 
 function currentCountdownKind(): CountdownKind {
   const value = countdownKindInput.value
@@ -556,6 +576,7 @@ async function loadHomeWidgets(): Promise<void> {
 }
 
 function renderWeather(data: WeatherSnapshot): void {
+  lastWeatherData = data
   weatherErrorEl.hidden = true
   weatherCityEl.textContent = data.city
   weatherTempEl.textContent = `${Math.round(data.temp)}°`
@@ -587,9 +608,28 @@ function renderWeather(data: WeatherSnapshot): void {
   })
 }
 
+function setWeatherMeta(meta: FeedMetaView | null, refreshing = false): void {
+  if (!meta) {
+    weatherMetaEl.textContent = refreshing ? '联网数据 · 刷新中' : '联网数据'
+    return
+  }
+  weatherMetaEl.textContent = formatOnlineFeedMeta(meta, refreshing)
+}
+
+function setHotMeta(meta: FeedMetaView | null, refreshing = false): void {
+  if (!meta) {
+    hotMetaEl.textContent = refreshing ? '联网数据 · 刷新中' : '联网数据'
+    return
+  }
+  hotMetaEl.textContent = formatOnlineFeedMeta(meta, refreshing)
+}
+
 function showWeatherError(message: string): void {
   weatherErrorEl.hidden = false
   weatherErrorEl.textContent = message
+  if (lastWeatherData) {
+    return
+  }
   weatherTempEl.textContent = '--°'
   weatherIconEl.innerHTML = weatherIconHtml('未知', 40)
   weatherTextEl.textContent = '暂不可用'
@@ -598,17 +638,34 @@ function showWeatherError(message: string): void {
 }
 
 async function loadWeather(): Promise<void> {
-  weatherTextEl.textContent = '加载中…'
   weatherErrorEl.hidden = true
+  weatherCard.classList.add('is-refreshing')
+  if (!lastWeatherData) {
+    weatherTextEl.textContent = '加载中…'
+  }
+  setWeatherMeta(null, true)
   try {
     const result = await window.pocket.homeFeedWeather()
-    if (!result.ok) {
-      showWeatherError(result.message)
+    if (result.data) {
+      lastWeatherData = result.data
+      renderWeather(result.data)
+    }
+    setWeatherMeta(result.meta, false)
+    if (!result.ok && !result.data) {
+      showWeatherError(result.message ?? '天气加载失败')
       return
     }
-    renderWeather(result.data)
+    if (result.meta.stale && result.message) {
+      weatherErrorEl.hidden = false
+      weatherErrorEl.textContent = result.message
+    } else {
+      weatherErrorEl.hidden = true
+    }
   } catch (error) {
     showWeatherError(error instanceof Error ? error.message : '天气加载失败')
+    setWeatherMeta(null, false)
+  } finally {
+    weatherCard.classList.remove('is-refreshing')
   }
 }
 
@@ -635,26 +692,18 @@ function renderHotTabs(): void {
 }
 
 function renderHotList(
-  result:
-    | { ok: true; items: Array<{ rank: number; title: string; url: string; heat?: string }> }
-    | { ok: false; message: string }
+  items: Array<{ rank: number; title: string; url: string; heat?: string }>,
+  emptyMessage?: string
 ): void {
   hotListEl.innerHTML = ''
-  if (!result.ok) {
+  if (items.length === 0) {
     const empty = document.createElement('p')
     empty.className = 'home-hot-empty'
-    empty.textContent = result.message
+    empty.textContent = emptyMessage ?? '暂无热搜'
     hotListEl.appendChild(empty)
     return
   }
-  if (result.items.length === 0) {
-    const empty = document.createElement('p')
-    empty.className = 'home-hot-empty'
-    empty.textContent = '暂无热搜'
-    hotListEl.appendChild(empty)
-    return
-  }
-  for (const item of result.items) {
+  for (const item of items) {
     const row = document.createElement('button')
     row.type = 'button'
     row.className = 'home-hot-item'
@@ -679,19 +728,31 @@ function renderHotList(
 }
 
 async function loadHotList(source?: string): Promise<void> {
-  hotListEl.innerHTML = ''
-  const loading = document.createElement('p')
-  loading.className = 'home-hot-empty'
-  loading.textContent = '正在加载热搜…'
-  hotListEl.appendChild(loading)
+  hotSection.classList.add('is-refreshing')
+  setHotMeta(null, true)
+  if (lastHotItems.length === 0) {
+    hotListEl.innerHTML = ''
+    const loading = document.createElement('p')
+    loading.className = 'home-hot-empty'
+    loading.textContent = '正在加载热搜…'
+    hotListEl.appendChild(loading)
+  }
   try {
     const result = await window.pocket.homeFeedHotList(source)
-    renderHotList(result)
+    if (result.items.length > 0) {
+      lastHotItems = result.items
+      renderHotList(result.items)
+    } else if (!result.ok) {
+      renderHotList(lastHotItems, result.message)
+    } else {
+      renderHotList([], '暂无热搜')
+    }
+    setHotMeta(result.meta, false)
   } catch (error) {
-    renderHotList({
-      ok: false,
-      message: error instanceof Error ? error.message : '热搜加载失败'
-    })
+    renderHotList(lastHotItems, error instanceof Error ? error.message : '热搜加载失败')
+    setHotMeta(null, false)
+  } finally {
+    hotSection.classList.remove('is-refreshing')
   }
 }
 
@@ -744,12 +805,74 @@ function renderHotManageList(): void {
   })
 }
 
+async function loadHomeTools(): Promise<void> {
+  const raw = await window.pocket.homeToolsGet()
+  toolsState = normalizeHomeToolsState(raw)
+  applyHomeToolsLayout(homeToolsGrid, toolsState)
+}
+
+function redrawToolsManage(): void {
+  renderToolsManageList(toolsManageList, draftTools, redrawToolsManage)
+}
+
+async function refreshAside(): Promise<void> {
+  try {
+    const summary = await window.pocket.pocketSummary()
+    asideRest.textContent = summary.restLabel
+  } catch {
+    asideRest.textContent = '暂不可用'
+  }
+  try {
+    const listed = await window.notes.list('all')
+    asideNotes.innerHTML = ''
+    const notes = listed.notes.slice(0, 4)
+    if (notes.length === 0) {
+      const empty = document.createElement('li')
+      empty.className = 'is-empty'
+      empty.textContent = '暂无笔记'
+      asideNotes.appendChild(empty)
+    } else {
+      for (const note of notes) {
+        const li = document.createElement('li')
+        li.textContent = note.title || '未命名'
+        asideNotes.appendChild(li)
+      }
+    }
+  } catch {
+    asideNotes.innerHTML = '<li class="is-empty">暂不可用</li>'
+  }
+  try {
+    const listed = await window.clipboardHistory.list()
+    asideClipboard.innerHTML = ''
+    const items = listed.items.slice(0, 4)
+    if (items.length === 0) {
+      const empty = document.createElement('li')
+      empty.className = 'is-empty'
+      empty.textContent = '暂无记录'
+      asideClipboard.appendChild(empty)
+    } else {
+      for (const item of items) {
+        const li = document.createElement('li')
+        li.textContent = item.kind === 'text' ? item.preview : '[图片]'
+        asideClipboard.appendChild(li)
+      }
+    }
+  } catch {
+    asideClipboard.innerHTML = '<li class="is-empty">暂不可用</li>'
+  }
+}
+
 async function loadHomeFeed(): Promise<void> {
   const prefs = await window.pocket.homeFeedGetPrefs()
   feedPrefs = normalizeHomeFeedPrefs(prefs)
   weatherCityEl.textContent = feedPrefs.weatherCity
   renderHotTabs()
-  await Promise.all([loadWeather(), loadHotList(feedPrefs.activeHotSource)])
+  await Promise.all([
+    loadWeather(),
+    loadHotList(feedPrefs.activeHotSource),
+    loadHomeTools(),
+    refreshAside()
+  ])
   await requestFitHomeWindow()
 }
 
@@ -769,6 +892,9 @@ async function refreshHome(): Promise<void> {
   }
   if (vaultStatus) {
     vaultStatus.textContent = summary.vaultUnlocked ? '密码库已解锁' : '密码库已锁定'
+  }
+  if (asideRest) {
+    asideRest.textContent = summary.restLabel
   }
 }
 
@@ -1090,13 +1216,17 @@ document.getElementById('weatherCityForm')?.addEventListener('submit', (event) =
     try {
       const result = await window.pocket.homeFeedSetWeatherCity(city)
       feedPrefs = normalizeHomeFeedPrefs(result.prefs)
-      if (!result.weather.ok) {
+      if (result.weather.data) {
+        lastWeatherData = result.weather.data
+        renderWeather(result.weather.data)
+      }
+      setWeatherMeta(result.weather.meta, false)
+      if (!result.weather.ok && !result.weather.data) {
         weatherCityError.hidden = false
-        weatherCityError.textContent = result.weather.message
-        showWeatherError(result.weather.message)
+        weatherCityError.textContent = result.weather.message ?? '切换失败'
+        showWeatherError(result.weather.message ?? '切换失败')
         return
       }
-      renderWeather(result.weather.data)
       weatherCityDialog.close()
       await requestFitHomeWindow()
     } catch (error) {
@@ -1136,6 +1266,29 @@ document.getElementById('hotManageSave')?.addEventListener('click', () => {
     hotManageDialog.close()
     renderHotTabs()
     await loadHotList(feedPrefs.activeHotSource)
+    await requestFitHomeWindow()
+  })()
+})
+
+document.getElementById('toolsManageBtn')?.addEventListener('click', () => {
+  draftTools = toolsState.tools.map((item) => ({ ...item }))
+  redrawToolsManage()
+  toolsManageDialog.showModal()
+})
+
+document.getElementById('toolsManageCancel')?.addEventListener('click', () => {
+  toolsManageDialog.close()
+})
+
+document.getElementById('toolsManageSave')?.addEventListener('click', () => {
+  void (async () => {
+    if (draftTools.every((item) => item.hidden)) {
+      window.alert('请至少保留一个工具')
+      return
+    }
+    toolsState = normalizeHomeToolsState(await window.pocket.homeToolsSave(draftTools))
+    applyHomeToolsLayout(homeToolsGrid, toolsState)
+    toolsManageDialog.close()
     await requestFitHomeWindow()
   })()
 })
