@@ -21,66 +21,30 @@
               <div class="home-clock-time" id="homeClockTime">--:--:--</div>
               <div class="home-clock-date" id="homeClockDate">正在读取日期…</div>
             </div>
-            <div class="home-align-row">
-              <div class="home-dashboard">
-                <button type="button" class="home-widget home-countdown" id="countdownCard">
-                  <div class="countdown-primary">
-                    <span class="home-widget-kicker" id="countdownTitle">距离下班还有</span>
-                    <strong class="home-widget-value" id="countdownValue">--</strong>
-                    <span class="home-widget-meta" id="countdownMeta"></span>
+            <div class="home-dashboard">
+              <button type="button" class="home-widget home-countdown" id="countdownCard">
+                <div class="countdown-primary">
+                  <span class="home-widget-kicker" id="countdownTitle">距离下班还有</span>
+                  <strong class="home-widget-value" id="countdownValue">--</strong>
+                  <span class="home-widget-meta" id="countdownMeta"></span>
+                </div>
+                <div class="countdown-secondary" id="countdownSecondary" hidden></div>
+                <span class="home-widget-hint" id="countdownHint">点按管理</span>
+              </button>
+              <button type="button" class="home-widget home-calendar" id="calendarCard">
+                <div class="home-calendar-head">
+                  <strong class="home-calendar-day" id="calendarDay">--</strong>
+                  <div class="home-calendar-meta">
+                    <span id="calendarMonthLabel">--月</span>
+                    <span id="calendarLunar">农历</span>
                   </div>
-                  <div class="countdown-secondary" id="countdownSecondary" hidden></div>
-                  <span class="home-widget-hint" id="countdownHint">点按管理</span>
-                </button>
-                <button type="button" class="home-widget home-calendar" id="calendarCard">
-                  <div class="home-calendar-head">
-                    <strong class="home-calendar-day" id="calendarDay">--</strong>
-                    <div class="home-calendar-meta">
-                      <span id="calendarMonthLabel">--月</span>
-                      <span id="calendarLunar">农历</span>
-                    </div>
-                  </div>
-                  <div class="home-calendar-weekdays" aria-hidden="true">
-                    <span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span>
-                  </div>
-                  <div class="home-calendar-grid" id="calendarGrid"></div>
-                  <span class="home-widget-hint">点按打开万年历</span>
-                </button>
-              </div>
-              <aside class="home-aside" id="homeAside" aria-label="快捷一览">
-                <section class="home-aside-card">
-                  <div class="home-aside-head">
-                    <p class="home-aside-kicker">下一提醒</p>
-                  </div>
-                  <strong class="home-aside-value" id="asideRest">--</strong>
-                  <div class="home-aside-actions">
-                    <button type="button" class="home-aside-link" id="asideRestSetup">去设置</button>
-                    <button type="button" class="home-aside-link" id="asideRestSnooze">延后 10 分钟</button>
-                  </div>
-                </section>
-                <section class="home-aside-card">
-                  <div class="home-aside-head">
-                    <p class="home-aside-kicker">最近笔记</p>
-                    <button type="button" class="home-aside-link" id="asideNotesAll">查看全部</button>
-                  </div>
-                  <ul class="home-aside-list" id="asideNotes"></ul>
-                </section>
-                <section class="home-aside-card">
-                  <div class="home-aside-head">
-                    <p class="home-aside-kicker">最近剪贴板</p>
-                    <button type="button" class="home-aside-link" id="asideClipboardAll">查看全部</button>
-                  </div>
-                  <ul class="home-aside-list" id="asideClipboard"></ul>
-                </section>
-                <section class="home-aside-card home-aside-history" id="asideHistoryCard" aria-live="polite">
-                  <div class="home-aside-head">
-                    <p class="home-aside-kicker">历史上的今天</p>
-                    <span class="home-aside-meta" id="asideHistoryMeta">加载中…</span>
-                  </div>
-                  <ul class="home-aside-history-list" id="asideHistoryList"></ul>
-                  <p class="home-aside-list"><span class="is-empty" id="asideHistoryEmpty" hidden>暂无条目</span></p>
-                </section>
-              </aside>
+                </div>
+                <div class="home-calendar-weekdays" aria-hidden="true">
+                  <span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span>
+                </div>
+                <div class="home-calendar-grid" id="calendarGrid"></div>
+                <span class="home-widget-hint">点按打开万年历</span>
+              </button>
             </div>
             <div class="home-feed-row">
               <button type="button" class="home-weather" id="weatherCard">
@@ -200,6 +164,40 @@
               </button>
             </div>
           </div>
+          <aside class="home-aside" id="homeAside" aria-label="快捷一览">
+            <section class="home-aside-card">
+              <div class="home-aside-head">
+                <p class="home-aside-kicker">下一提醒</p>
+              </div>
+              <strong class="home-aside-value" id="asideRest">--</strong>
+              <div class="home-aside-actions">
+                <button type="button" class="home-aside-link" id="asideRestSetup">去设置</button>
+                <button type="button" class="home-aside-link" id="asideRestSnooze">延后 10 分钟</button>
+              </div>
+            </section>
+            <section class="home-aside-card">
+              <div class="home-aside-head">
+                <p class="home-aside-kicker">最近笔记</p>
+                <button type="button" class="home-aside-link" id="asideNotesAll">查看全部</button>
+              </div>
+              <ul class="home-aside-list" id="asideNotes"></ul>
+            </section>
+            <section class="home-aside-card">
+              <div class="home-aside-head">
+                <p class="home-aside-kicker">最近剪贴板</p>
+                <button type="button" class="home-aside-link" id="asideClipboardAll">查看全部</button>
+              </div>
+              <ul class="home-aside-list" id="asideClipboard"></ul>
+            </section>
+            <section class="home-aside-card home-aside-history" id="asideHistoryCard" aria-live="polite">
+              <div class="home-aside-head">
+                <p class="home-aside-kicker">历史上的今天</p>
+                <span class="home-aside-meta" id="asideHistoryMeta">加载中…</span>
+              </div>
+              <ul class="home-aside-history-list" id="asideHistoryList"></ul>
+              <p class="home-aside-list"><span class="is-empty" id="asideHistoryEmpty" hidden>暂无条目</span></p>
+            </section>
+          </aside>
         </div>
       </section>
 

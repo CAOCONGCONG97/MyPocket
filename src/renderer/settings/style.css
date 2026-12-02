@@ -29,29 +29,18 @@ body {
   min-width: 0;
 }
 
-.home-align-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 10px;
-  align-items: stretch;
-  margin-top: 10px;
-}
-
 .home-aside {
   display: none;
   flex-direction: column;
   gap: 10px;
-  min-width: 0;
-  min-height: 0;
-  height: 100%;
+  align-self: start;
+  margin-top: 0;
+  padding-top: 0;
+  max-height: calc(100vh - 24px);
   overflow: auto;
 }
 
 .home-aside-card {
-  display: flex;
-  flex-direction: column;
-  flex: 1 1 0;
-  min-height: 0;
   padding: 12px;
   background: linear-gradient(180deg, #ffffff 0%, #f7fafc 100%);
   border: 1px solid #dbe4ec;
@@ -110,8 +99,6 @@ body {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  flex: 1 1 auto;
-  min-height: 0;
 }
 
 .home-aside-list li,
@@ -155,8 +142,7 @@ body {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  flex: 1 1 auto;
-  min-height: 0;
+  max-height: 168px;
   overflow: auto;
 }
 
@@ -485,12 +471,15 @@ dialog.pocket-dialog::backdrop,
 }
 
 @media (min-width: 900px) {
-  .home-align-row {
+  .home-body {
     grid-template-columns: minmax(0, 1fr) 260px;
+    align-items: start;
   }
 
   .home-aside {
     display: flex;
+    position: sticky;
+    top: 12px;
   }
 }
 
@@ -545,16 +534,16 @@ form {
 
 .home-clock {
   margin: 0;
-  padding: 8px 12px;
+  padding: 18px 16px 16px;
   border: 1px solid #dbe4ec;
-  border-radius: 14px;
+  border-radius: 16px;
   background: linear-gradient(165deg, #ffffff 0%, #f5f8fb 58%, #eef3f7 100%);
-  box-shadow: 0 8px 20px rgba(36, 49, 64, 0.05);
+  box-shadow: 0 10px 24px rgba(36, 49, 64, 0.06);
   text-align: center;
 }
 
 .home-clock-time {
-  font-size: 28px;
+  font-size: 48px;
   font-weight: 700;
   letter-spacing: 0.04em;
   line-height: 1;
@@ -563,7 +552,7 @@ form {
 }
 
 .home-clock-date {
-  margin-top: 4px;
+  margin-top: 8px;
   font-size: 13px;
   line-height: 1.35;
   color: #6b7c8d;
@@ -574,9 +563,7 @@ form {
   grid-template-columns: 1fr 1fr;
   gap: 10px;
   align-items: stretch;
-  min-width: 0;
-  min-height: 0;
-  height: 100%;
+  margin-top: 10px;
 }
 
 .home-feed-row {
