@@ -63,8 +63,10 @@ export function renderToolsManageList(
   draft.forEach((item, index) => {
     const def = HOME_TOOL_DEFS.find((row) => row.id === item.id)
     const row = document.createElement('div')
-    row.className = 'hot-manage-row tools-manage-row'
+    row.className = 'tools-manage-row'
+
     const label = document.createElement('label')
+    label.className = 'tools-manage-name'
     const visible = document.createElement('input')
     visible.type = 'checkbox'
     visible.checked = !item.hidden
@@ -72,11 +74,41 @@ export function renderToolsManageList(
       draft[index] = { ...item, hidden: !visible.checked }
       onChange()
     })
-    label.append(visible, document.createTextNode(def?.label ?? item.id))
+    const name = document.createElement('span')
+    name.textContent = def?.label ?? item.id
+    label.append(visible, name)
+
+    const hotkey = document.createElement('input')
+    hotkey.type = 'text'
+    hotkey.className = 'tools-hotkey-input'
+    hotkey.readOnly = true
+    hotkey.placeholder = '录制快捷键'
+    hotkey.value = draftHotkeys[item.id] ? formatHotkeyLabel(draftHotkeys[item.id]!) : ''
+    hotkey.addEventListener('keydown', (event) => {
+      event.preventDefault()
+      event.stopPropagation()
+      if (event.key === 'Escape' || event.key === 'Backspace' || event.key === 'Delete') {
+        delete draftHotkeys[item.id]
+        hotkey.value = ''
+        onChange()
+        return
+      }
+      const accelerator = acceleratorFromKeyboardEvent(event)
+      if (!accelerator) {
+        return
+      }
+      draftHotkeys[item.id] = accelerator
+      hotkey.value = formatHotkeyLabel(accelerator)
+      onChange()
+    })
+
+    const actions = document.createElement('div')
+    actions.className = 'tools-manage-actions'
 
     const pin = document.createElement('button')
     pin.type = 'button'
-    pin.textContent = item.pinned ? '取消置顶' : '置顶'
+    pin.className = item.pinned ? 'is-active' : ''
+    pin.textContent = item.pinned ? '取消顶' : '置顶'
     pin.addEventListener('click', () => {
       draft[index] = { ...item, pinned: !item.pinned }
       onChange()
@@ -106,30 +138,6 @@ export function renderToolsManageList(
       onChange()
     })
 
-    const hotkey = document.createElement('input')
-    hotkey.type = 'text'
-    hotkey.className = 'tools-hotkey-input'
-    hotkey.readOnly = true
-    hotkey.placeholder = '点按录制快捷键'
-    hotkey.value = draftHotkeys[item.id] ? formatHotkeyLabel(draftHotkeys[item.id]!) : ''
-    hotkey.addEventListener('keydown', (event) => {
-      event.preventDefault()
-      event.stopPropagation()
-      if (event.key === 'Escape' || event.key === 'Backspace' || event.key === 'Delete') {
-        delete draftHotkeys[item.id]
-        hotkey.value = ''
-        onChange()
-        return
-      }
-      const accelerator = acceleratorFromKeyboardEvent(event)
-      if (!accelerator) {
-        return
-      }
-      draftHotkeys[item.id] = accelerator
-      hotkey.value = formatHotkeyLabel(accelerator)
-      onChange()
-    })
-
     const clear = document.createElement('button')
     clear.type = 'button'
     clear.textContent = '清'
@@ -139,7 +147,8 @@ export function renderToolsManageList(
       onChange()
     })
 
-    row.append(label, pin, up, down, hotkey, clear)
+    actions.append(pin, up, down, clear)
+    row.append(label, hotkey, actions)
     host.appendChild(row)
   })
 }
