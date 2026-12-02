@@ -34,6 +34,6 @@ export function fitWindowHeight(input: FitWindowHeightInput): number {
 }
 
 export function defaultHomeWindowHeight(): number {
-  // 时钟/双卡/天气/热搜/工具；常用窗可拉高，小屏允许滚动
-  return 980
+  // 时钟/双卡/天气|热搜并排/工具；可拉高滚动
+  return 900
 }

@@ -283,13 +283,22 @@ button.home-widget:hover {
   font-weight: 700;
 }
 
+.home-feed-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  align-items: stretch;
+  margin-top: 8px;
+}
+
 .home-weather {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
   width: 100%;
-  margin: 8px 0 0;
-  padding: 12px;
+  height: 100%;
+  margin: 0;
+  padding: 10px;
   text-align: left;
   color: inherit;
   background: linear-gradient(165deg, #e8eef4 0%, #f7fafc 55%, #eef3f7 100%);
@@ -328,7 +337,7 @@ button.home-widget:hover {
 }
 
 .home-weather-temp {
-  font-size: 36px;
+  font-size: 32px;
   font-weight: 700;
   line-height: 1;
   color: #243140;
@@ -346,19 +355,20 @@ button.home-widget:hover {
 .home-weather-days {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 6px;
+  gap: 4px;
+  margin-top: auto;
 }
 
 .home-weather-day {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 2px;
-  padding: 6px 2px;
-  border-radius: 10px;
+  gap: 1px;
+  padding: 5px 1px;
+  border-radius: 8px;
   background: rgba(255, 255, 255, 0.72);
   border: 1px solid #d7e0e8;
-  font-size: 11px;
+  font-size: 10px;
   color: #4a6073;
 }
 
@@ -375,12 +385,17 @@ button.home-widget:hover {
 }
 
 .home-hot {
-  margin-top: 8px;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  height: 100%;
+  margin: 0;
   padding: 10px 10px 8px;
   border: 1px solid var(--border);
   border-radius: 12px;
   background: var(--card);
   box-shadow: var(--shadow);
+  box-sizing: border-box;
 }
 
 .home-hot-head {
@@ -409,14 +424,14 @@ button.home-widget:hover {
 .home-hot-tabs {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
-  margin-bottom: 8px;
+  gap: 4px;
+  margin-bottom: 6px;
 }
 
 .home-hot-tab {
   margin: 0;
-  padding: 4px 10px;
-  font-size: 12px;
+  padding: 3px 8px;
+  font-size: 11px;
   color: #3e5c76;
   background: #f4f7fa;
   border: 1px solid #d5dee8;
@@ -432,8 +447,9 @@ button.home-widget:hover {
 .home-hot-list {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  min-height: 120px;
+  gap: 1px;
+  min-height: 0;
+  flex: 1;
 }
 
 .home-hot-item {

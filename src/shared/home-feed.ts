@@ -54,7 +54,7 @@ export type HomeFeedPrefs = {
 
 export const HOME_FEED_FILE = 'home-feed.json'
 export const DEFAULT_WEATHER_CITY = '北京'
-export const HOT_LIST_LIMIT = 10
+export const HOT_LIST_LIMIT = 5
 
 export const HOT_SOURCE_DEFS: HotSourceDef[] = [
   { id: 'weibo', label: '微博' },

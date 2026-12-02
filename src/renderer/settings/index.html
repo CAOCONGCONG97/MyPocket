@@ -49,35 +49,37 @@
             <span class="home-widget-hint">点按打开万年历</span>
           </button>
         </div>
-        <button type="button" class="home-weather" id="weatherCard">
-          <div class="home-weather-now">
-            <div class="home-weather-city-row">
-              <strong class="home-weather-city" id="weatherCity">天气</strong>
-              <span class="home-weather-hint">点按换城市</span>
-            </div>
-            <div class="home-weather-main">
-              <strong class="home-weather-temp" id="weatherTemp">--°</strong>
-              <div class="home-weather-side">
-                <span id="weatherText">加载中…</span>
-                <span id="weatherRange">今 --° / --°</span>
+        <div class="home-feed-row">
+          <button type="button" class="home-weather" id="weatherCard">
+            <div class="home-weather-now">
+              <div class="home-weather-city-row">
+                <strong class="home-weather-city" id="weatherCity">天气</strong>
+                <span class="home-weather-hint">点按换城市</span>
+              </div>
+              <div class="home-weather-main">
+                <strong class="home-weather-temp" id="weatherTemp">--°</strong>
+                <div class="home-weather-side">
+                  <span id="weatherText">加载中…</span>
+                  <span id="weatherRange">今 --° / --°</span>
+                </div>
               </div>
             </div>
-          </div>
-          <div class="home-weather-days" id="weatherDays"></div>
-          <p class="home-weather-error" id="weatherError" hidden></p>
-        </button>
-        <section class="home-hot" id="hotSection">
-          <div class="home-hot-head">
-            <strong>热搜</strong>
-            <div class="home-hot-actions">
-              <button type="button" class="home-hot-manage" id="hotManageBtn">订阅</button>
+            <div class="home-weather-days" id="weatherDays"></div>
+            <p class="home-weather-error" id="weatherError" hidden></p>
+          </button>
+          <section class="home-hot" id="hotSection">
+            <div class="home-hot-head">
+              <strong>热搜</strong>
+              <div class="home-hot-actions">
+                <button type="button" class="home-hot-manage" id="hotManageBtn">订阅</button>
+              </div>
             </div>
-          </div>
-          <div class="home-hot-tabs" id="hotTabs"></div>
-          <div class="home-hot-list" id="hotList">
-            <p class="home-hot-empty" id="hotEmpty">正在加载热搜…</p>
-          </div>
-        </section>
+            <div class="home-hot-tabs" id="hotTabs"></div>
+            <div class="home-hot-list" id="hotList">
+              <p class="home-hot-empty" id="hotEmpty">正在加载热搜…</p>
+            </div>
+          </section>
+        </div>
         <p class="home-section-label">工具</p>
         <div class="home-grid">
           <button type="button" class="entry-card" id="openAuthenticator">

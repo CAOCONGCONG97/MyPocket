@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  HOT_LIST_LIMIT,
   formatHeat,
   ithomeArticleUrl,
   normalizeHomeFeedPrefs,
@@ -9,6 +10,7 @@ import {
 
 describe('home feed helpers', () => {
   it('maps weather codes and formats heat', () => {
+    expect(HOT_LIST_LIMIT).toBe(5)
     expect(weatherTextFromCode(113)).toBe('晴')
     expect(weatherTextFromCode(308)).toBe('大雨')
     expect(formatHeat(12345)).toBe('1.2万')
