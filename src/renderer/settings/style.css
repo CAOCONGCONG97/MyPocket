@@ -36,6 +36,8 @@ body {
   align-self: start;
   margin-top: 0;
   padding-top: 0;
+  max-height: calc(100vh - 24px);
+  overflow: auto;
 }
 
 .home-aside-card {
@@ -1840,6 +1842,195 @@ button.home-widget:hover {
 .food-pager span {
   font-size: 12px;
   color: #5b6f82;
+}
+
+/* 隐藏滚动条但保留滚动：首页右栏、万年历详情、食谱结果等 */
+.home-aside,
+.home-aside-history-list,
+.almanac-detail-pane,
+.almanac-history-list,
+.food-results,
+.food-detail,
+.tool-result-panel,
+.kinship-answers {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.home-aside::-webkit-scrollbar,
+.home-aside-history-list::-webkit-scrollbar,
+.almanac-detail-pane::-webkit-scrollbar,
+.almanac-history-list::-webkit-scrollbar,
+.food-results::-webkit-scrollbar,
+.food-detail::-webkit-scrollbar,
+.tool-result-panel::-webkit-scrollbar,
+.kinship-answers::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+  display: none;
+}
+
+.tool-shell {
+  display: grid;
+  gap: 14px;
+}
+
+.tool-hero {
+  padding: 16px 18px;
+  border: 1px solid #dbe4ec;
+  border-radius: 18px;
+  background:
+    radial-gradient(90% 120% at 0% 0%, rgba(62, 92, 118, 0.08), transparent 55%),
+    linear-gradient(180deg, #ffffff 0%, #f4f8fb 100%);
+  box-shadow: 0 10px 28px rgba(36, 49, 64, 0.05);
+}
+
+.tool-kicker {
+  margin: 0 0 4px;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  color: #6b7f93;
+}
+
+.tool-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+}
+
+@media (min-width: 880px) {
+  .tool-layout {
+    grid-template-columns: 280px minmax(0, 1fr);
+  }
+}
+
+.tool-panel {
+  display: grid;
+  gap: 10px;
+  align-content: start;
+  padding: 14px;
+  border: 1px solid #dbe4ec;
+  border-radius: 16px;
+  background: linear-gradient(180deg, #ffffff 0%, #f7fafc 100%);
+  box-shadow: 0 10px 28px rgba(36, 49, 64, 0.05);
+}
+
+.tool-panel form,
+form.tool-panel {
+  margin: 0;
+  border: 1px solid #dbe4ec;
+  background: linear-gradient(180deg, #ffffff 0%, #f7fafc 100%);
+  box-shadow: 0 10px 28px rgba(36, 49, 64, 0.05);
+}
+
+.tool-result-panel {
+  min-height: 280px;
+  max-height: min(70vh, 640px);
+  overflow: auto;
+}
+
+.kinship-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.kinship-chips button {
+  min-width: 40px;
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid #d5dee8;
+  border-radius: 999px;
+  background: #eef3f7;
+  color: #3e5c76;
+  font-weight: 600;
+}
+
+.kinship-ops,
+.kinship-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.kinship-ops button {
+  padding: 6px 10px;
+  border: 1px solid #d5dee8;
+  border-radius: 10px;
+  background: #fff;
+  color: #3e5c76;
+}
+
+.kinship-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: #4b6074;
+}
+
+.kinship-answers {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 8px;
+}
+
+.kinship-answers li {
+  padding: 12px 14px;
+  border: 1px solid #e1e9f0;
+  border-radius: 12px;
+  background: #fff;
+  font-size: 16px;
+  font-weight: 700;
+  color: #243447;
+}
+
+.mortgage-summary {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.mortgage-stat {
+  padding: 12px;
+  border-radius: 12px;
+  background: #eef3f7;
+}
+
+.mortgage-stat em {
+  display: block;
+  margin-bottom: 4px;
+  font-style: normal;
+  font-size: 11px;
+  color: #6b7f93;
+}
+
+.mortgage-stat strong {
+  font-size: 15px;
+  color: #243447;
+}
+
+.mortgage-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.mortgage-table th,
+.mortgage-table td {
+  padding: 8px 6px;
+  border-bottom: 1px solid #e6edf3;
+  text-align: right;
+  color: #3a4c5c;
+}
+
+.mortgage-table th:first-child,
+.mortgage-table td:first-child {
+  text-align: left;
 }
 
 .home-grid {

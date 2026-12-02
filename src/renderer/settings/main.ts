@@ -48,6 +48,19 @@ import {
   type FoodRecipeItem,
   type HistoryEventItem
 } from '../../shared/timelessq'
+import {
+  KINSHIP_CHIPS,
+  appendKinshipToken,
+  calculateKinship,
+  popKinshipToken,
+  type KinshipSex
+} from '../../shared/kinship'
+import {
+  calculateMortgage,
+  formatYuan,
+  normalizeMortgageInput,
+  type MortgageMethod
+} from '../../shared/mortgage'
 import type { HomeToolId } from '../../shared/home-tools'
 import { formatOnlineFeedMeta, type FeedMetaView } from './controllers/feed'
 import { applyHomeToolsLayout, renderToolsManageList } from './controllers/home-tools'
@@ -76,8 +89,10 @@ const backupView = document.getElementById('backupView') as HTMLElement
 const haxunView = document.getElementById('haxunView') as HTMLElement
 const calendarView = document.getElementById('calendarView') as HTMLElement
 const foodView = document.getElementById('foodView') as HTMLElement
+const kinshipView = document.getElementById('kinshipView') as HTMLElement
+const mortgageView = document.getElementById('mortgageView') as HTMLElement
 
-type HomePane = 'home' | 'rest' | 'backup' | 'haxun' | 'calendar' | 'food'
+type HomePane = 'home' | 'rest' | 'backup' | 'haxun' | 'calendar' | 'food' | 'kinship' | 'mortgage'
 
 function showPane(pane: HomePane): void {
   homeView.hidden = pane !== 'home'
@@ -86,6 +101,8 @@ function showPane(pane: HomePane): void {
   haxunView.hidden = pane !== 'haxun'
   calendarView.hidden = pane !== 'calendar'
   foodView.hidden = pane !== 'food'
+  kinshipView.hidden = pane !== 'kinship'
+  mortgageView.hidden = pane !== 'mortgage'
 }
 
 function measureHomeContentHeight(): number {
@@ -1019,6 +1036,103 @@ function showFood(): void {
   showPane('food')
 }
 
+const kinshipText = document.getElementById('kinshipText') as HTMLInputElement
+const kinshipChips = document.getElementById('kinshipChips') as HTMLElement
+const kinshipStatus = document.getElementById('kinshipStatus') as HTMLElement
+const kinshipAnswers = document.getElementById('kinshipAnswers') as HTMLElement
+const kinshipReverse = document.getElementById('kinshipReverse') as HTMLInputElement
+
+function selectedKinshipSex(): KinshipSex {
+  const checked = document.querySelector('input[name="kinshipSex"]:checked') as HTMLInputElement | null
+  const value = Number(checked?.value)
+  return value === 0 || value === 1 ? (value as KinshipSex) : 1
+}
+
+function renderKinshipChips(): void {
+  kinshipChips.innerHTML = ''
+  for (const chip of KINSHIP_CHIPS) {
+    const button = document.createElement('button')
+    button.type = 'button'
+    button.textContent = chip.label
+    button.title = chip.token
+    button.addEventListener('click', () => {
+      kinshipText.value = appendKinshipToken(kinshipText.value, chip.token)
+      kinshipText.focus()
+    })
+    kinshipChips.appendChild(button)
+  }
+}
+
+function runKinshipCalc(): void {
+  const result = calculateKinship({
+    text: kinshipText.value,
+    sex: selectedKinshipSex(),
+    reverse: kinshipReverse.checked
+  })
+  kinshipAnswers.innerHTML = ''
+  if (!result.ok) {
+    kinshipStatus.textContent = result.message ?? '未找到称呼'
+    return
+  }
+  kinshipStatus.textContent = `找到 ${result.answers.length} 种叫法`
+  for (const answer of result.answers) {
+    const li = document.createElement('li')
+    li.textContent = answer
+    kinshipAnswers.appendChild(li)
+  }
+}
+
+function showKinship(): void {
+  showPane('kinship')
+  kinshipText.focus()
+}
+
+const mortgagePrincipal = document.getElementById('mortgagePrincipal') as HTMLInputElement
+const mortgageYears = document.getElementById('mortgageYears') as HTMLInputElement
+const mortgageRate = document.getElementById('mortgageRate') as HTMLInputElement
+const mortgageMethod = document.getElementById('mortgageMethod') as HTMLSelectElement
+const mortgageStatus = document.getElementById('mortgageStatus') as HTMLElement
+const mortgageSummary = document.getElementById('mortgageSummary') as HTMLElement
+const mortgageFirst = document.getElementById('mortgageFirst') as HTMLElement
+const mortgageLast = document.getElementById('mortgageLast') as HTMLElement
+const mortgageInterest = document.getElementById('mortgageInterest') as HTMLElement
+const mortgageTotal = document.getElementById('mortgageTotal') as HTMLElement
+const mortgageTable = document.getElementById('mortgageTable') as HTMLTableElement
+const mortgageTableBody = document.getElementById('mortgageTableBody') as HTMLElement
+
+function runMortgageCalc(): void {
+  const input = normalizeMortgageInput({
+    principal: Number(mortgagePrincipal.value),
+    years: Number(mortgageYears.value),
+    annualRatePercent: Number(mortgageRate.value),
+    method: mortgageMethod.value as MortgageMethod
+  })
+  if (!input) {
+    mortgageStatus.textContent = '请检查贷款金额、年限与利率'
+    mortgageSummary.hidden = true
+    mortgageTable.hidden = true
+    return
+  }
+  const result = calculateMortgage(input)
+  mortgageStatus.textContent = `${input.method === 'equal_payment' ? '等额本息' : '等额本金'} · ${result.months} 期`
+  mortgageFirst.textContent = formatYuan(result.firstPayment)
+  mortgageLast.textContent = formatYuan(result.lastPayment)
+  mortgageInterest.textContent = formatYuan(result.totalInterest)
+  mortgageTotal.textContent = formatYuan(result.totalPayment)
+  mortgageSummary.hidden = false
+  mortgageTableBody.innerHTML = ''
+  for (const row of result.schedulePreview) {
+    const tr = document.createElement('tr')
+    tr.innerHTML = `<td>${row.month}</td><td>${row.payment.toFixed(2)}</td><td>${row.principal.toFixed(2)}</td><td>${row.interest.toFixed(2)}</td><td>${row.balance.toFixed(2)}</td>`
+    mortgageTableBody.appendChild(tr)
+  }
+  mortgageTable.hidden = false
+}
+
+function showMortgage(): void {
+  showPane('mortgage')
+}
+
 function renderHomeCountdowns(now = new Date()): void {
   const visible = visibleCountdownsForHome(countdowns, now, HOME_COUNTDOWN_VISIBLE)
   const primary = visible[0]
@@ -1898,6 +2012,14 @@ window.pocket.onShowFood(() => {
   showFood()
 })
 
+window.pocket.onShowKinship(() => {
+  showKinship()
+})
+
+window.pocket.onShowMortgage(() => {
+  showMortgage()
+})
+
 window.notes.onChanged(() => {
   void refreshAside()
 })
@@ -1911,6 +2033,52 @@ document.getElementById('openFood')?.addEventListener('click', () => {
 
 document.getElementById('backHomeFromFood')?.addEventListener('click', () => {
   showHome()
+})
+
+renderKinshipChips()
+
+document.getElementById('openKinship')?.addEventListener('click', () => {
+  showKinship()
+})
+
+document.getElementById('backHomeFromKinship')?.addEventListener('click', () => {
+  showHome()
+})
+
+document.getElementById('kinshipCalcBtn')?.addEventListener('click', () => {
+  runKinshipCalc()
+})
+
+document.getElementById('kinshipBackspace')?.addEventListener('click', () => {
+  kinshipText.value = popKinshipToken(kinshipText.value)
+  kinshipText.focus()
+})
+
+document.getElementById('kinshipClear')?.addEventListener('click', () => {
+  kinshipText.value = ''
+  kinshipAnswers.innerHTML = ''
+  kinshipStatus.textContent = '输入关系后计算'
+  kinshipText.focus()
+})
+
+kinshipText?.addEventListener('keydown', (event) => {
+  if (event.key === 'Enter') {
+    event.preventDefault()
+    runKinshipCalc()
+  }
+})
+
+document.getElementById('openMortgage')?.addEventListener('click', () => {
+  showMortgage()
+})
+
+document.getElementById('backHomeFromMortgage')?.addEventListener('click', () => {
+  showHome()
+})
+
+document.getElementById('mortgageForm')?.addEventListener('submit', (event) => {
+  event.preventDefault()
+  runMortgageCalc()
 })
 
 document.getElementById('foodTabNutrition')?.addEventListener('click', () => {

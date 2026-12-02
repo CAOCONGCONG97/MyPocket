@@ -144,6 +144,18 @@
             </span>
             <strong>食谱</strong>
           </button>
+          <button type="button" class="entry-card" data-tool-id="kinship" id="openKinship">
+            <span class="entry-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="2.4"/><circle cx="15.5" cy="8.5" r="2"/><path d="M4.5 18c.4-2.6 2.4-4 4.5-4s4.1 1.4 4.5 4"/><path d="M13.2 18c.3-1.8 1.5-2.9 3-2.9 1.4 0 2.5 1 2.8 2.9"/></svg>
+            </span>
+            <strong>称呼</strong>
+          </button>
+          <button type="button" class="entry-card" data-tool-id="mortgage" id="openMortgage">
+            <span class="entry-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M4 19V9l8-5 8 5v10"/><path d="M9 19v-6h6v6"/></svg>
+            </span>
+            <strong>房贷</strong>
+          </button>
         </div>
           </div>
           <aside class="home-aside" id="homeAside" aria-label="快捷一览">
@@ -359,6 +371,88 @@
                 <strong class="food-detail-title" id="foodDetailTitle">—</strong>
                 <div class="food-detail-body" id="foodDetailBody"></div>
               </aside>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="kinshipView" hidden>
+        <div class="embed-bar window-bar">
+          <button type="button" id="backHomeFromKinship">返回</button>
+        </div>
+        <div class="tool-shell">
+          <header class="tool-hero">
+            <div>
+              <p class="tool-kicker">亲戚称谓</p>
+              <h1>称呼计算</h1>
+              <p class="hint">用「的」连接关系，例如「妈妈的哥哥」。也可点快捷键拼关系链。</p>
+            </div>
+          </header>
+          <div class="tool-layout">
+            <aside class="tool-panel">
+              <label class="food-label" for="kinshipText">关系链</label>
+              <input id="kinshipText" type="text" maxlength="80" placeholder="妈妈的哥哥" autocomplete="off" />
+              <div class="kinship-chips" id="kinshipChips"></div>
+              <div class="kinship-ops">
+                <button type="button" id="kinshipBackspace">退格</button>
+                <button type="button" id="kinshipClear">清空</button>
+              </div>
+              <div class="kinship-options">
+                <label class="kinship-check"><input type="radio" name="kinshipSex" value="1" checked /> 我是男</label>
+                <label class="kinship-check"><input type="radio" name="kinshipSex" value="0" /> 我是女</label>
+                <label class="kinship-check"><input id="kinshipReverse" type="checkbox" /> 对方称呼我</label>
+              </div>
+              <button type="button" class="primary" id="kinshipCalcBtn">计算称呼</button>
+            </aside>
+            <div class="tool-panel tool-result-panel">
+              <p class="food-status" id="kinshipStatus">输入关系后计算</p>
+              <ul class="kinship-answers" id="kinshipAnswers"></ul>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="mortgageView" hidden>
+        <div class="embed-bar window-bar">
+          <button type="button" id="backHomeFromMortgage">返回</button>
+        </div>
+        <div class="tool-shell">
+          <header class="tool-hero">
+            <div>
+              <p class="tool-kicker">还款测算</p>
+              <h1>房贷计算器</h1>
+              <p class="hint">本地等额本息 / 等额本金测算，适合快速估月供与利息。</p>
+            </div>
+          </header>
+          <div class="tool-layout">
+            <form class="tool-panel" id="mortgageForm">
+              <label class="food-label" for="mortgagePrincipal">贷款金额（元）</label>
+              <input id="mortgagePrincipal" type="number" min="10000" step="1000" value="1000000" required />
+              <label class="food-label" for="mortgageYears">贷款年限</label>
+              <input id="mortgageYears" type="number" min="1" max="50" step="1" value="30" required />
+              <label class="food-label" for="mortgageRate">年利率（%）</label>
+              <input id="mortgageRate" type="number" min="0" max="30" step="0.01" value="3.10" required />
+              <label class="food-label" for="mortgageMethod">还款方式</label>
+              <select id="mortgageMethod">
+                <option value="equal_payment">等额本息</option>
+                <option value="equal_principal">等额本金</option>
+              </select>
+              <button type="submit" class="primary" id="mortgageCalcBtn">开始计算</button>
+            </form>
+            <div class="tool-panel tool-result-panel">
+              <p class="food-status" id="mortgageStatus">填写参数后计算</p>
+              <div class="mortgage-summary" id="mortgageSummary" hidden>
+                <div class="mortgage-stat"><em>首月月供</em><strong id="mortgageFirst">—</strong></div>
+                <div class="mortgage-stat"><em>末月月供</em><strong id="mortgageLast">—</strong></div>
+                <div class="mortgage-stat"><em>利息合计</em><strong id="mortgageInterest">—</strong></div>
+                <div class="mortgage-stat"><em>还款总额</em><strong id="mortgageTotal">—</strong></div>
+              </div>
+              <table class="mortgage-table" id="mortgageTable" hidden>
+                <thead>
+                  <tr><th>期</th><th>月供</th><th>本金</th><th>利息</th><th>余额</th></tr>
+                </thead>
+                <tbody id="mortgageTableBody"></tbody>
+              </table>
             </div>
           </div>
         </div>

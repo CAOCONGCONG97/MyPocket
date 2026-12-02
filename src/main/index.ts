@@ -624,6 +624,8 @@ async function bootstrap(): Promise<void> {
     openBackup: () => settingsWindow?.showBackup(),
     openRest: () => settingsWindow?.openRest(),
     openFood: () => settingsWindow?.showFood(),
+    openKinship: () => settingsWindow?.showKinship(),
+    openMortgage: () => settingsWindow?.showMortgage(),
     getExtraAccelerators: () => {
       const accel = haxunAutofill?.hotkeyAccelerator() ?? ''
       return accel ? [{ id: 'haxun-fill', label: '助手填写', accelerator: accel }] : []

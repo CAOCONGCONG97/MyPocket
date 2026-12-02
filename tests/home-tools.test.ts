@@ -23,7 +23,9 @@ describe('home tools prefs', () => {
       'openDevbox',
       'openBackup',
       'openRestSettings',
-      'openFood'
+      'openFood',
+      'openKinship',
+      'openMortgage'
     ])
   })
 

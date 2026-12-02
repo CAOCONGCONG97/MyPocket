@@ -286,6 +286,16 @@ const api = {
     ipcRenderer.on('settings:show-food', listener)
     return () => ipcRenderer.removeListener('settings:show-food', listener)
   },
+  onShowKinship: (handler: () => void): (() => void) => {
+    const listener = (): void => handler()
+    ipcRenderer.on('settings:show-kinship', listener)
+    return () => ipcRenderer.removeListener('settings:show-kinship', listener)
+  },
+  onShowMortgage: (handler: () => void): (() => void) => {
+    const listener = (): void => handler()
+    ipcRenderer.on('settings:show-mortgage', listener)
+    return () => ipcRenderer.removeListener('settings:show-mortgage', listener)
+  },
   homeHotkeysGet: (): Promise<{
     hotkeys: Record<string, string>
     labels: Record<string, string>

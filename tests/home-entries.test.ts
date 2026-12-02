@@ -19,7 +19,9 @@ describe('pocket home entries', () => {
       'openDevbox',
       'openBackup',
       'openRestSettings',
-      'openFood'
+      'openFood',
+      'openKinship',
+      'openMortgage'
     ])
     for (const id of cards) {
       expect(script).toContain(`getElementById('${id}')`)
@@ -97,5 +99,12 @@ describe('pocket home entries', () => {
     expect(css).toContain('.food-segment')
     expect(css).toContain('.home-aside-history-list')
     expect(css).toContain('max-height: min(78vh, 720px)')
+    expect(css).toContain('scrollbar-width: none')
+    expect(html).toContain('id="kinshipView"')
+    expect(html).toContain('id="mortgageView"')
+    expect(html).toContain('称呼计算')
+    expect(html).toContain('房贷计算器')
+    expect(script).toContain('calculateKinship')
+    expect(script).toContain('calculateMortgage')
   })
 })
