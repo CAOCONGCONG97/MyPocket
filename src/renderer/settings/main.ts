@@ -23,6 +23,13 @@ import {
   type CountdownItem,
   type CountdownKind
 } from '../../shared/home-widgets'
+import {
+  HOT_SOURCE_DEFS,
+  type HomeFeedPrefs,
+  type HotSourceId,
+  type HotSourcePref,
+  type WeatherSnapshot
+} from '../../shared/home-feed'
 const form = document.getElementById('form') as HTMLFormElement
 const modeFixed = document.getElementById('modeFixed') as HTMLInputElement
 const modeCumulative = document.getElementById('modeCumulative') as HTMLInputElement
@@ -264,9 +271,25 @@ const calendarDetailToday = document.getElementById('calendarDetailToday') as HT
 const calendarDetailTitle = document.getElementById('calendarDetailTitle') as HTMLElement
 const calendarDetailGrid = document.getElementById('calendarDetailGrid') as HTMLElement
 const calendarDetailSelected = document.getElementById('calendarDetailSelected') as HTMLElement
+const weatherCard = document.getElementById('weatherCard') as HTMLButtonElement
+const weatherCityEl = document.getElementById('weatherCity') as HTMLElement
+const weatherTempEl = document.getElementById('weatherTemp') as HTMLElement
+const weatherTextEl = document.getElementById('weatherText') as HTMLElement
+const weatherRangeEl = document.getElementById('weatherRange') as HTMLElement
+const weatherDaysEl = document.getElementById('weatherDays') as HTMLElement
+const weatherErrorEl = document.getElementById('weatherError') as HTMLElement
+const weatherCityDialog = document.getElementById('weatherCityDialog') as HTMLDialogElement
+const weatherCityInput = document.getElementById('weatherCityInput') as HTMLInputElement
+const weatherCityError = document.getElementById('weatherCityError') as HTMLElement
+const hotTabsEl = document.getElementById('hotTabs') as HTMLElement
+const hotListEl = document.getElementById('hotList') as HTMLElement
+const hotManageDialog = document.getElementById('hotManageDialog') as HTMLDialogElement
+const hotManageList = document.getElementById('hotManageList') as HTMLElement
 
 let countdowns: CountdownItem[] = []
 let calendarCursor = new Date()
+let feedPrefs: HomeFeedPrefs | null = null
+let draftHotSources: HotSourcePref[] = []
 let selectedDateKey = ''
 
 function currentCountdownKind(): CountdownKind {
@@ -518,6 +541,192 @@ async function loadHomeWidgets(): Promise<void> {
   const state = await window.pocket.homeWidgetsGet()
   countdowns = state.countdowns
   renderHomeClock()
+  await requestFitHomeWindow()
+}
+
+function renderWeather(data: WeatherSnapshot): void {
+  weatherErrorEl.hidden = true
+  weatherCityEl.textContent = data.city
+  weatherTempEl.textContent = `${Math.round(data.temp)}°`
+  weatherTextEl.textContent = data.text
+  weatherRangeEl.textContent = `今 ${Math.round(data.high)}° / ${Math.round(data.low)}°`
+  weatherDaysEl.innerHTML = ''
+  for (const day of data.days.slice(0, 5)) {
+    const cell = document.createElement('div')
+    cell.className = 'home-weather-day'
+    const label = document.createElement('span')
+    label.textContent = day.weekday || day.date.slice(5)
+    const text = document.createElement('span')
+    text.textContent = day.text
+    const range = document.createElement('strong')
+    range.textContent = `${Math.round(day.high)}/${Math.round(day.low)}`
+    cell.append(label, text, range)
+    weatherDaysEl.appendChild(cell)
+  }
+}
+
+function showWeatherError(message: string): void {
+  weatherErrorEl.hidden = false
+  weatherErrorEl.textContent = message
+  weatherTempEl.textContent = '--°'
+  weatherTextEl.textContent = '暂不可用'
+  weatherRangeEl.textContent = '今 --° / --°'
+  weatherDaysEl.innerHTML = ''
+}
+
+async function loadWeather(): Promise<void> {
+  weatherTextEl.textContent = '加载中…'
+  weatherErrorEl.hidden = true
+  try {
+    const result = await window.pocket.homeFeedWeather()
+    if (!result.ok) {
+      showWeatherError(result.message)
+      return
+    }
+    renderWeather(result.data)
+  } catch (error) {
+    showWeatherError(error instanceof Error ? error.message : '天气加载失败')
+  }
+}
+
+function sourceLabel(id: string): string {
+  return HOT_SOURCE_DEFS.find((item) => item.id === id)?.label ?? id
+}
+
+function renderHotTabs(): void {
+  if (!feedPrefs) {
+    return
+  }
+  hotTabsEl.innerHTML = ''
+  const enabled = feedPrefs.hotSources.filter((item) => item.enabled)
+  for (const item of enabled) {
+    const btn = document.createElement('button')
+    btn.type = 'button'
+    btn.className = `home-hot-tab${item.id === feedPrefs.activeHotSource ? ' is-active' : ''}`
+    btn.textContent = sourceLabel(item.id)
+    btn.addEventListener('click', () => {
+      void switchHotSource(item.id)
+    })
+    hotTabsEl.appendChild(btn)
+  }
+}
+
+function renderHotList(
+  result:
+    | { ok: true; items: Array<{ rank: number; title: string; url: string; heat?: string }> }
+    | { ok: false; message: string }
+): void {
+  hotListEl.innerHTML = ''
+  if (!result.ok) {
+    const empty = document.createElement('p')
+    empty.className = 'home-hot-empty'
+    empty.textContent = result.message
+    hotListEl.appendChild(empty)
+    return
+  }
+  if (result.items.length === 0) {
+    const empty = document.createElement('p')
+    empty.className = 'home-hot-empty'
+    empty.textContent = '暂无热搜'
+    hotListEl.appendChild(empty)
+    return
+  }
+  for (const item of result.items) {
+    const row = document.createElement('button')
+    row.type = 'button'
+    row.className = 'home-hot-item'
+    const rank = document.createElement('span')
+    rank.className = 'home-hot-rank'
+    rank.textContent = String(item.rank)
+    const title = document.createElement('span')
+    title.className = 'home-hot-title'
+    title.textContent = item.title
+    row.append(rank, title)
+    if (item.heat) {
+      const heat = document.createElement('span')
+      heat.className = 'home-hot-heat'
+      heat.textContent = item.heat
+      row.appendChild(heat)
+    }
+    row.addEventListener('click', () => {
+      void window.pocket.homeFeedOpenLink(item.url)
+    })
+    hotListEl.appendChild(row)
+  }
+}
+
+async function loadHotList(source?: string): Promise<void> {
+  hotListEl.innerHTML = ''
+  const loading = document.createElement('p')
+  loading.className = 'home-hot-empty'
+  loading.textContent = '正在加载热搜…'
+  hotListEl.appendChild(loading)
+  try {
+    const result = await window.pocket.homeFeedHotList(source)
+    renderHotList(result)
+  } catch (error) {
+    renderHotList({
+      ok: false,
+      message: error instanceof Error ? error.message : '热搜加载失败'
+    })
+  }
+}
+
+async function switchHotSource(id: HotSourceId): Promise<void> {
+  if (!feedPrefs) {
+    return
+  }
+  feedPrefs = await window.pocket.homeFeedSaveHotPrefs({ activeHotSource: id })
+  renderHotTabs()
+  await loadHotList(id)
+}
+
+function renderHotManageList(): void {
+  hotManageList.innerHTML = ''
+  draftHotSources.forEach((item, index) => {
+    const row = document.createElement('div')
+    row.className = 'hot-manage-row'
+    const label = document.createElement('label')
+    const check = document.createElement('input')
+    check.type = 'checkbox'
+    check.checked = item.enabled
+    check.addEventListener('change', () => {
+      draftHotSources[index] = { ...item, enabled: check.checked }
+    })
+    label.append(check, document.createTextNode(sourceLabel(item.id)))
+    const up = document.createElement('button')
+    up.type = 'button'
+    up.textContent = '上'
+    up.disabled = index === 0
+    up.addEventListener('click', () => {
+      if (index === 0) {
+        return
+      }
+      ;[draftHotSources[index - 1], draftHotSources[index]] = [draftHotSources[index]!, draftHotSources[index - 1]!]
+      renderHotManageList()
+    })
+    const down = document.createElement('button')
+    down.type = 'button'
+    down.textContent = '下'
+    down.disabled = index === draftHotSources.length - 1
+    down.addEventListener('click', () => {
+      if (index >= draftHotSources.length - 1) {
+        return
+      }
+      ;[draftHotSources[index], draftHotSources[index + 1]] = [draftHotSources[index + 1]!, draftHotSources[index]!]
+      renderHotManageList()
+    })
+    row.append(label, up, down)
+    hotManageList.appendChild(row)
+  })
+}
+
+async function loadHomeFeed(): Promise<void> {
+  const prefs = await window.pocket.homeFeedGetPrefs()
+  feedPrefs = prefs as HomeFeedPrefs
+  weatherCityEl.textContent = feedPrefs.weatherCity
+  renderHotTabs()
+  await Promise.all([loadWeather(), loadHotList(feedPrefs.activeHotSource)])
   await requestFitHomeWindow()
 }
 
@@ -833,6 +1042,79 @@ document.getElementById('calendarCard')?.addEventListener('click', () => {
   showCalendar()
 })
 
+weatherCard.addEventListener('click', () => {
+  weatherCityError.hidden = true
+  weatherCityInput.value = feedPrefs?.weatherCity ?? ''
+  weatherCityDialog.showModal()
+  weatherCityInput.focus()
+  weatherCityInput.select()
+})
+
+document.getElementById('weatherCityCancel')?.addEventListener('click', () => {
+  weatherCityDialog.close()
+})
+
+document.getElementById('weatherCityForm')?.addEventListener('submit', (event) => {
+  event.preventDefault()
+  void (async () => {
+    weatherCityError.hidden = true
+    const city = weatherCityInput.value.trim()
+    if (!city) {
+      weatherCityError.hidden = false
+      weatherCityError.textContent = '请输入城市名'
+      return
+    }
+    try {
+      const result = await window.pocket.homeFeedSetWeatherCity(city)
+      feedPrefs = result.prefs
+      if (!result.weather.ok) {
+        weatherCityError.hidden = false
+        weatherCityError.textContent = result.weather.message
+        showWeatherError(result.weather.message)
+        return
+      }
+      renderWeather(result.weather.data)
+      weatherCityDialog.close()
+      await requestFitHomeWindow()
+    } catch (error) {
+      weatherCityError.hidden = false
+      weatherCityError.textContent = error instanceof Error ? error.message : '切换失败'
+    }
+  })()
+})
+
+document.getElementById('hotManageBtn')?.addEventListener('click', () => {
+  draftHotSources = (feedPrefs?.hotSources ?? []).map((item) => ({ ...item }))
+  renderHotManageList()
+  hotManageDialog.showModal()
+})
+
+document.getElementById('hotManageCancel')?.addEventListener('click', () => {
+  hotManageDialog.close()
+})
+
+document.getElementById('hotManageSave')?.addEventListener('click', () => {
+  void (async () => {
+    if (!draftHotSources.some((item) => item.enabled)) {
+      window.alert('请至少勾选一个热搜源')
+      return
+    }
+    const activeStillEnabled = draftHotSources.some(
+      (item) => item.enabled && item.id === feedPrefs?.activeHotSource
+    )
+    feedPrefs = await window.pocket.homeFeedSaveHotPrefs({
+      hotSources: draftHotSources,
+      activeHotSource: activeStillEnabled
+        ? feedPrefs?.activeHotSource
+        : draftHotSources.find((item) => item.enabled)?.id
+    })
+    hotManageDialog.close()
+    renderHotTabs()
+    await loadHotList(feedPrefs.activeHotSource)
+    await requestFitHomeWindow()
+  })()
+})
+
 document.getElementById('backHomeFromCalendar')?.addEventListener('click', () => {
   showHome()
 })
@@ -850,6 +1132,7 @@ document.getElementById('calendarNextMonth')?.addEventListener('click', () => {
 void load()
 void loadCloud()
 void loadHomeWidgets()
+void loadHomeFeed()
 void refreshHome()
 window.setInterval(() => {
   renderHomeClock()

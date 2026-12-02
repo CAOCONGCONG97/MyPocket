@@ -29,6 +29,11 @@ import {
 import { migrateFromLegacyInstall, prepareLegacyProfile } from './legacy-migrate'
 import { HaxunAutofillController } from './haxun/controller'
 import { HomeWidgetsStore } from './home-widgets-store'
+import { HomeFeedStore } from './home-feed-store'
+import { fetchWeatherByCity } from './weather-service'
+import { fetchHotList } from './hot-search-service'
+import { openExternalLink } from './navigation-guard'
+import type { HotSourceId, HotSourcePref } from '../shared/home-feed'
 
 let engineHost: EngineHost | null = null
 let shutdownScheduler: ShutdownScheduler | null = null
@@ -45,6 +50,7 @@ let clipboardHistory: ClipboardHistoryController | null = null
 let devbox: DevboxController | null = null
 let cloudConfig: CloudConfigStore | null = null
 let homeWidgets: HomeWidgetsStore | null = null
+let homeFeed: HomeFeedStore | null = null
 let tray: AppTrayController | null = null
 let haxunAutofill: HaxunAutofillController | null = null
 let quitting = false
@@ -111,6 +117,42 @@ function registerIpc(): void {
     }
     return homeWidgets.saveCountdown(input)
   })
+
+  ipcMain.handle('homeFeed:getPrefs', () => homeFeed?.get() ?? null)
+  ipcMain.handle('homeFeed:setWeatherCity', async (_event, city: string) => {
+    if (!homeFeed) {
+      throw new Error('首页订阅尚未初始化')
+    }
+    const prefs = homeFeed.setWeatherCity(city)
+    const weather = await fetchWeatherByCity(prefs.weatherCity)
+    return { prefs, weather }
+  })
+  ipcMain.handle('homeFeed:weather', async () => {
+    const city = homeFeed?.get().weatherCity ?? '北京'
+    return fetchWeatherByCity(city)
+  })
+  ipcMain.handle(
+    'homeFeed:saveHotPrefs',
+    (_event, input: { hotSources?: HotSourcePref[]; activeHotSource?: HotSourceId | string }) => {
+      if (!homeFeed) {
+        throw new Error('首页订阅尚未初始化')
+      }
+      return homeFeed.saveHotPrefs(input)
+    }
+  )
+  ipcMain.handle('homeFeed:hotList', async (_event, source?: HotSourceId | string) => {
+    if (!homeFeed) {
+      throw new Error('首页订阅尚未初始化')
+    }
+    const prefs = homeFeed.get()
+    const id = (String(source ?? prefs.activeHotSource) || prefs.activeHotSource) as HotSourceId
+    const enabled = prefs.hotSources.some((item) => item.id === id && item.enabled)
+    if (!enabled) {
+      return { ok: false as const, source: id, message: '该热搜源未启用，请先在订阅里勾选' }
+    }
+    return fetchHotList(id)
+  })
+  ipcMain.handle('homeFeed:openLink', (_event, href: unknown) => openExternalLink(href))
 
   ipcMain.handle('pocket:summary', () => ({
     restLabel: loadSettings().restEnabled === false ? '休息提醒已关闭' : restHomeLabel(engineHost?.getSnapshot() ?? null),
@@ -544,6 +586,7 @@ async function bootstrap(): Promise<void> {
   migrateFromLegacyInstall()
   cloudConfig = new CloudConfigStore()
   homeWidgets = new HomeWidgetsStore()
+  homeFeed = new HomeFeedStore()
   registerIpc()
 
   // 认证器 IPC 尽早挂上，首次设密引导阶段也可从托盘外调用（托盘在 startRuntime 后才有）

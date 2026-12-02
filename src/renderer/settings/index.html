@@ -49,6 +49,35 @@
             <span class="home-widget-hint">点按打开万年历</span>
           </button>
         </div>
+        <button type="button" class="home-weather" id="weatherCard">
+          <div class="home-weather-now">
+            <div class="home-weather-city-row">
+              <strong class="home-weather-city" id="weatherCity">天气</strong>
+              <span class="home-weather-hint">点按换城市</span>
+            </div>
+            <div class="home-weather-main">
+              <strong class="home-weather-temp" id="weatherTemp">--°</strong>
+              <div class="home-weather-side">
+                <span id="weatherText">加载中…</span>
+                <span id="weatherRange">今 --° / --°</span>
+              </div>
+            </div>
+          </div>
+          <div class="home-weather-days" id="weatherDays"></div>
+          <p class="home-weather-error" id="weatherError" hidden></p>
+        </button>
+        <section class="home-hot" id="hotSection">
+          <div class="home-hot-head">
+            <strong>热搜</strong>
+            <div class="home-hot-actions">
+              <button type="button" class="home-hot-manage" id="hotManageBtn">订阅</button>
+            </div>
+          </div>
+          <div class="home-hot-tabs" id="hotTabs"></div>
+          <div class="home-hot-list" id="hotList">
+            <p class="home-hot-empty" id="hotEmpty">正在加载热搜…</p>
+          </div>
+        </section>
         <p class="home-section-label">工具</p>
         <div class="home-grid">
           <button type="button" class="entry-card" id="openAuthenticator">
@@ -138,6 +167,34 @@
               <button type="button" id="countdownCancel">完成</button>
             </div>
           </form>
+        </div>
+      </dialog>
+
+      <dialog id="weatherCityDialog">
+        <form method="dialog" class="countdown-form" id="weatherCityForm">
+          <h2>切换城市</h2>
+          <p class="hint">输入城市名，例如北京、上海、杭州。</p>
+          <label class="field">
+            <span class="label-text">城市</span>
+            <input id="weatherCityInput" type="text" maxlength="40" placeholder="北京" autocomplete="off" />
+          </label>
+          <p class="ok" id="weatherCityError" hidden></p>
+          <div class="cloud-actions">
+            <button type="submit" class="primary" id="weatherCitySave">确定</button>
+            <button type="button" id="weatherCityCancel">取消</button>
+          </div>
+        </form>
+      </dialog>
+
+      <dialog id="hotManageDialog">
+        <div class="countdown-form">
+          <h2>热搜订阅</h2>
+          <p class="hint">勾选要显示的源，可用上下调整顺序。至少保留一个。</p>
+          <div id="hotManageList" class="hot-manage-list"></div>
+          <div class="cloud-actions">
+            <button type="button" class="primary" id="hotManageSave">保存</button>
+            <button type="button" id="hotManageCancel">取消</button>
+          </div>
         </div>
       </dialog>
 

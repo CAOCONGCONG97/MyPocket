@@ -283,6 +283,242 @@ button.home-widget:hover {
   font-weight: 700;
 }
 
+.home-weather {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  margin: 8px 0 0;
+  padding: 12px;
+  text-align: left;
+  color: inherit;
+  background: linear-gradient(165deg, #e8eef4 0%, #f7fafc 55%, #eef3f7 100%);
+  border: 1px solid #c5d0db;
+  border-radius: 12px;
+  box-shadow: var(--shadow);
+  box-sizing: border-box;
+}
+
+.home-weather:hover {
+  border-color: #9eb0c2;
+}
+
+.home-weather-city-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.home-weather-city {
+  font-size: 14px;
+  font-weight: 700;
+  color: #2a3f52;
+}
+
+.home-weather-hint {
+  font-size: 11px;
+  color: #7a8b9c;
+}
+
+.home-weather-main {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.home-weather-temp {
+  font-size: 36px;
+  font-weight: 700;
+  line-height: 1;
+  color: #243140;
+  font-variant-numeric: tabular-nums;
+}
+
+.home-weather-side {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 13px;
+  color: #3e5c76;
+}
+
+.home-weather-days {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.home-weather-day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 2px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid #d7e0e8;
+  font-size: 11px;
+  color: #4a6073;
+}
+
+.home-weather-day strong {
+  font-size: 12px;
+  color: #243140;
+  font-variant-numeric: tabular-nums;
+}
+
+.home-weather-error {
+  margin: 0;
+  font-size: 12px;
+  color: #8a4b4b;
+}
+
+.home-hot {
+  margin-top: 8px;
+  padding: 10px 10px 8px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--card);
+  box-shadow: var(--shadow);
+}
+
+.home-hot-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.home-hot-head strong {
+  font-size: 13px;
+  color: #2a3f52;
+}
+
+.home-hot-manage {
+  margin: 0;
+  padding: 3px 8px;
+  font-size: 11px;
+  color: #3e5c76;
+  background: #eef3f7;
+  border: 1px solid #d0dae4;
+  border-radius: 999px;
+}
+
+.home-hot-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.home-hot-tab {
+  margin: 0;
+  padding: 4px 10px;
+  font-size: 12px;
+  color: #3e5c76;
+  background: #f4f7fa;
+  border: 1px solid #d5dee8;
+  border-radius: 999px;
+}
+
+.home-hot-tab.is-active {
+  color: #fff;
+  background: #3e5c76;
+  border-color: #3e5c76;
+}
+
+.home-hot-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 120px;
+}
+
+.home-hot-item {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 6px 4px;
+  text-align: left;
+  color: inherit;
+  background: transparent;
+  border: none;
+  border-radius: 8px;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.home-hot-item:hover {
+  background: #f4f7fa;
+}
+
+.home-hot-rank {
+  font-size: 12px;
+  font-weight: 700;
+  color: #8a98a8;
+  font-variant-numeric: tabular-nums;
+}
+
+.home-hot-item:nth-child(-n + 3) .home-hot-rank {
+  color: #3e5c76;
+}
+
+.home-hot-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  color: #243140;
+}
+
+.home-hot-heat {
+  font-size: 11px;
+  color: #8a98a8;
+  font-variant-numeric: tabular-nums;
+}
+
+.home-hot-empty {
+  margin: 18px 4px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.hot-manage-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0 0 12px;
+}
+
+.hot-manage-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  gap: 8px;
+  align-items: center;
+  padding: 8px 10px;
+  border: 1px solid #e6edf3;
+  border-radius: 10px;
+  background: #f8fafc;
+}
+
+.hot-manage-row label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: #243140;
+}
+
+.hot-manage-row button {
+  margin: 0;
+  padding: 2px 8px;
+  font-size: 12px;
+}
+
 .home-section-label {
   margin: 8px 2px 5px;
   font-size: 12px;

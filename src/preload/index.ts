@@ -318,6 +318,72 @@ const api = {
       targetIso?: string
     }>
   }> => ipcRenderer.invoke('homeWidgets:saveCountdown', input),
+  homeFeedGetPrefs: (): Promise<{
+    weatherCity: string
+    hotSources: Array<{ id: string; enabled: boolean }>
+    activeHotSource: string
+  }> => ipcRenderer.invoke('homeFeed:getPrefs'),
+  homeFeedWeather: (): Promise<
+    | {
+        ok: true
+        data: {
+          city: string
+          query: string
+          temp: number
+          text: string
+          high: number
+          low: number
+          days: Array<{ date: string; weekday: string; text: string; high: number; low: number }>
+          updatedAt: number
+        }
+      }
+    | { ok: false; message: string }
+  > => ipcRenderer.invoke('homeFeed:weather'),
+  homeFeedSetWeatherCity: (
+    city: string
+  ): Promise<{
+    prefs: {
+      weatherCity: string
+      hotSources: Array<{ id: string; enabled: boolean }>
+      activeHotSource: string
+    }
+    weather:
+      | {
+          ok: true
+          data: {
+            city: string
+            query: string
+            temp: number
+            text: string
+            high: number
+            low: number
+            days: Array<{ date: string; weekday: string; text: string; high: number; low: number }>
+            updatedAt: number
+          }
+        }
+      | { ok: false; message: string }
+  }> => ipcRenderer.invoke('homeFeed:setWeatherCity', city),
+  homeFeedSaveHotPrefs: (input: {
+    hotSources?: Array<{ id: string; enabled: boolean }>
+    activeHotSource?: string
+  }): Promise<{
+    weatherCity: string
+    hotSources: Array<{ id: string; enabled: boolean }>
+    activeHotSource: string
+  }> => ipcRenderer.invoke('homeFeed:saveHotPrefs', input),
+  homeFeedHotList: (
+    source?: string
+  ): Promise<
+    | {
+        ok: true
+        source: string
+        items: Array<{ rank: number; title: string; url: string; heat?: string }>
+        updatedAt: number
+      }
+    | { ok: false; source: string; message: string }
+  > => ipcRenderer.invoke('homeFeed:hotList', source),
+  homeFeedOpenLink: (href: string): Promise<{ ok: boolean; message?: string }> =>
+    ipcRenderer.invoke('homeFeed:openLink', href),
   cloudGet: (): Promise<{ serverUrl: string; hasToken: boolean; hasBackupPassword: boolean }> =>
     ipcRenderer.invoke('cloud:get'),
   cloudSave: (input: {
