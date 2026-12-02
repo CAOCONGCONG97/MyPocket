@@ -1,10 +1,18 @@
 /** 首页时钟、倒计时、月历用的纯函数。农历用精简对照表，覆盖常见年份。 */
 
+/** 下班：每日时刻；纪念日：已过天数；倒计时：目标时刻剩余 */
+export type CountdownKind = 'offwork' | 'anniversary' | 'countdown'
+
 export type CountdownItem = {
   id: string
+  kind: CountdownKind
   title: string
-  /** 本地时间，如 2026-12-01T18:00 */
-  targetIso: string
+  /** 下班：每日 HH:mm */
+  dailyTime?: string
+  /** 纪念日：YYYY-MM-DD */
+  anniversaryDate?: string
+  /** 倒计时：本地时间，如 2026-12-01T18:00 */
+  targetIso?: string
 }
 
 /** @deprecated 兼容旧版单条字段，读写时会迁成 countdowns */
@@ -14,9 +22,22 @@ export type HomeWidgetsState = {
   countdowns: CountdownItem[]
 }
 
+export type CountdownDisplay = {
+  title: string
+  value: string
+  meta: string
+}
+
 export const HOME_WIDGETS_FILE = 'home-widgets.json'
 export const DEFAULT_COUNTDOWN_TITLE = '距离下班还有'
+export const DEFAULT_OFFWORK_TIME = '18:00'
 export const MAX_COUNTDOWNS = 8
+
+export const COUNTDOWN_KIND_LABEL: Record<CountdownKind, string> = {
+  offwork: '下班倒计时',
+  anniversary: '纪念日',
+  countdown: '倒计时'
+}
 
 export function createCountdownId(): string {
   return `cd-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`
@@ -184,6 +205,43 @@ export function formatClockDate(now = new Date()): string {
   return lunar ? `${base} · ${lunar.label}` : base
 }
 
+export function parseDailyTime(value: string): { hour: number; minute: number } | null {
+  const match = /^(\d{1,2}):(\d{2})$/.exec(String(value ?? '').trim())
+  if (!match) {
+    return null
+  }
+  const hour = Number(match[1])
+  const minute = Number(match[2])
+  if (hour < 0 || hour > 23 || minute < 0 || minute > 59) {
+    return null
+  }
+  return { hour, minute }
+}
+
+export function normalizeDailyTime(value: string, fallback = DEFAULT_OFFWORK_TIME): string {
+  const parsed = parseDailyTime(value) ?? parseDailyTime(fallback) ?? { hour: 18, minute: 0 }
+  return `${String(parsed.hour).padStart(2, '0')}:${String(parsed.minute).padStart(2, '0')}`
+}
+
+export function normalizeAnniversaryDate(value: string): string | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value ?? '').trim())
+  if (!match) {
+    return null
+  }
+  const year = Number(match[1])
+  const month = Number(match[2])
+  const day = Number(match[3])
+  const date = new Date(year, month - 1, day)
+  if (
+    date.getFullYear() !== year ||
+    date.getMonth() !== month - 1 ||
+    date.getDate() !== day
+  ) {
+    return null
+  }
+  return `${match[1]}-${match[2]}-${match[3]}`
+}
+
 export function defaultCountdownTarget(now = new Date()): string {
   const target = new Date(now)
   target.setHours(18, 0, 0, 0)
@@ -193,29 +251,87 @@ export function defaultCountdownTarget(now = new Date()): string {
   return toLocalInputValue(target)
 }
 
-export function defaultHomeWidgets(now = new Date()): HomeWidgetsState {
+export function defaultHomeWidgets(_now = new Date()): HomeWidgetsState {
   return {
     countdowns: [
       {
         id: 'default-offwork',
+        kind: 'offwork',
         title: DEFAULT_COUNTDOWN_TITLE,
-        targetIso: defaultCountdownTarget(now)
+        dailyTime: DEFAULT_OFFWORK_TIME
       }
     ]
   }
+}
+
+function inferKind(raw: Record<string, unknown>, title: string): CountdownKind {
+  const kind = String(raw.kind ?? '').trim()
+  if (kind === 'offwork' || kind === 'anniversary' || kind === 'countdown') {
+    return kind
+  }
+  if (raw.dailyTime || /下班/.test(title)) {
+    return 'offwork'
+  }
+  if (raw.anniversaryDate) {
+    return 'anniversary'
+  }
+  return 'countdown'
 }
 
 function normalizeOneCountdown(raw: unknown, fallbackId: string): CountdownItem | null {
   if (!raw || typeof raw !== 'object') {
     return null
   }
-  const title = String((raw as { title?: unknown }).title ?? '').trim() || DEFAULT_COUNTDOWN_TITLE
-  const targetIso = String((raw as { targetIso?: unknown }).targetIso ?? '').trim()
+  const record = raw as Record<string, unknown>
+  const title = String(record.title ?? '').trim() || DEFAULT_COUNTDOWN_TITLE
+  const id = String(record.id ?? '').trim() || fallbackId
+  const kind = inferKind(record, title)
+  const slicedTitle = title.slice(0, 40)
+
+  if (kind === 'offwork') {
+    const fromDaily = typeof record.dailyTime === 'string' ? record.dailyTime : ''
+    const fromTarget = String(record.targetIso ?? '').trim()
+    let dailyTime = fromDaily
+    if (!parseDailyTime(dailyTime) && fromTarget) {
+      const at = Date.parse(fromTarget)
+      if (Number.isFinite(at)) {
+        const date = new Date(at)
+        dailyTime = `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`
+      }
+    }
+    return {
+      id,
+      kind: 'offwork',
+      title: slicedTitle || DEFAULT_COUNTDOWN_TITLE,
+      dailyTime: normalizeDailyTime(dailyTime)
+    }
+  }
+
+  if (kind === 'anniversary') {
+    const anniversaryDate =
+      normalizeAnniversaryDate(String(record.anniversaryDate ?? '')) ||
+      normalizeAnniversaryDate(String(record.targetIso ?? '').slice(0, 10))
+    if (!anniversaryDate) {
+      return null
+    }
+    return {
+      id,
+      kind: 'anniversary',
+      title: slicedTitle || '纪念日',
+      anniversaryDate
+    }
+  }
+
+  const targetIso = String(record.targetIso ?? '').trim()
   if (!Number.isFinite(Date.parse(targetIso))) {
     return null
   }
-  const id = String((raw as { id?: unknown }).id ?? '').trim() || fallbackId
-  return { id, title: title.slice(0, 40), targetIso }
+  return {
+    id,
+    kind: 'countdown',
+    title: slicedTitle || '倒计时',
+    targetIso
+  }
 }
 
 export function normalizeHomeWidgets(raw: unknown, now = new Date()): HomeWidgetsState {
@@ -245,37 +361,29 @@ export function normalizeHomeWidgets(raw: unknown, now = new Date()): HomeWidget
   return { countdowns: list.slice(0, MAX_COUNTDOWNS) }
 }
 
-/** 首页卡片优先展示最近的未来事件；若都已过期则展示第一条。 */
-export function pickPrimaryCountdown(items: CountdownItem[], now = new Date()): CountdownItem | null {
-  if (items.length === 0) {
-    return null
-  }
-  const upcoming = items
-    .map((item) => ({ item, at: Date.parse(item.targetIso) }))
-    .filter((entry) => Number.isFinite(entry.at) && entry.at > now.getTime())
-    .sort((a, b) => a.at - b.at)
-  return upcoming[0]?.item ?? items[0] ?? null
+export function startOfLocalDay(date: Date): Date {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate())
 }
 
-export function toLocalInputValue(date: Date): string {
-  const y = date.getFullYear()
-  const m = String(date.getMonth() + 1).padStart(2, '0')
-  const d = String(date.getDate()).padStart(2, '0')
-  const hh = String(date.getHours()).padStart(2, '0')
-  const mm = String(date.getMinutes()).padStart(2, '0')
-  return `${y}-${m}-${d}T${hh}:${mm}`
+/** 今日该下班时刻；若已过则落到次日同一时刻。 */
+export function nextOffworkAt(dailyTime: string, now = new Date()): { todayAt: Date; nextAt: Date; passedToday: boolean } {
+  const parsed = parseDailyTime(normalizeDailyTime(dailyTime))!
+  const todayAt = new Date(now)
+  todayAt.setSeconds(0, 0)
+  todayAt.setHours(parsed.hour, parsed.minute, 0, 0)
+  const passedToday = now.getTime() >= todayAt.getTime()
+  const nextAt = new Date(todayAt)
+  if (passedToday) {
+    nextAt.setDate(nextAt.getDate() + 1)
+  }
+  return { todayAt, nextAt, passedToday }
 }
 
-export function formatCountdownRemaining(targetIso: string, now = new Date()): string {
-  const target = Date.parse(targetIso)
-  if (!Number.isFinite(target)) {
-    return '未设置'
-  }
-  const diff = target - now.getTime()
-  if (diff <= 0) {
+export function formatDurationParts(diffMs: number): string {
+  if (diffMs <= 0) {
     return '已到点'
   }
-  const totalSec = Math.floor(diff / 1000)
+  const totalSec = Math.floor(diffMs / 1000)
   const days = Math.floor(totalSec / 86400)
   const hours = Math.floor((totalSec % 86400) / 3600)
   const minutes = Math.floor((totalSec % 3600) / 60)
@@ -287,6 +395,122 @@ export function formatCountdownRemaining(targetIso: string, now = new Date()): s
     return `${hours}小时 ${minutes}分 ${seconds}秒`
   }
   return `${minutes}分 ${seconds}秒`
+}
+
+/** 纪念日：已经过了多少整天（当天为 0）。 */
+export function anniversaryElapsedDays(anniversaryDate: string, now = new Date()): number | null {
+  const normalized = normalizeAnniversaryDate(anniversaryDate)
+  if (!normalized) {
+    return null
+  }
+  const [y, m, d] = normalized.split('-').map(Number)
+  const start = startOfLocalDay(new Date(y!, m! - 1, d!))
+  const today = startOfLocalDay(now)
+  return Math.floor((today.getTime() - start.getTime()) / 86400000)
+}
+
+export function formatCountdownItem(item: CountdownItem, now = new Date()): CountdownDisplay {
+  if (item.kind === 'offwork') {
+    const dailyTime = normalizeDailyTime(item.dailyTime ?? DEFAULT_OFFWORK_TIME)
+    const { nextAt, passedToday } = nextOffworkAt(dailyTime, now)
+    if (passedToday) {
+      return {
+        title: item.title || DEFAULT_COUNTDOWN_TITLE,
+        value: '已下班',
+        meta: `次日 ${dailyTime} · ${formatDurationParts(nextAt.getTime() - now.getTime())}`
+      }
+    }
+    return {
+      title: item.title || DEFAULT_COUNTDOWN_TITLE,
+      value: formatDurationParts(nextAt.getTime() - now.getTime()),
+      meta: `每日 ${dailyTime}`
+    }
+  }
+
+  if (item.kind === 'anniversary') {
+    const days = anniversaryElapsedDays(item.anniversaryDate ?? '', now)
+    if (days === null) {
+      return { title: item.title || '纪念日', value: '未设置', meta: COUNTDOWN_KIND_LABEL.anniversary }
+    }
+    if (days < 0) {
+      return {
+        title: item.title || '纪念日',
+        value: `还有 ${-days} 天`,
+        meta: item.anniversaryDate ?? ''
+      }
+    }
+    return {
+      title: item.title || '纪念日',
+      value: `已经 ${days} 天`,
+      meta: item.anniversaryDate ?? COUNTDOWN_KIND_LABEL.anniversary
+    }
+  }
+
+  const targetIso = item.targetIso ?? ''
+  const target = Date.parse(targetIso)
+  if (!Number.isFinite(target)) {
+    return { title: item.title || '倒计时', value: '未设置', meta: COUNTDOWN_KIND_LABEL.countdown }
+  }
+  return {
+    title: item.title || '倒计时',
+    value: formatDurationParts(target - now.getTime()),
+    meta: targetIso.replace('T', ' ')
+  }
+}
+
+/** @deprecated 保留给旧测试；新逻辑请用 formatCountdownItem */
+export function formatCountdownRemaining(targetIso: string, now = new Date()): string {
+  const target = Date.parse(targetIso)
+  if (!Number.isFinite(target)) {
+    return '未设置'
+  }
+  return formatDurationParts(target - now.getTime())
+}
+
+function urgencyMs(item: CountdownItem, now: Date): number {
+  if (item.kind === 'offwork') {
+    return nextOffworkAt(item.dailyTime ?? DEFAULT_OFFWORK_TIME, now).nextAt.getTime() - now.getTime()
+  }
+  if (item.kind === 'countdown') {
+    const at = Date.parse(item.targetIso ?? '')
+    return Number.isFinite(at) ? at - now.getTime() : Number.POSITIVE_INFINITY
+  }
+  // 纪念日：按已过天数升序（越新越靠前），没有紧迫时刻
+  const days = anniversaryElapsedDays(item.anniversaryDate ?? '', now)
+  return days === null ? Number.POSITIVE_INFINITY : days * 86400000
+}
+
+/** 首页卡片优先展示最近的未来事件；纪念日作补充。 */
+export function pickPrimaryCountdown(items: CountdownItem[], now = new Date()): CountdownItem | null {
+  if (items.length === 0) {
+    return null
+  }
+  const timed = items
+    .filter((item) => item.kind === 'offwork' || item.kind === 'countdown')
+    .map((item) => ({ item, urgency: urgencyMs(item, now) }))
+    .filter((entry) => entry.urgency > 0 || entry.item.kind === 'offwork')
+    .sort((a, b) => a.urgency - b.urgency)
+  if (timed[0]) {
+    return timed[0].item
+  }
+  const anniversary = items.find((item) => item.kind === 'anniversary')
+  return anniversary ?? items[0] ?? null
+}
+
+export function toLocalInputValue(date: Date): string {
+  const y = date.getFullYear()
+  const m = String(date.getMonth() + 1).padStart(2, '0')
+  const d = String(date.getDate()).padStart(2, '0')
+  const hh = String(date.getHours()).padStart(2, '0')
+  const mm = String(date.getMinutes()).padStart(2, '0')
+  return `${y}-${m}-${d}T${hh}:${mm}`
+}
+
+export function toLocalDateInputValue(date: Date): string {
+  const y = date.getFullYear()
+  const m = String(date.getMonth() + 1).padStart(2, '0')
+  const d = String(date.getDate()).padStart(2, '0')
+  return `${y}-${m}-${d}`
 }
 
 export type CalendarCell = {

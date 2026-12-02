@@ -241,10 +241,33 @@ button.home-widget:hover {
 .countdown-form h2 {
   margin: 0 0 8px;
   font-size: 16px;
+  color: #243140;
 }
 
 .countdown-form .hint {
   margin: 0 0 12px;
+}
+
+.countdown-form select {
+  width: 100%;
+  height: var(--control-h);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 0 12px;
+  background: #fff;
+  color: #243140;
+}
+
+.countdown-kind-tag {
+  display: inline-flex;
+  align-items: center;
+  margin-right: 6px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: #e7eef4;
+  color: #3e5c76;
+  font-size: 11px;
+  font-weight: 650;
 }
 
 .countdown-list {

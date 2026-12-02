@@ -101,17 +101,33 @@
       <dialog id="countdownDialog">
         <div class="countdown-form">
           <h2>倒计时</h2>
-          <p class="hint">可添加下班、纪念日等多条。首页卡片会优先显示最近的一条。</p>
+          <p class="hint">分三类：下班（每日时刻）、纪念日（已经 N 天）、倒计时（剩余时分秒）。首页优先展示最近一条。</p>
           <div id="countdownList" class="countdown-list"></div>
           <form id="countdownForm">
             <input type="hidden" id="countdownEditId" value="" />
             <div class="field">
-              <label for="countdownTitleInput">标题</label>
-              <input id="countdownTitleInput" type="text" maxlength="40" placeholder="例如：距离纪念日还有" required />
+              <label for="countdownKindInput">类型</label>
+              <select id="countdownKindInput">
+                <option value="offwork">下班倒计时</option>
+                <option value="anniversary">纪念日</option>
+                <option value="countdown">倒计时</option>
+              </select>
             </div>
             <div class="field">
+              <label for="countdownTitleInput">标题</label>
+              <input id="countdownTitleInput" type="text" maxlength="40" placeholder="例如：距离下班还有" required />
+            </div>
+            <div class="field" id="countdownOffworkField">
+              <label for="countdownDailyTimeInput">每日下班时刻</label>
+              <input id="countdownDailyTimeInput" type="time" value="18:00" />
+            </div>
+            <div class="field" id="countdownAnniversaryField" hidden>
+              <label for="countdownAnniversaryInput">纪念日期</label>
+              <input id="countdownAnniversaryInput" type="date" />
+            </div>
+            <div class="field" id="countdownTargetField" hidden>
               <label for="countdownTargetInput">目标时间</label>
-              <input id="countdownTargetInput" type="datetime-local" required />
+              <input id="countdownTargetInput" type="datetime-local" />
             </div>
             <div class="cloud-actions">
               <button type="submit" class="primary" id="countdownSaveBtn">添加</button>

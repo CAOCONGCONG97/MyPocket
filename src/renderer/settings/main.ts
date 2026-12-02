@@ -5,17 +5,23 @@ import {
   phaseLabel
 } from '../../shared/haxun-autofill'
 import {
+  COUNTDOWN_KIND_LABEL,
+  DEFAULT_COUNTDOWN_TITLE,
+  DEFAULT_OFFWORK_TIME,
   MAX_COUNTDOWNS,
   buildMonthGrid,
   createCountdownId,
   defaultCountdownTarget,
   formatClockDate,
   formatClockTime,
-  formatCountdownRemaining,
+  formatCountdownItem,
+  normalizeDailyTime,
   pickPrimaryCountdown,
   shiftMonth,
+  toLocalDateInputValue,
   toLunar,
-  type CountdownItem
+  type CountdownItem,
+  type CountdownKind
 } from '../../shared/home-widgets'
 const form = document.getElementById('form') as HTMLFormElement
 const modeFixed = document.getElementById('modeFixed') as HTMLInputElement
@@ -243,8 +249,14 @@ const calendarGrid = document.getElementById('calendarGrid') as HTMLElement
 const countdownDialog = document.getElementById('countdownDialog') as HTMLDialogElement
 const countdownList = document.getElementById('countdownList') as HTMLElement
 const countdownEditId = document.getElementById('countdownEditId') as HTMLInputElement
+const countdownKindInput = document.getElementById('countdownKindInput') as HTMLSelectElement
 const countdownTitleInput = document.getElementById('countdownTitleInput') as HTMLInputElement
+const countdownDailyTimeInput = document.getElementById('countdownDailyTimeInput') as HTMLInputElement
+const countdownAnniversaryInput = document.getElementById('countdownAnniversaryInput') as HTMLInputElement
 const countdownTargetInput = document.getElementById('countdownTargetInput') as HTMLInputElement
+const countdownOffworkField = document.getElementById('countdownOffworkField') as HTMLElement
+const countdownAnniversaryField = document.getElementById('countdownAnniversaryField') as HTMLElement
+const countdownTargetField = document.getElementById('countdownTargetField') as HTMLElement
 const countdownSaveBtn = document.getElementById('countdownSaveBtn') as HTMLButtonElement
 const calendarDetailToday = document.getElementById('calendarDetailToday') as HTMLElement
 const calendarDetailTitle = document.getElementById('calendarDetailTitle') as HTMLElement
@@ -255,25 +267,80 @@ let countdowns: CountdownItem[] = []
 let calendarCursor = new Date()
 let selectedDateKey = ''
 
-function resetCountdownForm(now = new Date()): void {
-  countdownEditId.value = ''
-  countdownTitleInput.value = ''
-  countdownTargetInput.value = defaultCountdownTarget(now)
-  countdownSaveBtn.textContent = '添加'
+function currentCountdownKind(): CountdownKind {
+  const value = countdownKindInput.value
+  if (value === 'anniversary' || value === 'countdown' || value === 'offwork') {
+    return value
+  }
+  return 'offwork'
 }
 
-function formatTargetLabel(targetIso: string): string {
-  const at = Date.parse(targetIso)
-  if (!Number.isFinite(at)) {
-    return '未设置'
+function syncCountdownKindFields(kind = currentCountdownKind()): void {
+  countdownOffworkField.hidden = kind !== 'offwork'
+  countdownAnniversaryField.hidden = kind !== 'anniversary'
+  countdownTargetField.hidden = kind !== 'countdown'
+  countdownDailyTimeInput.required = kind === 'offwork'
+  countdownAnniversaryInput.required = kind === 'anniversary'
+  countdownTargetInput.required = kind === 'countdown'
+  if (kind === 'offwork' && !countdownTitleInput.value.trim()) {
+    countdownTitleInput.placeholder = '例如：距离下班还有'
+  } else if (kind === 'anniversary') {
+    countdownTitleInput.placeholder = '例如：在一起'
+  } else {
+    countdownTitleInput.placeholder = '例如：距离考试还有'
   }
-  const date = new Date(at)
-  const y = date.getFullYear()
-  const m = String(date.getMonth() + 1).padStart(2, '0')
-  const d = String(date.getDate()).padStart(2, '0')
-  const hh = String(date.getHours()).padStart(2, '0')
-  const mm = String(date.getMinutes()).padStart(2, '0')
-  return `${y}-${m}-${d} ${hh}:${mm}`
+}
+
+function resetCountdownForm(now = new Date()): void {
+  countdownEditId.value = ''
+  countdownKindInput.value = 'offwork'
+  countdownTitleInput.value = DEFAULT_COUNTDOWN_TITLE
+  countdownDailyTimeInput.value = DEFAULT_OFFWORK_TIME
+  countdownAnniversaryInput.value = toLocalDateInputValue(now)
+  countdownTargetInput.value = defaultCountdownTarget(now)
+  countdownSaveBtn.textContent = '添加'
+  syncCountdownKindFields('offwork')
+}
+
+function fillCountdownForm(item: CountdownItem, now = new Date()): void {
+  countdownEditId.value = item.id
+  countdownKindInput.value = item.kind
+  countdownTitleInput.value = item.title
+  countdownDailyTimeInput.value = normalizeDailyTime(item.dailyTime ?? DEFAULT_OFFWORK_TIME)
+  countdownAnniversaryInput.value = item.anniversaryDate ?? toLocalDateInputValue(now)
+  countdownTargetInput.value = item.targetIso ?? defaultCountdownTarget(now)
+  countdownSaveBtn.textContent = '保存'
+  syncCountdownKindFields(item.kind)
+  countdownTitleInput.focus()
+}
+
+function buildCountdownFromForm(): CountdownItem | null {
+  const kind = currentCountdownKind()
+  const title = countdownTitleInput.value.trim()
+  if (!title) {
+    return null
+  }
+  const id = countdownEditId.value.trim() || createCountdownId()
+  if (kind === 'offwork') {
+    return {
+      id,
+      kind,
+      title,
+      dailyTime: normalizeDailyTime(countdownDailyTimeInput.value || DEFAULT_OFFWORK_TIME)
+    }
+  }
+  if (kind === 'anniversary') {
+    const anniversaryDate = countdownAnniversaryInput.value.trim()
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(anniversaryDate)) {
+      return null
+    }
+    return { id, kind, title, anniversaryDate }
+  }
+  const targetIso = countdownTargetInput.value.trim()
+  if (!Number.isFinite(Date.parse(targetIso))) {
+    return null
+  }
+  return { id, kind, title, targetIso }
 }
 
 function renderCountdownList(now = new Date()): void {
@@ -281,21 +348,25 @@ function renderCountdownList(now = new Date()): void {
   if (countdowns.length === 0) {
     const empty = document.createElement('p')
     empty.className = 'hint'
-    empty.textContent = '还没有倒计时，添加一条下班或纪念日吧。'
+    empty.textContent = '还没有条目，添加下班、纪念日或倒计时吧。'
     countdownList.appendChild(empty)
     return
   }
   for (const item of countdowns) {
+    const display = formatCountdownItem(item, now)
     const row = document.createElement('div')
     row.className = 'countdown-item'
     const main = document.createElement('div')
     main.className = 'countdown-item-main'
     const title = document.createElement('div')
     title.className = 'countdown-item-title'
-    title.textContent = item.title
+    const tag = document.createElement('span')
+    tag.className = 'countdown-kind-tag'
+    tag.textContent = COUNTDOWN_KIND_LABEL[item.kind]
+    title.append(tag, document.createTextNode(item.title))
     const meta = document.createElement('div')
     meta.className = 'countdown-item-meta'
-    meta.textContent = `${formatTargetLabel(item.targetIso)} · ${formatCountdownRemaining(item.targetIso, now)}`
+    meta.textContent = `${display.value} · ${display.meta}`
     main.append(title, meta)
     const actions = document.createElement('div')
     actions.className = 'countdown-item-actions'
@@ -303,11 +374,7 @@ function renderCountdownList(now = new Date()): void {
     editBtn.type = 'button'
     editBtn.textContent = '编辑'
     editBtn.addEventListener('click', () => {
-      countdownEditId.value = item.id
-      countdownTitleInput.value = item.title
-      countdownTargetInput.value = item.targetIso
-      countdownSaveBtn.textContent = '保存'
-      countdownTitleInput.focus()
+      fillCountdownForm(item, now)
     })
     const deleteBtn = document.createElement('button')
     deleteBtn.type = 'button'
@@ -316,11 +383,8 @@ function renderCountdownList(now = new Date()): void {
     deleteBtn.addEventListener('click', () => {
       void (async () => {
         const next = countdowns.filter((entry) => entry.id !== item.id)
-        const state = await window.pocket.homeWidgetsSaveCountdowns(next)
-        countdowns = state.countdowns
+        await persistCountdowns(next)
         resetCountdownForm()
-        renderCountdownList()
-        renderHomeClock()
       })()
     })
     actions.append(editBtn, deleteBtn)
@@ -400,14 +464,17 @@ function renderHomeClock(now = new Date()): void {
   homeClockDate.textContent = formatClockDate(now)
   const primary = pickPrimaryCountdown(countdowns, now)
   if (primary) {
-    countdownTitle.textContent = primary.title
-    countdownValue.textContent = formatCountdownRemaining(primary.targetIso, now)
+    const display = formatCountdownItem(primary, now)
+    countdownTitle.textContent = display.title
+    countdownValue.textContent = display.value
     countdownHint.textContent =
-      countdowns.length > 1 ? `共 ${countdowns.length} 条 · 点按管理` : '点按管理纪念日 / 下班倒计时'
+      countdowns.length > 1
+        ? `${COUNTDOWN_KIND_LABEL[primary.kind]} · 共 ${countdowns.length} 条 · 点按管理`
+        : `${display.meta} · 点按管理`
   } else {
     countdownTitle.textContent = '添加倒计时'
     countdownValue.textContent = '--'
-    countdownHint.textContent = '点按添加纪念日或下班时间'
+    countdownHint.textContent = '点按添加下班 / 纪念日 / 倒计时'
   }
   renderMiniCalendar(now)
 }
@@ -690,6 +757,10 @@ window.pocket.onShowHaxun(() => {
   showHaxun()
 })
 
+countdownKindInput.addEventListener('change', () => {
+  syncCountdownKindFields()
+})
+
 document.getElementById('countdownCard')?.addEventListener('click', () => {
   resetCountdownForm()
   renderCountdownList()
@@ -703,21 +774,20 @@ document.getElementById('countdownCancel')?.addEventListener('click', () => {
 document.getElementById('countdownForm')?.addEventListener('submit', (event) => {
   event.preventDefault()
   void (async () => {
-    const title = countdownTitleInput.value.trim()
-    const targetIso = countdownTargetInput.value.trim()
-    if (!title || !Number.isFinite(Date.parse(targetIso))) {
+    const draft = buildCountdownFromForm()
+    if (!draft) {
       return
     }
     const editId = countdownEditId.value.trim()
     let next: CountdownItem[]
     if (editId) {
-      next = countdowns.map((item) => (item.id === editId ? { ...item, title, targetIso } : item))
+      next = countdowns.map((item) => (item.id === editId ? draft : item))
     } else {
       if (countdowns.length >= MAX_COUNTDOWNS) {
-        window.alert(`最多添加 ${MAX_COUNTDOWNS} 条倒计时`)
+        window.alert(`最多添加 ${MAX_COUNTDOWNS} 条`)
         return
       }
-      next = [...countdowns, { id: createCountdownId(), title, targetIso }]
+      next = [...countdowns, draft]
     }
     await persistCountdowns(next)
     resetCountdownForm()

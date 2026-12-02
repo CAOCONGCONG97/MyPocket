@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import {
+  anniversaryElapsedDays,
   buildMonthGrid,
   defaultCountdownTarget,
   formatClockDate,
   formatClockTime,
+  formatCountdownItem,
   formatCountdownRemaining,
+  nextOffworkAt,
   normalizeHomeWidgets,
   pickPrimaryCountdown,
   shiftMonth,
@@ -31,12 +34,32 @@ describe('home widgets', () => {
     expect(shiftMonth(now, 1).getMonth()).toBe(0)
   })
 
-  it('formats countdown remaining and defaults target after now', () => {
-    const now = new Date(2026, 11, 1, 10, 0, 0)
+  it('formats three countdown kinds', () => {
+    const morning = new Date(2026, 11, 1, 10, 0, 0)
+    const evening = new Date(2026, 11, 1, 19, 0, 0)
+    const offwork = formatCountdownItem(
+      { id: '1', kind: 'offwork', title: '距离下班还有', dailyTime: '18:00' },
+      morning
+    )
+    expect(offwork.value).toContain('小时')
+    expect(formatCountdownItem(
+      { id: '1', kind: 'offwork', title: '距离下班还有', dailyTime: '18:00' },
+      evening
+    ).value).toBe('已下班')
+
+    expect(anniversaryElapsedDays('2026-11-01', morning)).toBe(30)
+    expect(
+      formatCountdownItem(
+        { id: '2', kind: 'anniversary', title: '在一起', anniversaryDate: '2026-11-01' },
+        morning
+      ).value
+    ).toBe('已经 30 天')
+
     const later = new Date(2026, 11, 1, 18, 0, 0)
-    expect(formatCountdownRemaining(later.toISOString(), now)).toContain('小时')
-    expect(formatCountdownRemaining(now.toISOString(), later)).toBe('已到点')
-    expect(defaultCountdownTarget(now).startsWith('2026-12-01T18:00')).toBe(true)
+    expect(formatCountdownRemaining(later.toISOString(), morning)).toContain('小时')
+    expect(formatCountdownRemaining(morning.toISOString(), later)).toBe('已到点')
+    expect(defaultCountdownTarget(morning).startsWith('2026-12-01T18:00')).toBe(true)
+    expect(nextOffworkAt('18:00', evening).passedToday).toBe(true)
   })
 
   it('migrates legacy countdown and picks the nearest upcoming item', () => {
@@ -44,13 +67,20 @@ describe('home widgets', () => {
       countdown: { title: ' 距离春节还有 ', targetIso: '2026-02-17T00:00' }
     })
     expect(state.countdowns).toHaveLength(1)
+    expect(state.countdowns[0]?.kind).toBe('countdown')
     expect(state.countdowns[0]?.title).toBe('距离春节还有')
+
+    const migratedOffwork = normalizeHomeWidgets({
+      countdowns: [{ id: 'a', title: '距离下班还有', targetIso: '2026-12-01T18:00' }]
+    })
+    expect(migratedOffwork.countdowns[0]?.kind).toBe('offwork')
+    expect(migratedOffwork.countdowns[0]?.dailyTime).toBe('18:00')
 
     const multi = normalizeHomeWidgets({
       countdowns: [
-        { id: 'a', title: '距离下班还有', targetIso: '2026-12-01T18:00' },
-        { id: 'b', title: '距离纪念日还有', targetIso: '2026-12-05T00:00' },
-        { id: 'c', title: '已过期', targetIso: '2026-11-01T00:00' }
+        { id: 'a', kind: 'offwork', title: '距离下班还有', dailyTime: '18:00' },
+        { id: 'b', kind: 'anniversary', title: '在一起', anniversaryDate: '2020-01-01' },
+        { id: 'c', kind: 'countdown', title: '考试', targetIso: '2026-12-05T00:00' }
       ]
     })
     const now = new Date(2026, 11, 1, 12, 0, 0)

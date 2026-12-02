@@ -277,17 +277,47 @@ const api = {
     ipcRenderer.invoke('settings:fit-home', contentHeight),
   pocketSummary: (): Promise<{ restLabel: string; vaultUnlocked: boolean }> => ipcRenderer.invoke('pocket:summary'),
   homeWidgetsGet: (): Promise<{
-    countdowns: Array<{ id: string; title: string; targetIso: string }>
+    countdowns: Array<{
+      id: string
+      kind: 'offwork' | 'anniversary' | 'countdown'
+      title: string
+      dailyTime?: string
+      anniversaryDate?: string
+      targetIso?: string
+    }>
   }> => ipcRenderer.invoke('homeWidgets:get'),
   homeWidgetsSaveCountdowns: (
-    items: Array<{ id?: string; title: string; targetIso: string }>
-  ): Promise<{ countdowns: Array<{ id: string; title: string; targetIso: string }> }> =>
-    ipcRenderer.invoke('homeWidgets:saveCountdowns', items),
+    items: Array<{
+      id?: string
+      kind?: 'offwork' | 'anniversary' | 'countdown' | string
+      title: string
+      dailyTime?: string
+      anniversaryDate?: string
+      targetIso?: string
+    }>
+  ): Promise<{
+    countdowns: Array<{
+      id: string
+      kind: 'offwork' | 'anniversary' | 'countdown'
+      title: string
+      dailyTime?: string
+      anniversaryDate?: string
+      targetIso?: string
+    }>
+  }> => ipcRenderer.invoke('homeWidgets:saveCountdowns', items),
   homeWidgetsSaveCountdown: (input: {
     title: string
     targetIso: string
-  }): Promise<{ countdowns: Array<{ id: string; title: string; targetIso: string }> }> =>
-    ipcRenderer.invoke('homeWidgets:saveCountdown', input),
+  }): Promise<{
+    countdowns: Array<{
+      id: string
+      kind: 'offwork' | 'anniversary' | 'countdown'
+      title: string
+      dailyTime?: string
+      anniversaryDate?: string
+      targetIso?: string
+    }>
+  }> => ipcRenderer.invoke('homeWidgets:saveCountdown', input),
   cloudGet: (): Promise<{ serverUrl: string; hasToken: boolean; hasBackupPassword: boolean }> =>
     ipcRenderer.invoke('cloud:get'),
   cloudSave: (input: {
