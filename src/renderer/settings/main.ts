@@ -16,7 +16,7 @@ import {
   formatClockTime,
   formatCountdownItem,
   normalizeDailyTime,
-  pickPrimaryCountdown,
+  orderCountdownsForHome,
   shiftMonth,
   toLocalDateInputValue,
   toLunar,
@@ -241,6 +241,8 @@ const homeClockTime = document.getElementById('homeClockTime') as HTMLElement
 const homeClockDate = document.getElementById('homeClockDate') as HTMLElement
 const countdownTitle = document.getElementById('countdownTitle') as HTMLElement
 const countdownValue = document.getElementById('countdownValue') as HTMLElement
+const countdownMeta = document.getElementById('countdownMeta') as HTMLElement
+const countdownSecondary = document.getElementById('countdownSecondary') as HTMLElement
 const countdownHint = document.getElementById('countdownHint') as HTMLElement
 const calendarDay = document.getElementById('calendarDay') as HTMLElement
 const calendarMonthLabel = document.getElementById('calendarMonthLabel') as HTMLElement
@@ -459,23 +461,56 @@ function showCalendar(): void {
   showPane('calendar')
 }
 
+function renderHomeCountdowns(now = new Date()): void {
+  const ordered = orderCountdownsForHome(countdowns, now)
+  const primary = ordered[0]
+  if (!primary) {
+    countdownTitle.textContent = '添加倒计时'
+    countdownValue.textContent = '--'
+    countdownMeta.textContent = ''
+    countdownSecondary.hidden = true
+    countdownSecondary.innerHTML = ''
+    countdownHint.textContent = '点按添加下班 / 纪念日 / 倒计时'
+    return
+  }
+
+  const primaryDisplay = formatCountdownItem(primary, now)
+  countdownTitle.textContent = primaryDisplay.title
+  countdownValue.textContent = primaryDisplay.value
+  countdownMeta.textContent = `${COUNTDOWN_KIND_LABEL[primary.kind]} · ${primaryDisplay.meta}`
+
+  const rest = ordered.slice(1)
+  countdownSecondary.innerHTML = ''
+  if (rest.length === 0) {
+    countdownSecondary.hidden = true
+  } else {
+    countdownSecondary.hidden = false
+    for (const item of rest) {
+      const display = formatCountdownItem(item, now)
+      const row = document.createElement('div')
+      row.className = 'countdown-secondary-row'
+      const title = document.createElement('div')
+      title.className = 'countdown-secondary-title'
+      const tag = document.createElement('span')
+      tag.className = 'countdown-kind-tag'
+      tag.textContent = COUNTDOWN_KIND_LABEL[item.kind]
+      title.append(tag, document.createTextNode(display.title))
+      const value = document.createElement('div')
+      value.className = 'countdown-secondary-value'
+      value.textContent = display.value
+      row.append(title, value)
+      countdownSecondary.appendChild(row)
+    }
+  }
+
+  countdownHint.textContent =
+    countdowns.length > 1 ? `点按管理全部 ${countdowns.length} 条` : '点按管理'
+}
+
 function renderHomeClock(now = new Date()): void {
   homeClockTime.textContent = formatClockTime(now)
   homeClockDate.textContent = formatClockDate(now)
-  const primary = pickPrimaryCountdown(countdowns, now)
-  if (primary) {
-    const display = formatCountdownItem(primary, now)
-    countdownTitle.textContent = display.title
-    countdownValue.textContent = display.value
-    countdownHint.textContent =
-      countdowns.length > 1
-        ? `${COUNTDOWN_KIND_LABEL[primary.kind]} · 共 ${countdowns.length} 条 · 点按管理`
-        : `${display.meta} · 点按管理`
-  } else {
-    countdownTitle.textContent = '添加倒计时'
-    countdownValue.textContent = '--'
-    countdownHint.textContent = '点按添加下班 / 纪念日 / 倒计时'
-  }
+  renderHomeCountdowns(now)
   renderMiniCalendar(now)
 }
 

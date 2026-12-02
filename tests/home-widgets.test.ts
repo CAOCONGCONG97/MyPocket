@@ -9,6 +9,7 @@ import {
   formatCountdownRemaining,
   nextOffworkAt,
   normalizeHomeWidgets,
+  orderCountdownsForHome,
   pickPrimaryCountdown,
   shiftMonth,
   toLunar
@@ -85,6 +86,7 @@ describe('home widgets', () => {
     })
     const now = new Date(2026, 11, 1, 12, 0, 0)
     expect(pickPrimaryCountdown(multi.countdowns, now)?.id).toBe('a')
+    expect(orderCountdownsForHome(multi.countdowns, now).map((item) => item.id)).toEqual(['a', 'c', 'b'])
 
     const lunar = toLunar(new Date(2026, 1, 17))
     expect(lunar?.label).toMatch(/^农历/)

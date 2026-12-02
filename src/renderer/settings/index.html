@@ -24,11 +24,15 @@
             <div class="home-clock-date" id="homeClockDate">正在读取日期…</div>
           </div>
         </header>
-        <div class="home-widgets">
-          <button type="button" class="home-widget" id="countdownCard">
-            <span class="home-widget-kicker" id="countdownTitle">距离下班还有</span>
-            <strong class="home-widget-value" id="countdownValue">--</strong>
-            <span class="home-widget-hint" id="countdownHint">点按管理纪念日 / 下班倒计时</span>
+        <div class="home-widgets home-widgets-stack">
+          <button type="button" class="home-widget home-countdown" id="countdownCard">
+            <div class="countdown-primary">
+              <span class="home-widget-kicker" id="countdownTitle">距离下班还有</span>
+              <strong class="home-widget-value" id="countdownValue">--</strong>
+              <span class="home-widget-meta" id="countdownMeta"></span>
+            </div>
+            <div class="countdown-secondary" id="countdownSecondary" hidden></div>
+            <span class="home-widget-hint" id="countdownHint">点按管理</span>
           </button>
           <button type="button" class="home-widget home-calendar" id="calendarCard">
             <div class="home-calendar-head">

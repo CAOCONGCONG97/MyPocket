@@ -480,7 +480,7 @@ function urgencyMs(item: CountdownItem, now: Date): number {
   return days === null ? Number.POSITIVE_INFINITY : days * 86400000
 }
 
-/** 首页卡片优先展示最近的未来事件；纪念日作补充。 */
+/** 首页主条：优先最近的未来事件；纪念日作补充。 */
 export function pickPrimaryCountdown(items: CountdownItem[], now = new Date()): CountdownItem | null {
   if (items.length === 0) {
     return null
@@ -495,6 +495,20 @@ export function pickPrimaryCountdown(items: CountdownItem[], now = new Date()): 
   }
   const anniversary = items.find((item) => item.kind === 'anniversary')
   return anniversary ?? items[0] ?? null
+}
+
+/** 首页展示顺序：主条在前，其余按紧迫度 / 已过天数排列。 */
+export function orderCountdownsForHome(items: CountdownItem[], now = new Date()): CountdownItem[] {
+  if (items.length <= 1) {
+    return [...items]
+  }
+  const primary = pickPrimaryCountdown(items, now)
+  const rest = items
+    .filter((item) => item.id !== primary?.id)
+    .map((item) => ({ item, urgency: urgencyMs(item, now) }))
+    .sort((a, b) => a.urgency - b.urgency)
+    .map((entry) => entry.item)
+  return primary ? [primary, ...rest] : rest
 }
 
 export function toLocalInputValue(date: Date): string {

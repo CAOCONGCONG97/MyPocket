@@ -34,5 +34,6 @@ export function fitWindowHeight(input: FitWindowHeightInput): number {
 }
 
 export function defaultHomeWindowHeight(): number {
-  return 860
+  // 倒计时主条+多条列表与日历纵向堆叠后需要更高默认窗
+  return 920
 }
