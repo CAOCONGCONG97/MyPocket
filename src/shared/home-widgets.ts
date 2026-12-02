@@ -32,9 +32,11 @@ export const HOME_WIDGETS_FILE = 'home-widgets.json'
 export const DEFAULT_COUNTDOWN_TITLE = '距离下班还有'
 export const DEFAULT_OFFWORK_TIME = '18:00'
 export const MAX_COUNTDOWNS = 8
+/** 首页左卡稳定展示条数（含主条） */
+export const HOME_COUNTDOWN_VISIBLE = 3
 
 export const COUNTDOWN_KIND_LABEL: Record<CountdownKind, string> = {
-  offwork: '下班倒计时',
+  offwork: '下班',
   anniversary: '纪念日',
   countdown: '倒计时'
 }
@@ -509,6 +511,15 @@ export function orderCountdownsForHome(items: CountdownItem[], now = new Date())
     .sort((a, b) => a.urgency - b.urgency)
     .map((entry) => entry.item)
   return primary ? [primary, ...rest] : rest
+}
+
+/** 首页可见条（含主条，最多 HOME_COUNTDOWN_VISIBLE） */
+export function visibleCountdownsForHome(
+  items: CountdownItem[],
+  now = new Date(),
+  limit = HOME_COUNTDOWN_VISIBLE
+): CountdownItem[] {
+  return orderCountdownsForHome(items, now).slice(0, Math.max(1, limit))
 }
 
 export function toLocalInputValue(date: Date): string {

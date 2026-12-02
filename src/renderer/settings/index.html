@@ -52,16 +52,14 @@
         <div class="home-feed-row">
           <button type="button" class="home-weather" id="weatherCard">
             <div class="home-weather-now">
-              <div class="home-weather-city-row">
+              <div class="home-weather-left">
                 <strong class="home-weather-city" id="weatherCity">天气</strong>
-                <span class="home-weather-hint">点按换城市</span>
-              </div>
-              <div class="home-weather-main">
                 <strong class="home-weather-temp" id="weatherTemp">--°</strong>
-                <div class="home-weather-side">
-                  <span id="weatherText">加载中…</span>
-                  <span id="weatherRange">今 --° / --°</span>
-                </div>
+              </div>
+              <div class="home-weather-right">
+                <span class="home-weather-hint">点按换城市</span>
+                <span id="weatherText">加载中…</span>
+                <span id="weatherRange">今 --° / --°</span>
               </div>
             </div>
             <div class="home-weather-days" id="weatherDays"></div>
@@ -136,7 +134,7 @@
       <dialog id="countdownDialog">
         <div class="countdown-form">
           <h2>倒计时</h2>
-          <p class="hint">分三类：下班、纪念日、倒计时。首页左卡主条大号，其余小条同屏展示。</p>
+          <p class="hint">分三类：下班、纪念日、倒计时。首页左卡最多稳定展示 3 条（主条 + 小条）。</p>
           <div id="countdownList" class="countdown-list"></div>
           <form id="countdownForm">
             <input type="hidden" id="countdownEditId" value="" />

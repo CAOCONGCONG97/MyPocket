@@ -9,10 +9,12 @@ import {
   formatCountdownRemaining,
   nextOffworkAt,
   normalizeHomeWidgets,
+  HOME_COUNTDOWN_VISIBLE,
   orderCountdownsForHome,
   pickPrimaryCountdown,
   shiftMonth,
-  toLunar
+  toLunar,
+  visibleCountdownsForHome
 } from '../src/shared/home-widgets'
 
 describe('home widgets', () => {
@@ -87,6 +89,17 @@ describe('home widgets', () => {
     const now = new Date(2026, 11, 1, 12, 0, 0)
     expect(pickPrimaryCountdown(multi.countdowns, now)?.id).toBe('a')
     expect(orderCountdownsForHome(multi.countdowns, now).map((item) => item.id)).toEqual(['a', 'c', 'b'])
+    expect(HOME_COUNTDOWN_VISIBLE).toBe(3)
+    expect(visibleCountdownsForHome(multi.countdowns, now).map((item) => item.id)).toEqual(['a', 'c', 'b'])
+    expect(
+      visibleCountdownsForHome(
+        [
+          ...multi.countdowns,
+          { id: 'd', kind: 'anniversary', title: '另一天', anniversaryDate: '2019-01-01' }
+        ],
+        now
+      ).map((item) => item.id)
+    ).toEqual(['a', 'c', 'b'])
 
     const lunar = toLunar(new Date(2026, 1, 17))
     expect(lunar?.label).toMatch(/^农历/)

@@ -8,6 +8,7 @@ import {
   COUNTDOWN_KIND_LABEL,
   DEFAULT_COUNTDOWN_TITLE,
   DEFAULT_OFFWORK_TIME,
+  HOME_COUNTDOWN_VISIBLE,
   MAX_COUNTDOWNS,
   buildMonthGrid,
   createCountdownId,
@@ -16,8 +17,8 @@ import {
   formatClockTime,
   formatCountdownItem,
   normalizeDailyTime,
-  orderCountdownsForHome,
   shiftMonth,
+  visibleCountdownsForHome,
   toLocalDateInputValue,
   toLunar,
   type CountdownItem,
@@ -485,8 +486,8 @@ function showCalendar(): void {
 }
 
 function renderHomeCountdowns(now = new Date()): void {
-  const ordered = orderCountdownsForHome(countdowns, now)
-  const primary = ordered[0]
+  const visible = visibleCountdownsForHome(countdowns, now, HOME_COUNTDOWN_VISIBLE)
+  const primary = visible[0]
   if (!primary) {
     countdownTitle.textContent = '添加倒计时'
     countdownValue.textContent = '--'
@@ -502,7 +503,7 @@ function renderHomeCountdowns(now = new Date()): void {
   countdownValue.textContent = primaryDisplay.value
   countdownMeta.textContent = `${COUNTDOWN_KIND_LABEL[primary.kind]} · ${primaryDisplay.meta}`
 
-  const rest = ordered.slice(1)
+  const rest = visible.slice(1)
   countdownSecondary.innerHTML = ''
   if (rest.length === 0) {
     countdownSecondary.hidden = true
@@ -517,7 +518,10 @@ function renderHomeCountdowns(now = new Date()): void {
       const tag = document.createElement('span')
       tag.className = 'countdown-kind-tag'
       tag.textContent = COUNTDOWN_KIND_LABEL[item.kind]
-      title.append(tag, document.createTextNode(display.title))
+      const name = document.createElement('span')
+      name.className = 'countdown-secondary-name'
+      name.textContent = display.title
+      title.append(tag, name)
       const value = document.createElement('div')
       value.className = 'countdown-secondary-value'
       value.textContent = display.value
@@ -527,7 +531,11 @@ function renderHomeCountdowns(now = new Date()): void {
   }
 
   countdownHint.textContent =
-    countdowns.length > 1 ? `点按管理全部 ${countdowns.length} 条` : '点按管理'
+    countdowns.length > HOME_COUNTDOWN_VISIBLE
+      ? `点按管理全部 ${countdowns.length} 条（首页 ${HOME_COUNTDOWN_VISIBLE}）`
+      : countdowns.length > 1
+        ? `点按管理全部 ${countdowns.length} 条`
+        : '点按管理'
 }
 
 function renderHomeClock(now = new Date()): void {
