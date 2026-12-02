@@ -19,28 +19,34 @@ body {
 }
 
 .home-body {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  display: flex;
+  flex-direction: column;
   gap: 12px;
-  align-items: start;
-}
-
-.home-primary {
   min-width: 0;
 }
 
+.home-stage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  align-items: stretch;
+}
+
 .home-aside {
-  display: none;
+  display: flex;
   flex-direction: column;
   gap: 10px;
-  align-self: start;
-  margin-top: 0;
-  padding-top: 0;
-  max-height: calc(100vh - 24px);
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
   overflow: auto;
 }
 
 .home-aside-card {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0;
+  min-height: 0;
   padding: 12px;
   background: linear-gradient(180deg, #ffffff 0%, #f7fafc 100%);
   border: 1px solid #dbe4ec;
@@ -99,6 +105,8 @@ body {
   display: flex;
   flex-direction: column;
   gap: 6px;
+  flex: 1 1 auto;
+  min-height: 0;
 }
 
 .home-aside-list li,
@@ -142,7 +150,8 @@ body {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  max-height: 168px;
+  flex: 1 1 auto;
+  min-height: 0;
   overflow: auto;
 }
 
@@ -471,15 +480,32 @@ dialog.pocket-dialog::backdrop,
 }
 
 @media (min-width: 900px) {
-  .home-body {
-    grid-template-columns: minmax(0, 1fr) 260px;
-    align-items: start;
+  .home-stage {
+    /* 宽列倒计时/天气 · 窄列日历/热搜 · 右栏同高同底 */
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) 260px;
+    grid-template-areas:
+      'countdown calendar aside'
+      'weather hot .';
+  }
+
+  .home-countdown {
+    grid-area: countdown;
+  }
+
+  .home-calendar {
+    grid-area: calendar;
   }
 
   .home-aside {
-    display: flex;
-    position: sticky;
-    top: 12px;
+    grid-area: aside;
+  }
+
+  .home-weather {
+    grid-area: weather;
+  }
+
+  .home-hot {
+    grid-area: hot;
   }
 }
 
@@ -558,12 +584,10 @@ form {
   color: #6b7c8d;
 }
 
-.home-dashboard {
+.home-tools-block {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
-  align-items: stretch;
-  margin-top: 10px;
+  gap: 8px;
+  min-width: 0;
 }
 
 .home-widget {
@@ -581,12 +605,14 @@ form {
   box-shadow: 0 8px 22px rgba(36, 49, 64, 0.05);
   color: inherit;
   width: 100%;
+  height: 100%;
   box-sizing: border-box;
 }
 
 .home-countdown,
 .home-calendar {
   height: 100%;
+  min-height: 220px;
 }
 
 .home-countdown {
@@ -749,14 +775,6 @@ button.home-widget:hover {
   font-weight: 700;
 }
 
-.home-feed-row {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
-  align-items: stretch;
-  margin-top: 10px;
-}
-
 .home-weather {
   display: flex;
   flex-direction: column;
@@ -765,6 +783,7 @@ button.home-widget:hover {
   gap: 0;
   width: 100%;
   height: 100%;
+  min-height: 180px;
   margin: 0;
   padding: 8px 0;
   text-align: left;
@@ -949,6 +968,7 @@ button.home-widget:hover {
   flex-direction: column;
   min-width: 0;
   height: 100%;
+  min-height: 180px;
   margin: 0;
   padding: 12px 12px 8px;
   border: 1px solid #dbe4ec;
