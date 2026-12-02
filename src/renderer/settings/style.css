@@ -1177,13 +1177,30 @@ button.home-widget:hover {
   background: rgba(36, 49, 64, 0.28);
 }
 
+.almanac-hero {
+  margin-bottom: 8px;
+}
+
+.almanac-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+}
+
+@media (min-width: 820px) {
+  .almanac-layout {
+    grid-template-columns: minmax(0, 1.6fr) minmax(220px, 0.9fr);
+  }
+}
+
 .almanac-card {
-  margin-top: 8px;
+  margin-top: 0;
   padding: 14px;
-  border: 1px solid var(--border);
+  border: 1px solid #dbe4ec;
   border-radius: 16px;
-  background: var(--card);
-  box-shadow: var(--shadow);
+  background: linear-gradient(180deg, #ffffff 0%, #f7fafc 100%);
+  box-shadow: 0 10px 28px rgba(36, 49, 64, 0.06);
 }
 
 .almanac-nav {
@@ -1212,6 +1229,11 @@ button.home-widget:hover {
   margin-top: 0;
 }
 
+.almanac-weekdays span:nth-child(6),
+.almanac-weekdays span:nth-child(7) {
+  color: #c45c6a;
+}
+
 .almanac-grid {
   display: grid;
   grid-template-columns: repeat(7, 1fr);
@@ -1220,18 +1242,20 @@ button.home-widget:hover {
 }
 
 .almanac-cell {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 2px;
-  min-height: 52px;
+  min-height: 58px;
   margin: 0;
-  padding: 6px 2px;
+  padding: 6px 2px 5px;
   border: 1px solid transparent;
   border-radius: 12px;
-  background: #f8fafc;
-  color: #66788a;
+  background: #f4f7fa;
+  color: #8a9aab;
+  box-shadow: none;
 }
 
 .almanac-cell.in-month {
@@ -1240,19 +1264,42 @@ button.home-widget:hover {
   border-color: #e6edf3;
 }
 
+.almanac-cell.is-weekend.in-month .day {
+  color: #c45c6a;
+}
+
 .almanac-cell.is-today {
   border-color: #3e5c76;
-  box-shadow: inset 0 0 0 1px #3e5c76;
+  box-shadow: inset 0 0 0 1px rgba(62, 92, 118, 0.35);
+}
+
+.almanac-cell.is-today::after {
+  content: '今';
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: #3e5c76;
+  color: #fff;
+  font-size: 9px;
+  line-height: 14px;
+  font-weight: 700;
 }
 
 .almanac-cell.is-selected {
-  background: #3e5c76;
+  background: #eef3f7;
   border-color: #3e5c76;
-  color: #fff;
+  color: #1d2b3a;
+  box-shadow: inset 0 0 0 1px #3e5c76;
+}
+
+.almanac-cell.is-selected .day {
+  color: #1d2b3a;
 }
 
 .almanac-cell .day {
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 700;
   line-height: 1;
 }
@@ -1260,7 +1307,105 @@ button.home-widget:hover {
 .almanac-cell .lunar {
   font-size: 11px;
   line-height: 1.2;
-  opacity: 0.85;
+  color: #6b7c8d;
+}
+
+.almanac-cell.is-term .lunar {
+  color: #3e5c76;
+  font-weight: 700;
+}
+
+.almanac-cell.is-selected .lunar {
+  color: #3e5c76;
+}
+
+.almanac-detail-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 280px;
+}
+
+.almanac-detail-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.almanac-detail-solar {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  color: #243140;
+}
+
+.almanac-detail-daybox {
+  width: 52px;
+  height: 52px;
+  display: grid;
+  place-items: center;
+  border-radius: 14px;
+  background: #3e5c76;
+  color: #fff;
+  font-size: 26px;
+  font-weight: 700;
+  box-shadow: 0 10px 20px rgba(62, 92, 118, 0.22);
+}
+
+.almanac-detail-lunar {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  color: #1d2b3a;
+}
+
+.almanac-detail-ganzhi,
+.almanac-detail-meta {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: #5b6f82;
+}
+
+.almanac-detail-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.almanac-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: #eef3f7;
+  border: 1px solid #d5dee8;
+  color: #243140;
+  font-size: 12px;
+}
+
+.almanac-tag em {
+  font-style: normal;
+  font-size: 11px;
+  font-weight: 700;
+  color: #fff;
+  background: #3e5c76;
+  border-radius: 999px;
+  padding: 1px 6px;
+}
+
+.almanac-tag strong {
+  font-weight: 700;
+}
+
+.almanac-detail-note {
+  margin: 8px 0 0;
+  font-size: 11px;
+  line-height: 1.4;
+  color: #8a9aab;
 }
 
 .home-grid {

@@ -39,6 +39,7 @@ import {
 } from '../../shared/home-tools'
 import { weatherIconHtml } from '../../shared/weather-icons'
 import { marksForDateKey } from '../../shared/home-next-action'
+import { buildAlmanacDayDetail } from '../../shared/chinese-calendar'
 import type { HomeToolId } from '../../shared/home-tools'
 import { formatOnlineFeedMeta, type FeedMetaView } from './controllers/feed'
 import { applyHomeToolsLayout, renderToolsManageList } from './controllers/home-tools'
@@ -287,6 +288,15 @@ const calendarDetailToday = document.getElementById('calendarDetailToday') as HT
 const calendarDetailTitle = document.getElementById('calendarDetailTitle') as HTMLElement
 const calendarDetailGrid = document.getElementById('calendarDetailGrid') as HTMLElement
 const calendarDetailSelected = document.getElementById('calendarDetailSelected') as HTMLElement
+const almanacDetailSolar = document.getElementById('almanacDetailSolar') as HTMLElement
+const almanacDetailDay = document.getElementById('almanacDetailDay') as HTMLElement
+const almanacDetailLunar = document.getElementById('almanacDetailLunar') as HTMLElement
+const almanacDetailGanzhi = document.getElementById('almanacDetailGanzhi') as HTMLElement
+const almanacDetailMeta = document.getElementById('almanacDetailMeta') as HTMLElement
+const almanacDetailZodiac = document.getElementById('almanacDetailZodiac') as HTMLElement
+const almanacDetailConstellation = document.getElementById('almanacDetailConstellation') as HTMLElement
+const almanacDetailTermTag = document.getElementById('almanacDetailTermTag') as HTMLElement
+const almanacDetailTerm = document.getElementById('almanacDetailTerm') as HTMLElement
 const weatherCard = document.getElementById('weatherCard') as HTMLButtonElement
 const weatherCityEl = document.getElementById('weatherCity') as HTMLElement
 const weatherTempEl = document.getElementById('weatherTemp') as HTMLElement
@@ -506,14 +516,41 @@ function describeSelectedDate(date: Date): string {
   return lunar ? `${solar} · ${lunar.label}` : solar
 }
 
+function parseDateKey(dateKey: string): Date | null {
+  const [y, m, d] = dateKey.split('-').map(Number)
+  if (!y || !m || !d) return null
+  return new Date(y, m - 1, d)
+}
+
+function renderAlmanacDetail(date: Date): void {
+  const lunar = toLunar(date)
+  const detail = buildAlmanacDayDetail(date, lunar?.label)
+  almanacDetailSolar.textContent = `${detail.solarLabel} ${detail.weekdayLabel}`
+  almanacDetailDay.textContent = String(detail.dayNumber)
+  almanacDetailLunar.textContent = detail.lunarLabel
+  almanacDetailGanzhi.textContent = detail.ganZhiLine
+  almanacDetailMeta.textContent = `本年第${detail.weekOfYear}周 · 第${detail.dayOfYear}天`
+  almanacDetailZodiac.textContent = detail.zodiac
+  almanacDetailConstellation.textContent = detail.constellation
+  if (detail.solarTerm) {
+    almanacDetailTermTag.hidden = false
+    almanacDetailTerm.textContent = detail.solarTerm
+  } else {
+    almanacDetailTermTag.hidden = true
+    almanacDetailTerm.textContent = '—'
+  }
+  calendarDetailSelected.textContent = describeSelectedDate(date)
+}
+
 function renderAlmanac(): void {
   const now = new Date()
   if (!selectedDateKey) {
     selectedDateKey = `${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}`
-    calendarDetailSelected.textContent = describeSelectedDate(now)
   }
+  const selectedDate = parseDateKey(selectedDateKey) ?? now
   calendarDetailToday.textContent = `今天 ${describeSelectedDate(now)}`
   calendarDetailTitle.textContent = `${calendarCursor.getFullYear()}年${calendarCursor.getMonth() + 1}月`
+  renderAlmanacDetail(selectedDate)
   const { cells } = buildMonthGrid(calendarCursor, { includeLunar: true, today: now })
   calendarDetailGrid.innerHTML = ''
   for (const cell of cells) {
@@ -522,19 +559,23 @@ function renderAlmanac(): void {
     button.className = 'almanac-cell'
     if (cell.inMonth) button.classList.add('in-month')
     if (cell.isToday) button.classList.add('is-today')
+    if (cell.isSolarTerm) button.classList.add('is-term')
+    if (cell.dateKey) {
+      const parsed = parseDateKey(cell.dateKey)
+      const weekday = parsed?.getDay()
+      if (weekday === 0 || weekday === 6) button.classList.add('is-weekend')
+    }
     if (cell.dateKey && cell.dateKey === selectedDateKey) button.classList.add('is-selected')
     const day = document.createElement('span')
     day.className = 'day'
     day.textContent = String(cell.day)
     const lunar = document.createElement('span')
     lunar.className = 'lunar'
-    lunar.textContent = cell.lunarText ?? ''
+    lunar.textContent = cell.subText ?? cell.lunarText ?? ''
     button.append(day, lunar)
     button.addEventListener('click', () => {
       if (!cell.dateKey) return
       selectedDateKey = cell.dateKey
-      const [y, m, d] = cell.dateKey.split('-').map(Number)
-      calendarDetailSelected.textContent = describeSelectedDate(new Date(y!, m! - 1, d!))
       renderAlmanac()
     })
     calendarDetailGrid.appendChild(button)
@@ -545,7 +586,6 @@ function showCalendar(): void {
   const now = new Date()
   calendarCursor = new Date(now.getFullYear(), now.getMonth(), 1)
   selectedDateKey = `${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}`
-  calendarDetailSelected.textContent = describeSelectedDate(now)
   renderAlmanac()
   showPane('calendar')
 }

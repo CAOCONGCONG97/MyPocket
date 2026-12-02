@@ -253,21 +253,38 @@
         <div class="embed-bar window-bar">
           <button type="button" id="backHomeFromCalendar">返回</button>
         </div>
-        <header class="hero">
+        <header class="hero almanac-hero">
           <h1>万年历</h1>
           <p class="hint" id="calendarDetailToday">今天</p>
         </header>
-        <div class="almanac-card">
-          <div class="almanac-nav">
-            <button type="button" id="calendarPrevMonth">上一月</button>
-            <strong id="calendarDetailTitle">2026年12月</strong>
-            <button type="button" id="calendarNextMonth">下一月</button>
+        <div class="almanac-layout">
+          <div class="almanac-card almanac-month-pane">
+            <div class="almanac-nav">
+              <button type="button" id="calendarPrevMonth">上一月</button>
+              <strong id="calendarDetailTitle">2026年12月</strong>
+              <button type="button" id="calendarNextMonth">下一月</button>
+            </div>
+            <div class="home-calendar-weekdays almanac-weekdays" aria-hidden="true">
+              <span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span>
+            </div>
+            <div class="almanac-grid" id="calendarDetailGrid"></div>
           </div>
-          <div class="home-calendar-weekdays almanac-weekdays" aria-hidden="true">
-            <span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span>
-          </div>
-          <div class="almanac-grid" id="calendarDetailGrid"></div>
-          <p class="hint" id="calendarDetailSelected">选择日期查看农历</p>
+          <aside class="almanac-card almanac-detail-pane" id="almanacDetailPane" aria-live="polite">
+            <div class="almanac-detail-head">
+              <p class="almanac-detail-solar" id="almanacDetailSolar">—</p>
+              <div class="almanac-detail-daybox" id="almanacDetailDay">—</div>
+            </div>
+            <p class="almanac-detail-lunar" id="almanacDetailLunar">—</p>
+            <p class="almanac-detail-ganzhi" id="almanacDetailGanzhi">—</p>
+            <p class="almanac-detail-meta" id="almanacDetailMeta">—</p>
+            <div class="almanac-detail-tags">
+              <span class="almanac-tag"><em>生肖</em><strong id="almanacDetailZodiac">—</strong></span>
+              <span class="almanac-tag"><em>星座</em><strong id="almanacDetailConstellation">—</strong></span>
+              <span class="almanac-tag" id="almanacDetailTermTag" hidden><em>节气</em><strong id="almanacDetailTerm">—</strong></span>
+            </div>
+            <p class="almanac-detail-note">宜忌需权威黄历数据，当前先提供节气、农历与干支。</p>
+            <p class="hint" id="calendarDetailSelected" hidden>选择日期查看农历</p>
+          </aside>
         </div>
       </section>
 
