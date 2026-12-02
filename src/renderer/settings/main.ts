@@ -297,6 +297,11 @@ const almanacDetailZodiac = document.getElementById('almanacDetailZodiac') as HT
 const almanacDetailConstellation = document.getElementById('almanacDetailConstellation') as HTMLElement
 const almanacDetailTermTag = document.getElementById('almanacDetailTermTag') as HTMLElement
 const almanacDetailTerm = document.getElementById('almanacDetailTerm') as HTMLElement
+const almanacDetailYi = document.getElementById('almanacDetailYi') as HTMLElement
+const almanacDetailJi = document.getElementById('almanacDetailJi') as HTMLElement
+const almanacDetailExtra = document.getElementById('almanacDetailExtra') as HTMLElement
+const almanacDetailNote = document.getElementById('almanacDetailNote') as HTMLElement
+let almanacRemoteRequest = 0
 const weatherCard = document.getElementById('weatherCard') as HTMLButtonElement
 const weatherCityEl = document.getElementById('weatherCity') as HTMLElement
 const weatherTempEl = document.getElementById('weatherTemp') as HTMLElement
@@ -522,6 +527,10 @@ function parseDateKey(dateKey: string): Date | null {
   return new Date(y, m - 1, d)
 }
 
+function formatYiJi(items: string[]): string {
+  return items.length > 0 ? items.join('、') : '—'
+}
+
 function renderAlmanacDetail(date: Date): void {
   const lunar = toLunar(date)
   const detail = buildAlmanacDayDetail(date, lunar?.label)
@@ -540,6 +549,40 @@ function renderAlmanacDetail(date: Date): void {
     almanacDetailTerm.textContent = '—'
   }
   calendarDetailSelected.textContent = describeSelectedDate(date)
+
+  almanacDetailYi.textContent = '加载中…'
+  almanacDetailJi.textContent = '加载中…'
+  almanacDetailExtra.hidden = true
+  almanacDetailExtra.textContent = ''
+  almanacDetailNote.textContent = '宜忌来自联网黄历；失败时保留本地节气/农历/干支。'
+  const requestId = ++almanacRemoteRequest
+  const dateKey = detail.dateKey
+  void window.pocket.almanacGetDay(dateKey).then((view) => {
+    if (requestId !== almanacRemoteRequest) {
+      return
+    }
+    if (!view.ok || !view.remote) {
+      almanacDetailYi.textContent = '—'
+      almanacDetailJi.textContent = '—'
+      almanacDetailNote.textContent = view.message
+        ? `宜忌暂不可用（${view.message}），已显示本地节气/农历/干支。`
+        : '宜忌暂不可用，已显示本地节气/农历/干支。'
+      return
+    }
+    almanacDetailYi.textContent = formatYiJi(view.remote.yi)
+    almanacDetailJi.textContent = formatYiJi(view.remote.ji)
+    const extras = [
+      view.remote.chong,
+      view.remote.sha ? `煞：${view.remote.sha}` : '',
+      view.remote.pengzu ? `彭祖：${view.remote.pengzu}` : ''
+    ].filter(Boolean)
+    if (extras.length > 0) {
+      almanacDetailExtra.hidden = false
+      almanacDetailExtra.textContent = extras.join(' · ')
+    }
+    const cacheHint = view.fromCache ? '缓存' : '联网'
+    almanacDetailNote.textContent = `宜忌来源 ${view.remote.source}（${cacheHint}）`
+  })
 }
 
 function renderAlmanac(): void {

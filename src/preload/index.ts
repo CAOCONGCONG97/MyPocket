@@ -439,6 +439,27 @@ const api = {
     tools: Array<{ id: string; pinned: boolean; hidden: boolean }>
   ): Promise<{ tools: Array<{ id: string; pinned: boolean; hidden: boolean }> }> =>
     ipcRenderer.invoke('homeTools:save', tools),
+  almanacGetDay: (
+    dateKey: string,
+    options?: { force?: boolean }
+  ): Promise<{
+    ok: boolean
+    dateKey: string
+    remote: {
+      dateKey: string
+      yi: string[]
+      ji: string[]
+      chong?: string
+      sha?: string
+      pengzu?: string
+      shenwei?: string
+      source: string
+      provider: string
+      fetchedAt: number
+    } | null
+    fromCache: boolean
+    message?: string
+  }> => ipcRenderer.invoke('almanac:getDay', dateKey, options),
   cloudGet: (): Promise<{ serverUrl: string; hasToken: boolean; hasBackupPassword: boolean }> =>
     ipcRenderer.invoke('cloud:get'),
   cloudSave: (input: {

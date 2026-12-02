@@ -282,7 +282,18 @@
               <span class="almanac-tag"><em>星座</em><strong id="almanacDetailConstellation">—</strong></span>
               <span class="almanac-tag" id="almanacDetailTermTag" hidden><em>节气</em><strong id="almanacDetailTerm">—</strong></span>
             </div>
-            <p class="almanac-detail-note">宜忌需权威黄历数据，当前先提供节气、农历与干支。</p>
+            <div class="almanac-yiji" id="almanacYiji">
+              <div class="almanac-yiji-row">
+                <span class="almanac-yiji-badge is-yi">宜</span>
+                <p class="almanac-yiji-text" id="almanacDetailYi">加载中…</p>
+              </div>
+              <div class="almanac-yiji-row">
+                <span class="almanac-yiji-badge is-ji">忌</span>
+                <p class="almanac-yiji-text" id="almanacDetailJi">加载中…</p>
+              </div>
+              <p class="almanac-yiji-extra" id="almanacDetailExtra" hidden></p>
+            </div>
+            <p class="almanac-detail-note" id="almanacDetailNote">宜忌来自联网黄历；失败时保留本地节气/农历/干支。</p>
             <p class="hint" id="calendarDetailSelected" hidden>选择日期查看农历</p>
           </aside>
         </div>

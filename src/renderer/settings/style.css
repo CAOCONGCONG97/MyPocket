@@ -1401,6 +1401,55 @@ button.home-widget:hover {
   font-weight: 700;
 }
 
+.almanac-yiji {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 6px;
+  padding-top: 8px;
+  border-top: 1px solid #e6edf3;
+}
+
+.almanac-yiji-row {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  gap: 8px;
+  align-items: start;
+}
+
+.almanac-yiji-badge {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #fff;
+}
+
+.almanac-yiji-badge.is-yi {
+  background: #3f8f6b;
+}
+
+.almanac-yiji-badge.is-ji {
+  background: #c45c6a;
+}
+
+.almanac-yiji-text {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: #3a4c5c;
+}
+
+.almanac-yiji-extra {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.4;
+  color: #5b6f82;
+}
+
 .almanac-detail-note {
   margin: 8px 0 0;
   font-size: 11px;
