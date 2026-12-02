@@ -114,6 +114,10 @@ const vaultApi = {
   }> => ipcRenderer.invoke('vault:import'),
   setIdleMinutes: (minutes: number): Promise<{ idleLockMinutes: number; status: VaultStatus }> =>
     ipcRenderer.invoke('vault:idle', minutes),
+  setRequireUnlockPassword: (
+    required: boolean
+  ): Promise<{ ok: boolean; message?: string; prefs?: { requireUnlockPassword: boolean }; status?: VaultStatus }> =>
+    ipcRenderer.invoke('vault:setRequireUnlockPassword', required),
   acknowledgeWarning: (): Promise<VaultStatus> => ipcRenderer.invoke('vault:ack-warning'),
   abandon: (): Promise<{ ok: boolean; cancelled?: boolean; status?: VaultStatus }> =>
     ipcRenderer.invoke('vault:abandon'),
@@ -272,10 +276,36 @@ const api = {
     ipcRenderer.on('settings:show-haxun', listener)
     return () => ipcRenderer.removeListener('settings:show-haxun', listener)
   },
+  onShowBackup: (handler: () => void): (() => void) => {
+    const listener = (): void => handler()
+    ipcRenderer.on('settings:show-backup', listener)
+    return () => ipcRenderer.removeListener('settings:show-backup', listener)
+  },
+  homeHotkeysGet: (): Promise<{
+    hotkeys: Record<string, string>
+    labels: Record<string, string>
+    conflicts: Array<{ accelerator: string; owners: string[] }>
+  }> => ipcRenderer.invoke('homeHotkeys:get'),
+  homeHotkeysSave: (
+    hotkeys: Record<string, string>
+  ): Promise<{
+    hotkeys: Record<string, string>
+    labels: Record<string, string>
+    conflicts: Array<{ accelerator: string; owners: string[] }>
+  }> => ipcRenderer.invoke('homeHotkeys:save', hotkeys),
   openRestSettings: (): Promise<void> => ipcRenderer.invoke('settings:open-rest'),
   fitHomeWindow: (contentHeight: number): Promise<{ height: number }> =>
     ipcRenderer.invoke('settings:fit-home', contentHeight),
-  pocketSummary: (): Promise<{ restLabel: string; vaultUnlocked: boolean }> => ipcRenderer.invoke('pocket:summary'),
+  pocketSummary: (): Promise<{
+    restLabel: string
+    vaultUnlocked: boolean
+    restEnabled: boolean
+    phase: string | null
+    workRemainingMs: number | null
+    restRemainingMs: number | null
+  }> => ipcRenderer.invoke('pocket:summary'),
+  pocketExtendWork: (minutes: number): Promise<{ ok: boolean; message?: string }> =>
+    ipcRenderer.invoke('pocket:extendWork', minutes),
   homeWidgetsGet: (): Promise<{
     countdowns: Array<{
       id: string
@@ -323,22 +353,28 @@ const api = {
     hotSources: Array<{ id: string; enabled: boolean }>
     activeHotSource: string
   }> => ipcRenderer.invoke('homeFeed:getPrefs'),
-  homeFeedWeather: (): Promise<
-    | {
-        ok: true
-        data: {
-          city: string
-          query: string
-          temp: number
-          text: string
-          high: number
-          low: number
-          days: Array<{ date: string; weekday: string; text: string; high: number; low: number }>
-          updatedAt: number
-        }
-      }
-    | { ok: false; message: string }
-  > => ipcRenderer.invoke('homeFeed:weather'),
+  homeFeedWeather: (): Promise<{
+    ok: boolean
+    data?: {
+      city: string
+      query: string
+      temp: number
+      text: string
+      high: number
+      low: number
+      days: Array<{ date: string; weekday: string; text: string; high: number; low: number }>
+      updatedAt: number
+    }
+    message?: string
+    meta: {
+      source: string
+      provider: string
+      fetchedAt: number
+      fromCache: boolean
+      stale: boolean
+      error?: string
+    }
+  }> => ipcRenderer.invoke('homeFeed:weather'),
   homeFeedSetWeatherCity: (
     city: string
   ): Promise<{
@@ -347,21 +383,28 @@ const api = {
       hotSources: Array<{ id: string; enabled: boolean }>
       activeHotSource: string
     }
-    weather:
-      | {
-          ok: true
-          data: {
-            city: string
-            query: string
-            temp: number
-            text: string
-            high: number
-            low: number
-            days: Array<{ date: string; weekday: string; text: string; high: number; low: number }>
-            updatedAt: number
-          }
-        }
-      | { ok: false; message: string }
+    weather: {
+      ok: boolean
+      data?: {
+        city: string
+        query: string
+        temp: number
+        text: string
+        high: number
+        low: number
+        days: Array<{ date: string; weekday: string; text: string; high: number; low: number }>
+        updatedAt: number
+      }
+      message?: string
+      meta: {
+        source: string
+        provider: string
+        fetchedAt: number
+        fromCache: boolean
+        stale: boolean
+        error?: string
+      }
+    }
   }> => ipcRenderer.invoke('homeFeed:setWeatherCity', city),
   homeFeedSaveHotPrefs: (input: {
     hotSources?: Array<{ id: string; enabled: boolean }>
@@ -373,17 +416,29 @@ const api = {
   }> => ipcRenderer.invoke('homeFeed:saveHotPrefs', input),
   homeFeedHotList: (
     source?: string
-  ): Promise<
-    | {
-        ok: true
-        source: string
-        items: Array<{ rank: number; title: string; url: string; heat?: string }>
-        updatedAt: number
-      }
-    | { ok: false; source: string; message: string }
-  > => ipcRenderer.invoke('homeFeed:hotList', source),
+  ): Promise<{
+    ok: boolean
+    source: string
+    items: Array<{ rank: number; title: string; url: string; heat?: string }>
+    message?: string
+    meta: {
+      source: string
+      provider: string
+      fetchedAt: number
+      fromCache: boolean
+      stale: boolean
+      error?: string
+    }
+  }> => ipcRenderer.invoke('homeFeed:hotList', source),
   homeFeedOpenLink: (href: string): Promise<{ ok: boolean; message?: string }> =>
     ipcRenderer.invoke('homeFeed:openLink', href),
+  homeToolsGet: (): Promise<{
+    tools: Array<{ id: string; pinned: boolean; hidden: boolean }>
+  } | null> => ipcRenderer.invoke('homeTools:get'),
+  homeToolsSave: (
+    tools: Array<{ id: string; pinned: boolean; hidden: boolean }>
+  ): Promise<{ tools: Array<{ id: string; pinned: boolean; hidden: boolean }> }> =>
+    ipcRenderer.invoke('homeTools:save', tools),
   cloudGet: (): Promise<{ serverUrl: string; hasToken: boolean; hasBackupPassword: boolean }> =>
     ipcRenderer.invoke('cloud:get'),
   cloudSave: (input: {

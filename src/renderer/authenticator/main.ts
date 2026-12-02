@@ -14,6 +14,7 @@ type AccountPublic = {
   period: number
   createdAt: number
   updatedAt: number
+  isDefault?: boolean
 }
 
 type TotpLiveCode = {

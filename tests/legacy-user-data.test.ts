@@ -63,7 +63,7 @@ describe('legacy user data', () => {
 
   it('still opens a vault file written with the previous app id', () => {
     const cipher = sealVault('{"entries":[]}', 'pw')
-    const opened = openVault({ ...cipher, app: LEGACY_VAULT_APP } as VaultCipher, 'pw')
+    const opened = openVault({ ...cipher, app: LEGACY_VAULT_APP } as unknown as VaultCipher, 'pw')
     expect(opened).toBe('{"entries":[]}')
   })
 })

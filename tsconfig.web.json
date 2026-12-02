@@ -7,7 +7,14 @@
     "skipLibCheck": true,
     "target": "ES2022",
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
-    "types": []
+    "types": [],
+    "moduleDetection": "force"
   },
-  "include": ["src/renderer/**/*"]
+  "include": [
+    "src/renderer/**/*",
+    "src/preload/**/*",
+    "src/shared/**/*",
+    "src/core/**/*",
+    "src/types/**/*.d.ts"
+  ]
 }

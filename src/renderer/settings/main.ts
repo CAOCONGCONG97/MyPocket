@@ -26,12 +26,22 @@ import {
 } from '../../shared/home-widgets'
 import {
   HOT_SOURCE_DEFS,
+  normalizeHomeFeedPrefs,
   type HomeFeedPrefs,
   type HotSourceId,
   type HotSourcePref,
   type WeatherSnapshot
 } from '../../shared/home-feed'
+import {
+  normalizeHomeToolsState,
+  type HomeToolPref,
+  type HomeToolsState
+} from '../../shared/home-tools'
 import { weatherIconHtml } from '../../shared/weather-icons'
+import { marksForDateKey } from '../../shared/home-next-action'
+import type { HomeToolId } from '../../shared/home-tools'
+import { formatOnlineFeedMeta, type FeedMetaView } from './controllers/feed'
+import { applyHomeToolsLayout, renderToolsManageList } from './controllers/home-tools'
 const form = document.getElementById('form') as HTMLFormElement
 const modeFixed = document.getElementById('modeFixed') as HTMLInputElement
 const modeCumulative = document.getElementById('modeCumulative') as HTMLInputElement
@@ -214,8 +224,12 @@ document.getElementById('backHomeFromBackup')?.addEventListener('click', () => {
   showHome()
 })
 
-function openInside(page: string): void {
-  window.location.href = new URL(`../${page}/index.html?embed=1`, window.location.href).href
+function openInside(page: string, query: Record<string, string> = {}): void {
+  const url = new URL(`../${page}/index.html?embed=1`, window.location.href)
+  for (const [key, value] of Object.entries(query)) {
+    url.searchParams.set(key, value)
+  }
+  window.location.href = url.href
 }
 
 document.getElementById('openAuthenticator')?.addEventListener('click', () => {
@@ -281,19 +295,45 @@ const weatherTextEl = document.getElementById('weatherText') as HTMLElement
 const weatherRangeEl = document.getElementById('weatherRange') as HTMLElement
 const weatherDaysEl = document.getElementById('weatherDays') as HTMLElement
 const weatherErrorEl = document.getElementById('weatherError') as HTMLElement
+const weatherMetaEl = document.getElementById('weatherMeta') as HTMLElement
 const weatherCityDialog = document.getElementById('weatherCityDialog') as HTMLDialogElement
 const weatherCityInput = document.getElementById('weatherCityInput') as HTMLInputElement
 const weatherCityError = document.getElementById('weatherCityError') as HTMLElement
+const hotSection = document.getElementById('hotSection') as HTMLElement
 const hotTabsEl = document.getElementById('hotTabs') as HTMLElement
 const hotListEl = document.getElementById('hotList') as HTMLElement
+const hotMetaEl = document.getElementById('hotMeta') as HTMLElement
 const hotManageDialog = document.getElementById('hotManageDialog') as HTMLDialogElement
 const hotManageList = document.getElementById('hotManageList') as HTMLElement
+const homeToolsGrid = document.getElementById('homeToolsGrid') as HTMLElement
+const toolsManageDialog = document.getElementById('toolsManageDialog') as HTMLDialogElement
+const toolsManageList = document.getElementById('toolsManageList') as HTMLElement
+const asideRest = document.getElementById('asideRest') as HTMLElement
+const asideNotes = document.getElementById('asideNotes') as HTMLElement
+const asideClipboard = document.getElementById('asideClipboard') as HTMLElement
+const pinnedToolsGrid = document.getElementById('pinnedToolsGrid') as HTMLElement
+const allToolsGrid = document.getElementById('allToolsGrid') as HTMLElement
+const allToolsToggle = document.getElementById('allToolsToggle') as HTMLButtonElement
+const toolsHotkeyError = document.getElementById('toolsHotkeyError') as HTMLElement
 
 let countdowns: CountdownItem[] = []
 let calendarCursor = new Date()
 let feedPrefs: HomeFeedPrefs | null = null
 let draftHotSources: HotSourcePref[] = []
+let toolsState: HomeToolsState = normalizeHomeToolsState(null)
+let draftTools: HomeToolPref[] = []
+let draftHotkeys: Partial<Record<HomeToolId, string>> = {}
 let selectedDateKey = ''
+let lastWeatherData: WeatherSnapshot | null = null
+let lastHotItems: Array<{ rank: number; title: string; url: string; heat?: string }> = []
+let latestSummary: {
+  restLabel: string
+  restEnabled: boolean
+  phase: string | null
+  workRemainingMs: number | null
+  restRemainingMs: number | null
+} | null = null
+let allToolsOpen = false
 
 function currentCountdownKind(): CountdownKind {
   const value = countdownKindInput.value
@@ -426,12 +466,35 @@ function renderMiniCalendar(now = new Date()): void {
   calendarMonthLabel.textContent = `${now.getMonth() + 1}月`
   calendarLunar.textContent = toLunar(now)?.label ?? '农历'
   const { cells } = buildMonthGrid(now)
+  const todayKey = `${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}`
+  const hasRestToday = Boolean(
+    latestSummary?.restEnabled &&
+      ((latestSummary.phase === 'working' && Number(latestSummary.workRemainingMs) > 0) ||
+        latestSummary.phase === 'resting')
+  )
   calendarGrid.innerHTML = ''
   for (const cell of cells) {
     const span = document.createElement('span')
     span.textContent = String(cell.day)
     if (cell.inMonth) span.classList.add('in-month')
     if (cell.isToday) span.classList.add('is-today')
+    if (cell.inMonth && cell.dateKey) {
+      const marks = marksForDateKey(cell.dateKey, countdowns, {
+        todayKey,
+        hasRestToday
+      })
+      if (marks.count > 0) {
+        span.classList.add('has-marks')
+        if (marks.count > 1) span.classList.add('mark-multi')
+        if (marks.count >= 2) span.classList.add('mark-count')
+        span.title = `今日相关 ${marks.count} 项，点按管理`
+        span.style.cursor = 'pointer'
+        span.addEventListener('click', (event) => {
+          event.stopPropagation()
+          countdownDialog.showModal()
+        })
+      }
+    }
     calendarGrid.appendChild(span)
   }
 }
@@ -555,6 +618,7 @@ async function loadHomeWidgets(): Promise<void> {
 }
 
 function renderWeather(data: WeatherSnapshot): void {
+  lastWeatherData = data
   weatherErrorEl.hidden = true
   weatherCityEl.textContent = data.city
   weatherTempEl.textContent = `${Math.round(data.temp)}°`
@@ -586,9 +650,28 @@ function renderWeather(data: WeatherSnapshot): void {
   })
 }
 
+function setWeatherMeta(meta: FeedMetaView | null, refreshing = false): void {
+  if (!meta) {
+    weatherMetaEl.textContent = refreshing ? '联网数据 · 刷新中' : '联网数据'
+    return
+  }
+  weatherMetaEl.textContent = formatOnlineFeedMeta(meta, refreshing)
+}
+
+function setHotMeta(meta: FeedMetaView | null, refreshing = false): void {
+  if (!meta) {
+    hotMetaEl.textContent = refreshing ? '联网数据 · 刷新中' : '联网数据'
+    return
+  }
+  hotMetaEl.textContent = formatOnlineFeedMeta(meta, refreshing)
+}
+
 function showWeatherError(message: string): void {
   weatherErrorEl.hidden = false
   weatherErrorEl.textContent = message
+  if (lastWeatherData) {
+    return
+  }
   weatherTempEl.textContent = '--°'
   weatherIconEl.innerHTML = weatherIconHtml('未知', 40)
   weatherTextEl.textContent = '暂不可用'
@@ -597,17 +680,34 @@ function showWeatherError(message: string): void {
 }
 
 async function loadWeather(): Promise<void> {
-  weatherTextEl.textContent = '加载中…'
   weatherErrorEl.hidden = true
+  weatherCard.classList.add('is-refreshing')
+  if (!lastWeatherData) {
+    weatherTextEl.textContent = '加载中…'
+  }
+  setWeatherMeta(null, true)
   try {
     const result = await window.pocket.homeFeedWeather()
-    if (!result.ok) {
-      showWeatherError(result.message)
+    if (result.data) {
+      lastWeatherData = result.data
+      renderWeather(result.data)
+    }
+    setWeatherMeta(result.meta, false)
+    if (!result.ok && !result.data) {
+      showWeatherError(result.message ?? '天气加载失败')
       return
     }
-    renderWeather(result.data)
+    if (result.meta.stale && result.message) {
+      weatherErrorEl.hidden = false
+      weatherErrorEl.textContent = result.message
+    } else {
+      weatherErrorEl.hidden = true
+    }
   } catch (error) {
     showWeatherError(error instanceof Error ? error.message : '天气加载失败')
+    setWeatherMeta(null, false)
+  } finally {
+    weatherCard.classList.remove('is-refreshing')
   }
 }
 
@@ -634,26 +734,18 @@ function renderHotTabs(): void {
 }
 
 function renderHotList(
-  result:
-    | { ok: true; items: Array<{ rank: number; title: string; url: string; heat?: string }> }
-    | { ok: false; message: string }
+  items: Array<{ rank: number; title: string; url: string; heat?: string }>,
+  emptyMessage?: string
 ): void {
   hotListEl.innerHTML = ''
-  if (!result.ok) {
+  if (items.length === 0) {
     const empty = document.createElement('p')
     empty.className = 'home-hot-empty'
-    empty.textContent = result.message
+    empty.textContent = emptyMessage ?? '暂无热搜'
     hotListEl.appendChild(empty)
     return
   }
-  if (result.items.length === 0) {
-    const empty = document.createElement('p')
-    empty.className = 'home-hot-empty'
-    empty.textContent = '暂无热搜'
-    hotListEl.appendChild(empty)
-    return
-  }
-  for (const item of result.items) {
+  for (const item of items) {
     const row = document.createElement('button')
     row.type = 'button'
     row.className = 'home-hot-item'
@@ -678,19 +770,31 @@ function renderHotList(
 }
 
 async function loadHotList(source?: string): Promise<void> {
-  hotListEl.innerHTML = ''
-  const loading = document.createElement('p')
-  loading.className = 'home-hot-empty'
-  loading.textContent = '正在加载热搜…'
-  hotListEl.appendChild(loading)
+  hotSection.classList.add('is-refreshing')
+  setHotMeta(null, true)
+  if (lastHotItems.length === 0) {
+    hotListEl.innerHTML = ''
+    const loading = document.createElement('p')
+    loading.className = 'home-hot-empty'
+    loading.textContent = '正在加载热搜…'
+    hotListEl.appendChild(loading)
+  }
   try {
     const result = await window.pocket.homeFeedHotList(source)
-    renderHotList(result)
+    if (result.items.length > 0) {
+      lastHotItems = result.items
+      renderHotList(result.items)
+    } else if (!result.ok) {
+      renderHotList(lastHotItems, result.message)
+    } else {
+      renderHotList([], '暂无热搜')
+    }
+    setHotMeta(result.meta, false)
   } catch (error) {
-    renderHotList({
-      ok: false,
-      message: error instanceof Error ? error.message : '热搜加载失败'
-    })
+    renderHotList(lastHotItems, error instanceof Error ? error.message : '热搜加载失败')
+    setHotMeta(null, false)
+  } finally {
+    hotSection.classList.remove('is-refreshing')
   }
 }
 
@@ -698,7 +802,7 @@ async function switchHotSource(id: HotSourceId): Promise<void> {
   if (!feedPrefs) {
     return
   }
-  feedPrefs = await window.pocket.homeFeedSaveHotPrefs({ activeHotSource: id })
+  feedPrefs = normalizeHomeFeedPrefs(await window.pocket.homeFeedSaveHotPrefs({ activeHotSource: id }))
   renderHotTabs()
   await loadHotList(id)
 }
@@ -743,12 +847,117 @@ function renderHotManageList(): void {
   })
 }
 
+function syncToolsFold(pinnedCount: number, allCount: number): void {
+  if (allCount <= 0) {
+    allToolsToggle.hidden = true
+    allToolsGrid.hidden = true
+    allToolsToggle.setAttribute('aria-expanded', 'false')
+    return
+  }
+  allToolsToggle.hidden = false
+  allToolsToggle.textContent = allToolsOpen ? '收起全部工具' : `全部工具（${allCount}）`
+  allToolsToggle.setAttribute('aria-expanded', allToolsOpen ? 'true' : 'false')
+  allToolsGrid.hidden = !allToolsOpen
+  if (pinnedCount === 0 && !allToolsOpen) {
+    allToolsOpen = true
+    allToolsToggle.textContent = '收起全部工具'
+    allToolsToggle.setAttribute('aria-expanded', 'true')
+    allToolsGrid.hidden = false
+  }
+}
+
+function layoutHomeTools(): void {
+  const counts = applyHomeToolsLayout(homeToolsGrid, pinnedToolsGrid, allToolsGrid, toolsState)
+  syncToolsFold(counts.pinnedCount, counts.allCount)
+}
+
+async function loadHomeTools(): Promise<void> {
+  const raw = await window.pocket.homeToolsGet()
+  toolsState = normalizeHomeToolsState(raw)
+  layoutHomeTools()
+}
+
+function redrawToolsManage(): void {
+  renderToolsManageList(toolsManageList, draftTools, draftHotkeys, redrawToolsManage)
+}
+
+async function refreshAside(): Promise<void> {
+  try {
+    const summary = await window.pocket.pocketSummary()
+    latestSummary = summary
+    asideRest.textContent = summary.restLabel
+    renderMiniCalendar()
+  } catch {
+    asideRest.textContent = '暂不可用'
+  }
+  try {
+    const listed = await window.notes.list('all')
+    asideNotes.innerHTML = ''
+    const notes = listed.notes.slice(0, 4)
+    if (notes.length === 0) {
+      const empty = document.createElement('li')
+      empty.className = 'is-empty'
+      empty.textContent = '暂无笔记'
+      asideNotes.appendChild(empty)
+    } else {
+      for (const note of notes) {
+        const btn = document.createElement('button')
+        btn.type = 'button'
+        btn.className = 'home-aside-item'
+        btn.textContent = note.title || '未命名'
+        btn.addEventListener('click', () => openInside('notes', { note: note.id }))
+        asideNotes.appendChild(btn)
+      }
+    }
+  } catch {
+    asideNotes.innerHTML = '<li class="is-empty">暂不可用</li>'
+  }
+  try {
+    const listed = await window.clipboardHistory.list()
+    asideClipboard.innerHTML = ''
+    const items = listed.items.slice(0, 4)
+    if (items.length === 0) {
+      const empty = document.createElement('li')
+      empty.className = 'is-empty'
+      empty.textContent = '暂无记录'
+      asideClipboard.appendChild(empty)
+    } else {
+      items.forEach((item, index) => {
+        const btn = document.createElement('button')
+        btn.type = 'button'
+        btn.className = 'home-aside-item'
+        btn.textContent = item.kind === 'text' ? item.preview : '[图片]'
+        btn.addEventListener('click', () => {
+          void (async () => {
+            if (item.kind === 'text') {
+              const result = await window.clipboardHistory.copy(index)
+              if (!result.ok) {
+                openInside('clipboard')
+              }
+              return
+            }
+            openInside('clipboard')
+          })()
+        })
+        asideClipboard.appendChild(btn)
+      })
+    }
+  } catch {
+    asideClipboard.innerHTML = '<li class="is-empty">暂不可用</li>'
+  }
+}
+
 async function loadHomeFeed(): Promise<void> {
   const prefs = await window.pocket.homeFeedGetPrefs()
-  feedPrefs = prefs as HomeFeedPrefs
+  feedPrefs = normalizeHomeFeedPrefs(prefs)
   weatherCityEl.textContent = feedPrefs.weatherCity
   renderHotTabs()
-  await Promise.all([loadWeather(), loadHotList(feedPrefs.activeHotSource)])
+  await Promise.all([
+    loadWeather(),
+    loadHotList(feedPrefs.activeHotSource),
+    loadHomeTools(),
+    refreshAside()
+  ])
   await requestFitHomeWindow()
 }
 
@@ -760,15 +969,7 @@ async function persistCountdowns(next: CountdownItem[]): Promise<void> {
 }
 
 async function refreshHome(): Promise<void> {
-  const summary = await window.pocket.pocketSummary()
-  const restStatus = document.getElementById('restStatus')
-  const vaultStatus = document.getElementById('vaultStatus')
-  if (restStatus) {
-    restStatus.textContent = summary.restLabel
-  }
-  if (vaultStatus) {
-    vaultStatus.textContent = summary.vaultUnlocked ? '密码库已解锁' : '密码库已锁定'
-  }
+  await refreshAside()
 }
 
 const cloudServer = document.getElementById('cloudServer') as HTMLInputElement
@@ -1088,14 +1289,18 @@ document.getElementById('weatherCityForm')?.addEventListener('submit', (event) =
     }
     try {
       const result = await window.pocket.homeFeedSetWeatherCity(city)
-      feedPrefs = result.prefs
-      if (!result.weather.ok) {
+      feedPrefs = normalizeHomeFeedPrefs(result.prefs)
+      if (result.weather.data) {
+        lastWeatherData = result.weather.data
+        renderWeather(result.weather.data)
+      }
+      setWeatherMeta(result.weather.meta, false)
+      if (!result.weather.ok && !result.weather.data) {
         weatherCityError.hidden = false
-        weatherCityError.textContent = result.weather.message
-        showWeatherError(result.weather.message)
+        weatherCityError.textContent = result.weather.message ?? '切换失败'
+        showWeatherError(result.weather.message ?? '切换失败')
         return
       }
-      renderWeather(result.weather.data)
       weatherCityDialog.close()
       await requestFitHomeWindow()
     } catch (error) {
@@ -1124,17 +1329,95 @@ document.getElementById('hotManageSave')?.addEventListener('click', () => {
     const activeStillEnabled = draftHotSources.some(
       (item) => item.enabled && item.id === feedPrefs?.activeHotSource
     )
-    feedPrefs = await window.pocket.homeFeedSaveHotPrefs({
-      hotSources: draftHotSources,
-      activeHotSource: activeStillEnabled
-        ? feedPrefs?.activeHotSource
-        : draftHotSources.find((item) => item.enabled)?.id
-    })
+    feedPrefs = normalizeHomeFeedPrefs(
+      await window.pocket.homeFeedSaveHotPrefs({
+        hotSources: draftHotSources,
+        activeHotSource: activeStillEnabled
+          ? feedPrefs?.activeHotSource
+          : draftHotSources.find((item) => item.enabled)?.id
+      })
+    )
     hotManageDialog.close()
     renderHotTabs()
     await loadHotList(feedPrefs.activeHotSource)
     await requestFitHomeWindow()
   })()
+})
+
+document.getElementById('toolsManageBtn')?.addEventListener('click', () => {
+  void (async () => {
+    draftTools = toolsState.tools.map((item) => ({ ...item }))
+    const hotkeys = await window.pocket.homeHotkeysGet()
+    draftHotkeys = { ...(hotkeys.hotkeys as Partial<Record<HomeToolId, string>>) }
+    toolsHotkeyError.hidden = true
+    redrawToolsManage()
+    toolsManageDialog.showModal()
+  })()
+})
+
+document.getElementById('toolsManageCancel')?.addEventListener('click', () => {
+  toolsManageDialog.close()
+})
+
+document.getElementById('toolsManageSave')?.addEventListener('click', () => {
+  void (async () => {
+    if (draftTools.every((item) => item.hidden)) {
+      window.alert('请至少保留一个工具')
+      return
+    }
+    toolsHotkeyError.hidden = true
+    try {
+      await window.pocket.homeHotkeysSave(draftHotkeys as Record<string, string>)
+    } catch (error) {
+      toolsHotkeyError.hidden = false
+      toolsHotkeyError.textContent = error instanceof Error ? error.message : '快捷键保存失败'
+      return
+    }
+    toolsState = normalizeHomeToolsState(await window.pocket.homeToolsSave(draftTools))
+    layoutHomeTools()
+    toolsManageDialog.close()
+    await requestFitHomeWindow()
+  })()
+})
+
+allToolsToggle.addEventListener('click', () => {
+  allToolsOpen = !allToolsOpen
+  layoutHomeTools()
+  void requestFitHomeWindow()
+})
+
+document.getElementById('asideRestSetup')?.addEventListener('click', () => {
+  showRestSettings()
+})
+
+document.getElementById('asideRestSnooze')?.addEventListener('click', () => {
+  void (async () => {
+    const result = await window.pocket.pocketExtendWork(10)
+    if (!result.ok) {
+      window.alert(result.message ?? '无法延后')
+      return
+    }
+    await refreshAside()
+  })()
+})
+
+document.getElementById('asideNotesAll')?.addEventListener('click', () => {
+  openInside('notes')
+})
+
+document.getElementById('asideClipboardAll')?.addEventListener('click', () => {
+  openInside('clipboard')
+})
+
+window.pocket.onShowBackup(() => {
+  showBackup()
+})
+
+window.notes.onChanged(() => {
+  void refreshAside()
+})
+window.clipboardHistory.onChanged(() => {
+  void refreshAside()
 })
 
 document.getElementById('backHomeFromCalendar')?.addEventListener('click', () => {
@@ -1151,17 +1434,33 @@ document.getElementById('calendarNextMonth')?.addEventListener('click', () => {
   renderAlmanac()
 })
 
-void load()
-void loadCloud()
-void loadHomeWidgets()
-void loadHomeFeed()
-void refreshHome()
-window.setInterval(() => {
+const HOME_STATUS_POLL_MS = 30_000
+
+function tickHomeClock(): void {
   renderHomeClock()
+}
+
+function refreshHomeStatus(): void {
   void refreshHome()
   if (!haxunView.hidden) {
     void window.pocket.haxunState().then((state) => {
       renderHaxunState(state)
     })
   }
-}, 1000)
+}
+
+void load()
+void loadCloud()
+void loadHomeWidgets()
+void loadHomeFeed()
+void refreshHome()
+window.setInterval(tickHomeClock, 1000)
+window.setInterval(refreshHomeStatus, HOME_STATUS_POLL_MS)
+window.addEventListener('focus', () => {
+  refreshHomeStatus()
+})
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') {
+    refreshHomeStatus()
+  }
+})

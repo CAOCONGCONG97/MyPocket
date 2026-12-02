@@ -1,3 +1,5 @@
+export {}
+
 const titleEl = document.getElementById('title') as HTMLElement
 const summaryEl = document.getElementById('summary') as HTMLElement
 const remainEl = document.getElementById('remain') as HTMLElement

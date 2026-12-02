@@ -371,4 +371,9 @@ window.notes.onChanged(() => {
   void refresh()
 })
 
-void refresh()
+void refresh().then(() => {
+  const noteId = new URLSearchParams(window.location.search).get('note')
+  if (noteId) {
+    void openEditor(noteId)
+  }
+})

@@ -88,6 +88,7 @@ describe('home feed helpers', () => {
     if (!result.ok) {
       return
     }
+    expect(result.provider).toBe('wttr.in')
     expect(result.data.city).toBe('北京')
     expect(result.data.text).toBe('雾霾')
     expect(result.data.days[0]?.text).toBe('雾霾')
@@ -149,6 +150,7 @@ describe('home feed helpers', () => {
     if (!result.ok) {
       return
     }
+    expect(result.provider).toBe('met.no')
     expect(result.data.city).toBe('北京')
     expect(result.data.days).toHaveLength(5)
     expect(result.data.text).toBe('雾')

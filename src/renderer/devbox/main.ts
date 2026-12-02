@@ -26,7 +26,7 @@ import {
   encodeUrlComponent
 } from '../../shared/devbox/codec'
 import { limitMessage } from '../../shared/devbox/limits'
-import type { DevboxDrafts, DevboxPrefs, DevboxTab, JsonTool } from '../../shared/devbox/session'
+import { DEFAULT_PREFS, type DevboxDrafts, type DevboxPrefs, type DevboxTab, type JsonTool } from '../../shared/devbox/session'
 
 type State = { drafts: DevboxDrafts; prefs: DevboxPrefs; diffCursor: number; searchCursor: number }
 let keepEscapes = false
@@ -336,14 +336,16 @@ function bind(): void {
   document.getElementById('do-des-dec')?.addEventListener('click', () => runCipher('des', 'decrypt'))
   document.getElementById('save-prefixes')?.addEventListener('click', () => {
     const prefixes = (document.getElementById('prefixes') as HTMLInputElement).value.split(/[,，\s]+/)
-    void window.devbox.savePrefs({ ...state?.prefs, packagePrefixes: prefixes }).then((prefs) => {
+    const base = state?.prefs ?? DEFAULT_PREFS
+    void window.devbox.savePrefs({ ...base, packagePrefixes: prefixes }).then((prefs) => {
       if (state) state.prefs = prefs
     })
   })
   document.getElementById('save-zone')?.addEventListener('click', () => {
     const timeZone = (document.getElementById('time-zone') as HTMLInputElement).value
     const fontSize = Number((document.getElementById('font-size') as HTMLInputElement).value)
-    void window.devbox.savePrefs({ ...state?.prefs, timeZone, fontSize }).then((prefs) => {
+    const base = state?.prefs ?? DEFAULT_PREFS
+    void window.devbox.savePrefs({ ...base, timeZone, fontSize }).then((prefs) => {
       if (!state) return
       state.prefs = prefs
       render()

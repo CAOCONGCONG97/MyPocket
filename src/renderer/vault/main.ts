@@ -23,6 +23,7 @@ const state: UiState = {
   encryptionAvailable: true,
   warningSeen: true,
   idleLockMinutes: 5,
+  requireUnlockPassword: true,
   entryCount: 0,
   entries: [],
   groups: [],
@@ -62,6 +63,7 @@ function applyStatus(status: VaultStatus, keepToast = true): void {
   state.encryptionAvailable = status.encryptionAvailable
   state.warningSeen = status.warningSeen
   state.idleLockMinutes = status.idleLockMinutes
+  state.requireUnlockPassword = status.requireUnlockPassword !== false
   state.entryCount = status.entryCount
   state.entries = status.entries
   state.groups = status.groups
@@ -436,6 +438,10 @@ function renderUnlocked(): void {
             <span>空闲锁定（分钟）</span>
             <input id="idle-minutes" type="number" min="1" max="240" value="${state.idleLockMinutes}" />
           </label>
+          <label class="idle-field">
+            <input id="require-unlock-password" type="checkbox" ${state.requireUnlockPassword !== false ? 'checked' : ''} />
+            <span>打开时验证密码</span>
+          </label>
           <button type="button" id="manage-groups">分组</button>
           <button type="button" class="primary" id="add-entry">添加</button>
           <button type="button" id="export-vault" ${state.entryCount ? '' : 'disabled'}>导出备份</button>
@@ -559,6 +565,10 @@ function renderUnlocked(): void {
   document.getElementById('idle-minutes')?.addEventListener('change', (event) => {
     void saveIdle(Number((event.target as HTMLInputElement).value))
   })
+  document.getElementById('require-unlock-password')?.addEventListener('change', (event) => {
+    const required = (event.target as HTMLInputElement).checked
+    void saveRequireUnlockPassword(required)
+  })
   document.getElementById('editor-cancel')?.addEventListener('click', closeEditor)
   document.getElementById('toggle-editor-password')?.addEventListener('click', () => {
     const input = document.getElementById('site-password') as HTMLInputElement
@@ -658,6 +668,25 @@ async function saveIdle(minutes: number): Promise<void> {
   } catch (error) {
     setToast(error instanceof Error ? error.message : '无法保存空闲时间', true)
   }
+}
+
+async function saveRequireUnlockPassword(required: boolean): Promise<void> {
+  const result = await window.vault.setRequireUnlockPassword(required)
+  if (!result.ok) {
+    state.requireUnlockPassword = true
+    const checkbox = document.getElementById('require-unlock-password') as HTMLInputElement | null
+    if (checkbox) {
+      checkbox.checked = true
+    }
+    setToast(result.message ?? '无法关闭密码验证', true)
+    return
+  }
+  if (result.status) {
+    applyStatus(result.status, true)
+  } else {
+    state.requireUnlockPassword = required
+  }
+  setToast(required ? '已开启打开时密码验证' : '已关闭密码验证，下次打开将自动解锁')
 }
 
 function openEditor(id: string | null): void {

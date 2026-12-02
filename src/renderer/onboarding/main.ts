@@ -1,3 +1,5 @@
+export {}
+
 const stepIndicator = document.getElementById('stepIndicator') as HTMLElement
 const step1 = document.getElementById('step1') as HTMLElement
 const step2 = document.getElementById('step2') as HTMLElement

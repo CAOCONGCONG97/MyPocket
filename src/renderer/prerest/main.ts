@@ -1,3 +1,5 @@
+export {}
+
 const remainEl = document.getElementById('remain') as HTMLElement
 const hintEl = document.getElementById('hint') as HTMLElement
 const mainActions = document.getElementById('mainActions') as HTMLElement

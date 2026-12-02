@@ -23,6 +23,7 @@
     "src/preload/**/*",
     "src/core/**/*",
     "src/shared/**/*",
+    "src/types/**/*.d.ts",
     "tests/**/*"
   ]
 }

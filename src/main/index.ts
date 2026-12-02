@@ -30,10 +30,13 @@ import { migrateFromLegacyInstall, prepareLegacyProfile } from './legacy-migrate
 import { HaxunAutofillController } from './haxun/controller'
 import { HomeWidgetsStore } from './home-widgets-store'
 import { HomeFeedStore } from './home-feed-store'
-import { fetchWeatherByCity } from './weather-service'
-import { fetchHotList } from './hot-search-service'
-import { openExternalLink } from './navigation-guard'
-import type { HotSourceId, HotSourcePref } from '../shared/home-feed'
+import { HomeFeedCache } from './home-feed-cache'
+import { HomeToolsStore } from './home-tools-store'
+import { HomeHotkeysController } from './home-hotkeys-controller'
+import { registerHomeFeedIpc } from './features/home-feed-ipc'
+import { registerBackupIpc } from './features/backup-ipc'
+import { registerHomeWidgetsIpc } from './features/home-widgets-ipc'
+import type { HomeToolId } from '../shared/home-tools'
 
 let engineHost: EngineHost | null = null
 let shutdownScheduler: ShutdownScheduler | null = null
@@ -51,6 +54,9 @@ let devbox: DevboxController | null = null
 let cloudConfig: CloudConfigStore | null = null
 let homeWidgets: HomeWidgetsStore | null = null
 let homeFeed: HomeFeedStore | null = null
+let homeFeedCache: HomeFeedCache | null = null
+let homeTools: HomeToolsStore | null = null
+let homeHotkeys: HomeHotkeysController | null = null
 let tray: AppTrayController | null = null
 let haxunAutofill: HaxunAutofillController | null = null
 let quitting = false
@@ -66,98 +72,43 @@ function toPublicSettings(settings: AppSettings) {
 }
 
 function registerIpc(): void {
-  ipcMain.handle('cloud:get', () => {
-    return cloudConfig?.view() ?? { serverUrl: '', hasToken: false, hasBackupPassword: false }
+  registerBackupIpc({
+    getCloudConfig: () => cloudConfig,
+    uploadCloudBackup,
+    restoreCloudBackup
+  })
+  registerHomeWidgetsIpc({
+    getHomeWidgets: () => homeWidgets
+  })
+  registerHomeFeedIpc({
+    getHomeFeed: () => homeFeed,
+    getHomeFeedCache: () => homeFeedCache,
+    getHomeTools: () => homeTools
   })
 
-  ipcMain.handle(
-    'cloud:save',
-    (_event, input: { serverUrl: string; accessToken: string; backupPassword: string }) => {
-      if (!cloudConfig) {
-        throw new Error('云端设置尚未初始化')
-      }
-      backupEndpoint(input.serverUrl)
-      return cloudConfig.save(input)
+  ipcMain.handle('pocket:summary', () => {
+    const settings = loadSettings()
+    const snapshot = engineHost?.getSnapshot() ?? null
+    return {
+      restLabel: settings.restEnabled === false ? '休息提醒已关闭' : restHomeLabel(snapshot),
+      vaultUnlocked: vault?.isUnlocked() ?? false,
+      restEnabled: settings.restEnabled !== false,
+      phase: snapshot?.phase ?? null,
+      workRemainingMs: snapshot?.workRemainingMs ?? null,
+      restRemainingMs: snapshot?.restRemainingMs ?? null
     }
-  )
-
-  ipcMain.handle('cloud:backup', async () => {
-    await uploadCloudBackup()
-    return { ok: true }
   })
 
-  ipcMain.handle('cloud:restore', async () => {
-    const confirm = await dialog.showMessageBox({
-      type: 'warning',
-      buttons: ['取消', '覆盖本机'],
-      defaultId: 0,
-      cancelId: 0,
-      title: '从云端恢复',
-      message: '用备份密码解密云端备份，并覆盖本机数据？',
-      detail:
-        '只覆盖这份备份里有的类别：休息与关机设置、认证器、密码库、备忘录。备份里缺了的类别会留在本机。忘记备份密码则无法解开。此操作不能撤销。'
-    })
-    if (confirm.response !== 1) {
-      return { ok: false, cancelled: true }
+  ipcMain.handle('pocket:extendWork', (_event, minutes: number) => {
+    const value = Number(minutes)
+    if (![10, 15, 30].includes(value)) {
+      return { ok: false as const, message: '仅支持延长 10 / 15 / 30 分钟' }
     }
-    await restoreCloudBackup()
-    return { ok: true }
+    const ok = engineHost?.extendWork(value) ?? false
+    return ok
+      ? { ok: true as const }
+      : { ok: false as const, message: '仅在工作计时阶段可以延长本段' }
   })
-
-  ipcMain.handle('homeWidgets:get', () => homeWidgets?.get() ?? { countdowns: [] })
-  ipcMain.handle('homeWidgets:saveCountdowns', (_event, items: Array<{ id?: string; title?: string; targetIso?: string }>) => {
-    if (!homeWidgets) {
-      throw new Error('首页组件尚未初始化')
-    }
-    return homeWidgets.saveCountdowns(items)
-  })
-  ipcMain.handle('homeWidgets:saveCountdown', (_event, input: { title?: string; targetIso?: string }) => {
-    if (!homeWidgets) {
-      throw new Error('首页组件尚未初始化')
-    }
-    return homeWidgets.saveCountdown(input)
-  })
-
-  ipcMain.handle('homeFeed:getPrefs', () => homeFeed?.get() ?? null)
-  ipcMain.handle('homeFeed:setWeatherCity', async (_event, city: string) => {
-    if (!homeFeed) {
-      throw new Error('首页订阅尚未初始化')
-    }
-    const prefs = homeFeed.setWeatherCity(city)
-    const weather = await fetchWeatherByCity(prefs.weatherCity)
-    return { prefs, weather }
-  })
-  ipcMain.handle('homeFeed:weather', async () => {
-    const city = homeFeed?.get().weatherCity ?? '北京'
-    return fetchWeatherByCity(city)
-  })
-  ipcMain.handle(
-    'homeFeed:saveHotPrefs',
-    (_event, input: { hotSources?: HotSourcePref[]; activeHotSource?: HotSourceId | string }) => {
-      if (!homeFeed) {
-        throw new Error('首页订阅尚未初始化')
-      }
-      return homeFeed.saveHotPrefs(input)
-    }
-  )
-  ipcMain.handle('homeFeed:hotList', async (_event, source?: HotSourceId | string) => {
-    if (!homeFeed) {
-      throw new Error('首页订阅尚未初始化')
-    }
-    const prefs = homeFeed.get()
-    const id = (String(source ?? prefs.activeHotSource) || prefs.activeHotSource) as HotSourceId
-    const enabled = prefs.hotSources.some((item) => item.id === id && item.enabled)
-    if (!enabled) {
-      return { ok: false as const, source: id, message: '该热搜源未启用，请先在订阅里勾选' }
-    }
-    return fetchHotList(id)
-  })
-  ipcMain.handle('homeFeed:openLink', (_event, href: unknown) => openExternalLink(href))
-
-  ipcMain.handle('pocket:summary', () => ({
-    restLabel: loadSettings().restEnabled === false ? '休息提醒已关闭' : restHomeLabel(engineHost?.getSnapshot() ?? null),
-    vaultUnlocked: vault?.isUnlocked() ?? false
-  }))
 
   ipcMain.handle('settings:get', () => {
     const settings = loadSettings()
@@ -587,6 +538,16 @@ async function bootstrap(): Promise<void> {
   cloudConfig = new CloudConfigStore()
   homeWidgets = new HomeWidgetsStore()
   homeFeed = new HomeFeedStore()
+  homeFeedCache = new HomeFeedCache()
+  homeTools = new HomeToolsStore()
+  homeHotkeys = new HomeHotkeysController()
+  ipcMain.handle('homeHotkeys:get', () => homeHotkeys?.get() ?? { hotkeys: {}, labels: {}, conflicts: [] })
+  ipcMain.handle('homeHotkeys:save', (_event, hotkeys: Partial<Record<HomeToolId, string>>) => {
+    if (!homeHotkeys) {
+      throw new Error('工具快捷键尚未初始化')
+    }
+    return homeHotkeys.save(hotkeys)
+  })
   registerIpc()
 
   // 认证器 IPC 尽早挂上，首次设密引导阶段也可从托盘外调用（托盘在 startRuntime 后才有）
@@ -639,6 +600,20 @@ async function bootstrap(): Promise<void> {
     return authenticator?.peekCodeForAutofill(preferred || undefined) ?? null
   })
   haxunAutofill.init()
+  homeHotkeys?.bind({
+    openAuthenticator: () => authenticator?.open(),
+    openHaxun: () => settingsWindow?.showHaxun(),
+    openVault: () => vault?.open(),
+    openNotes: () => notes?.open(),
+    openClipboard: () => clipboardHistory?.open(),
+    openDevbox: () => devbox?.open(),
+    openBackup: () => settingsWindow?.showBackup(),
+    openRest: () => settingsWindow?.openRest(),
+    getExtraAccelerators: () => {
+      const accel = haxunAutofill?.hotkeyAccelerator() ?? ''
+      return accel ? [{ id: 'haxun-fill', label: '助手填写', accelerator: accel }] : []
+    }
+  })
   ipcMain.handle('settings:open-rest', () => {
     settingsWindow?.openRest()
   })
@@ -694,6 +669,7 @@ app.on('window-all-closed', () => {
 app.on('before-quit', () => {
   quitting = true
   haxunAutofill?.stop()
+  homeHotkeys?.dispose()
   devbox?.discard('quit')
   vault?.dispose()
   clipboardHistory?.dispose()
