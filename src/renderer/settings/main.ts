@@ -26,6 +26,7 @@ import {
 } from '../../shared/home-widgets'
 import {
   HOT_SOURCE_DEFS,
+  normalizeHomeFeedPrefs,
   type HomeFeedPrefs,
   type HotSourceId,
   type HotSourcePref,
@@ -698,7 +699,7 @@ async function switchHotSource(id: HotSourceId): Promise<void> {
   if (!feedPrefs) {
     return
   }
-  feedPrefs = await window.pocket.homeFeedSaveHotPrefs({ activeHotSource: id })
+  feedPrefs = normalizeHomeFeedPrefs(await window.pocket.homeFeedSaveHotPrefs({ activeHotSource: id }))
   renderHotTabs()
   await loadHotList(id)
 }
@@ -745,7 +746,7 @@ function renderHotManageList(): void {
 
 async function loadHomeFeed(): Promise<void> {
   const prefs = await window.pocket.homeFeedGetPrefs()
-  feedPrefs = prefs as HomeFeedPrefs
+  feedPrefs = normalizeHomeFeedPrefs(prefs)
   weatherCityEl.textContent = feedPrefs.weatherCity
   renderHotTabs()
   await Promise.all([loadWeather(), loadHotList(feedPrefs.activeHotSource)])
@@ -1088,7 +1089,7 @@ document.getElementById('weatherCityForm')?.addEventListener('submit', (event) =
     }
     try {
       const result = await window.pocket.homeFeedSetWeatherCity(city)
-      feedPrefs = result.prefs
+      feedPrefs = normalizeHomeFeedPrefs(result.prefs)
       if (!result.weather.ok) {
         weatherCityError.hidden = false
         weatherCityError.textContent = result.weather.message
@@ -1124,12 +1125,14 @@ document.getElementById('hotManageSave')?.addEventListener('click', () => {
     const activeStillEnabled = draftHotSources.some(
       (item) => item.enabled && item.id === feedPrefs?.activeHotSource
     )
-    feedPrefs = await window.pocket.homeFeedSaveHotPrefs({
-      hotSources: draftHotSources,
-      activeHotSource: activeStillEnabled
-        ? feedPrefs?.activeHotSource
-        : draftHotSources.find((item) => item.enabled)?.id
-    })
+    feedPrefs = normalizeHomeFeedPrefs(
+      await window.pocket.homeFeedSaveHotPrefs({
+        hotSources: draftHotSources,
+        activeHotSource: activeStillEnabled
+          ? feedPrefs?.activeHotSource
+          : draftHotSources.find((item) => item.enabled)?.id
+      })
+    )
     hotManageDialog.close()
     renderHotTabs()
     await loadHotList(feedPrefs.activeHotSource)
@@ -1151,17 +1154,33 @@ document.getElementById('calendarNextMonth')?.addEventListener('click', () => {
   renderAlmanac()
 })
 
-void load()
-void loadCloud()
-void loadHomeWidgets()
-void loadHomeFeed()
-void refreshHome()
-window.setInterval(() => {
+const HOME_STATUS_POLL_MS = 30_000
+
+function tickHomeClock(): void {
   renderHomeClock()
+}
+
+function refreshHomeStatus(): void {
   void refreshHome()
   if (!haxunView.hidden) {
     void window.pocket.haxunState().then((state) => {
       renderHaxunState(state)
     })
   }
-}, 1000)
+}
+
+void load()
+void loadCloud()
+void loadHomeWidgets()
+void loadHomeFeed()
+void refreshHome()
+window.setInterval(tickHomeClock, 1000)
+window.setInterval(refreshHomeStatus, HOME_STATUS_POLL_MS)
+window.addEventListener('focus', () => {
+  refreshHomeStatus()
+})
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') {
+    refreshHomeStatus()
+  }
+})

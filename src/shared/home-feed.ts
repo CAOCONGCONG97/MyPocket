@@ -442,40 +442,39 @@ export function pickGeoPlace(results: Array<Record<string, unknown>>, query: str
   if (!Array.isArray(results) || results.length === 0) {
     return null
   }
-  const scored = results
-    .map((item, index) => {
-      const name = String(item.name ?? '').trim()
-      const admin1 = String(item.admin1 ?? '').trim()
-      const countryCode = String(item.country_code ?? '').trim().toUpperCase()
-      const latitude = Number(item.latitude)
-      const longitude = Number(item.longitude)
-      if (!name || ![latitude, longitude].every(Number.isFinite)) {
-        return null
-      }
-      let score = 100 - index
-      if (countryCode === 'CN') {
-        score += 40
-      }
-      if (hasCjk(name)) {
-        score += 30
-      }
-      if (name === query || admin1.startsWith(query)) {
-        score += 20
-      }
-      return {
-        score,
-        place: {
-          name: hasCjk(name) ? name : localizeCityName(query, name),
-          latitude,
-          longitude,
-          timezone: String(item.timezone ?? 'Asia/Shanghai'),
-          admin1,
-          countryCode
-        } satisfies GeoPlace
+  const scored: Array<{ score: number; place: GeoPlace }> = []
+  results.forEach((item, index) => {
+    const name = String(item.name ?? '').trim()
+    const admin1 = String(item.admin1 ?? '').trim()
+    const countryCode = String(item.country_code ?? '').trim().toUpperCase()
+    const latitude = Number(item.latitude)
+    const longitude = Number(item.longitude)
+    if (!name || ![latitude, longitude].every(Number.isFinite)) {
+      return
+    }
+    let score = 100 - index
+    if (countryCode === 'CN') {
+      score += 40
+    }
+    if (hasCjk(name)) {
+      score += 30
+    }
+    if (name === query || admin1.startsWith(query)) {
+      score += 20
+    }
+    scored.push({
+      score,
+      place: {
+        name: hasCjk(name) ? name : localizeCityName(query, name),
+        latitude,
+        longitude,
+        timezone: String(item.timezone ?? 'Asia/Shanghai'),
+        admin1,
+        countryCode
       }
     })
-    .filter((entry): entry is { score: number; place: GeoPlace } => Boolean(entry))
-    .sort((a, b) => b.score - a.score)
+  })
+  scored.sort((a, b) => b.score - a.score)
   return scored[0]?.place ?? null
 }
 

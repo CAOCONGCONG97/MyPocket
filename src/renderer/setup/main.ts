@@ -1,3 +1,5 @@
+export {}
+
 const form = document.getElementById('form') as HTMLFormElement
 const password = document.getElementById('password') as HTMLInputElement
 const passwordConfirm = document.getElementById('passwordConfirm') as HTMLInputElement

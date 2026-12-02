@@ -186,12 +186,8 @@ function parseValue(cursor: Cursor, issues: JsonIssue[]): JsonNode | null {
   }
   if (char === '-' || /[0-9]/.test(char)) {
     const parsed = parseNumber(cursor)
-    if ('message' in parsed && parsed.kind === undefined) {
-      issues.push(parsed as JsonIssue)
-      return null
-    }
-    if ('message' in parsed) {
-      issues.push(parsed as JsonIssue)
+    if (!('kind' in parsed)) {
+      issues.push(parsed)
       return null
     }
     return parsed
