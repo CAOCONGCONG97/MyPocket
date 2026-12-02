@@ -11,6 +11,7 @@ export type TrayActions = {
   openNotes: () => void
   openClipboard: () => void
   openDevbox: () => void
+  openHaxun: () => void
   startRestNow: () => void
   extendWork: (minutes: number) => void
   listTotpAccounts: () => Array<{ id: string; name: string; isDefault: boolean }>
@@ -174,6 +175,10 @@ export class AppTrayController {
         {
           label: '开发工具箱…',
           click: () => this.actions.openDevbox()
+        },
+        {
+          label: '超拼 iOA…',
+          click: () => this.actions.openHaxun()
         },
         {
           label: '立即休息',

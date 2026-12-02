@@ -27,6 +27,12 @@
             </span>
             <strong>认证器</strong>
           </button>
+          <button type="button" class="entry-card" id="openHaxun">
+            <span class="entry-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><rect x="6" y="10" width="12" height="9" rx="1.6"/><path d="M9 10V8a3 3 0 0 1 6 0v2"/><path d="M12 13.5v2.2"/></svg>
+            </span>
+            <strong>超拼 iOA</strong>
+          </button>
           <button type="button" class="entry-card" id="openVault">
             <span class="entry-icon" aria-hidden="true">
               <svg viewBox="0 0 24 24"><rect x="6" y="10" width="12" height="9" rx="1.6"/><path d="M9 10V8a3 3 0 0 1 6 0v2"/></svg>
@@ -91,6 +97,46 @@
           <button type="button" id="saveCloud">保存连接</button>
           <button type="button" class="primary" id="backupNow">立即备份</button>
           <button type="button" id="restoreCloud">从云端恢复</button>
+        </div>
+      </section>
+
+      <section id="haxunView" hidden>
+        <div class="embed-bar window-bar">
+          <button type="button" id="backHomeFromHaxun">返回</button>
+        </div>
+        <header class="hero">
+          <h1>超拼 iOA</h1>
+          <p class="hint">
+            私人口袋开着时，超拼 iOA 的登录框出现后会填入公司邮箱和账号密码。动态验证码仍要自己输入，也不会替你点击登录。只填写装在 Program Files\HaxunVPN 里的超拼 iOA 窗口，同名的其它程序不会收到密码。邮箱和密码只保存在 Windows 凭据管理器，不进密码库，所以密码库锁着时也会填写。
+          </p>
+        </header>
+        <div class="switch-row">
+          <div class="copy">
+            <strong>自动填写</strong>
+            <span>关闭后不再写入登录框</span>
+          </div>
+          <label class="switch">
+            <input id="haxunEnabled" type="checkbox" />
+            <span class="track"></span>
+          </label>
+        </div>
+        <div class="field">
+          <label for="haxunAccount">公司邮箱</label>
+          <input id="haxunAccount" type="email" maxlength="254" autocomplete="off" />
+        </div>
+        <div class="field">
+          <label for="haxunPassword">账号密码（已保存时留空则不修改）</label>
+          <input id="haxunPassword" type="password" autocomplete="new-password" />
+        </div>
+        <div class="field">
+          <label for="haxunPasswordConfirm">再输入一次密码</label>
+          <input id="haxunPasswordConfirm" type="password" autocomplete="new-password" />
+        </div>
+        <p id="haxunState" class="hint"></p>
+        <p id="haxunMessage" class="error"></p>
+        <div class="cloud-actions">
+          <button type="button" class="primary" id="saveHaxun">保存并开启</button>
+          <button type="button" id="forgetHaxun">删除已保存的登录</button>
         </div>
       </section>
 

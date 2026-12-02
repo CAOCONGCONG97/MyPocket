@@ -2,6 +2,7 @@ import { contextBridge, ipcRenderer } from 'electron'
 import type { AppSettings, CancelShutdownScope, EngineSnapshot } from '../core/types'
 import type { AccountPublic, AddAccountInput, TotpLiveCode } from '../shared/authenticator-types'
 import type { NoteFilter, NoteInput, NoteRecord, NoteStatus } from '../shared/notes'
+import type { FillPhase } from '../shared/haxun-autofill'
 import type { VaultCopyField, VaultEntry, VaultEntryInput, VaultGroup, VaultGroupInput, VaultStatus } from '../shared/vault-types'
 
 export type PublicSettings = Omit<AppSettings, 'passwordHash'> & {
@@ -168,6 +169,25 @@ const api = {
   openNotes: (): Promise<void> => ipcRenderer.invoke('notes:open'),
   openClipboard: (): Promise<void> => ipcRenderer.invoke('clipboard:open'),
   openDevbox: (): Promise<void> => ipcRenderer.invoke('devbox:open'),
+  haxunState: (): Promise<{ enabled: boolean; saved: boolean; account: string; phase: FillPhase }> =>
+    ipcRenderer.invoke('haxun:state'),
+  haxunRefresh: (): Promise<{ enabled: boolean; saved: boolean; account: string; phase: FillPhase }> =>
+    ipcRenderer.invoke('haxun:refresh'),
+  haxunSave: (input: {
+    account: string
+    password: string
+    confirm: string
+  }): Promise<{ enabled: boolean; saved: boolean; account: string; phase: FillPhase }> =>
+    ipcRenderer.invoke('haxun:save', input),
+  haxunForget: (): Promise<{ enabled: boolean; saved: boolean; account: string; phase: FillPhase }> =>
+    ipcRenderer.invoke('haxun:forget'),
+  haxunEnabled: (enabled: boolean): Promise<{ enabled: boolean; saved: boolean; account: string; phase: FillPhase }> =>
+    ipcRenderer.invoke('haxun:enabled', enabled),
+  onShowHaxun: (handler: () => void): (() => void) => {
+    const listener = (): void => handler()
+    ipcRenderer.on('settings:show-haxun', listener)
+    return () => ipcRenderer.removeListener('settings:show-haxun', listener)
+  },
   openRestSettings: (): Promise<void> => ipcRenderer.invoke('settings:open-rest'),
   pocketSummary: (): Promise<{ restLabel: string; vaultUnlocked: boolean }> => ipcRenderer.invoke('pocket:summary'),
   cloudGet: (): Promise<{ serverUrl: string; hasToken: boolean; hasBackupPassword: boolean }> =>
