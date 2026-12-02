@@ -39,6 +39,28 @@ import {
 } from '../../shared/home-tools'
 import { weatherIconHtml } from '../../shared/weather-icons'
 import { marksForDateKey } from '../../shared/home-next-action'
+import { buildAlmanacDayDetail } from '../../shared/chinese-calendar'
+import {
+  formatHistoryYear,
+  historyTypeLabel,
+  type DayHolidayMark,
+  type FoodNutritionItem,
+  type FoodRecipeItem,
+  type HistoryEventItem
+} from '../../shared/timelessq'
+import {
+  KINSHIP_CHIPS,
+  appendKinshipToken,
+  calculateKinship,
+  popKinshipToken,
+  type KinshipSex
+} from '../../shared/kinship'
+import {
+  calculateMortgage,
+  formatYuan,
+  normalizeMortgageInput,
+  type MortgageMethod
+} from '../../shared/mortgage'
 import type { HomeToolId } from '../../shared/home-tools'
 import { formatOnlineFeedMeta, type FeedMetaView } from './controllers/feed'
 import { applyHomeToolsLayout, renderToolsManageList } from './controllers/home-tools'
@@ -66,8 +88,11 @@ const settingsView = document.getElementById('settingsView') as HTMLElement
 const backupView = document.getElementById('backupView') as HTMLElement
 const haxunView = document.getElementById('haxunView') as HTMLElement
 const calendarView = document.getElementById('calendarView') as HTMLElement
+const foodView = document.getElementById('foodView') as HTMLElement
+const kinshipView = document.getElementById('kinshipView') as HTMLElement
+const mortgageView = document.getElementById('mortgageView') as HTMLElement
 
-type HomePane = 'home' | 'rest' | 'backup' | 'haxun' | 'calendar'
+type HomePane = 'home' | 'rest' | 'backup' | 'haxun' | 'calendar' | 'food' | 'kinship' | 'mortgage'
 
 function showPane(pane: HomePane): void {
   homeView.hidden = pane !== 'home'
@@ -75,6 +100,9 @@ function showPane(pane: HomePane): void {
   backupView.hidden = pane !== 'backup'
   haxunView.hidden = pane !== 'haxun'
   calendarView.hidden = pane !== 'calendar'
+  foodView.hidden = pane !== 'food'
+  kinshipView.hidden = pane !== 'kinship'
+  mortgageView.hidden = pane !== 'mortgage'
 }
 
 function measureHomeContentHeight(): number {
@@ -287,6 +315,51 @@ const calendarDetailToday = document.getElementById('calendarDetailToday') as HT
 const calendarDetailTitle = document.getElementById('calendarDetailTitle') as HTMLElement
 const calendarDetailGrid = document.getElementById('calendarDetailGrid') as HTMLElement
 const calendarDetailSelected = document.getElementById('calendarDetailSelected') as HTMLElement
+const almanacDetailSolar = document.getElementById('almanacDetailSolar') as HTMLElement
+const almanacDetailDay = document.getElementById('almanacDetailDay') as HTMLElement
+const almanacDetailLunar = document.getElementById('almanacDetailLunar') as HTMLElement
+const almanacDetailGanzhi = document.getElementById('almanacDetailGanzhi') as HTMLElement
+const almanacDetailMeta = document.getElementById('almanacDetailMeta') as HTMLElement
+const almanacDetailZodiac = document.getElementById('almanacDetailZodiac') as HTMLElement
+const almanacDetailConstellation = document.getElementById('almanacDetailConstellation') as HTMLElement
+const almanacDetailTermTag = document.getElementById('almanacDetailTermTag') as HTMLElement
+const almanacDetailTerm = document.getElementById('almanacDetailTerm') as HTMLElement
+const almanacDetailYi = document.getElementById('almanacDetailYi') as HTMLElement
+const almanacDetailJi = document.getElementById('almanacDetailJi') as HTMLElement
+const almanacDetailExtra = document.getElementById('almanacDetailExtra') as HTMLElement
+const almanacDetailNote = document.getElementById('almanacDetailNote') as HTMLElement
+const almanacDetailHolidayTag = document.getElementById('almanacDetailHolidayTag') as HTMLElement
+const almanacDetailHoliday = document.getElementById('almanacDetailHoliday') as HTMLElement
+const almanacHistoryMeta = document.getElementById('almanacHistoryMeta') as HTMLElement
+const almanacHistoryList = document.getElementById('almanacHistoryList') as HTMLElement
+const almanacHistoryEmpty = document.getElementById('almanacHistoryEmpty') as HTMLElement
+const foodKeyword = document.getElementById('foodKeyword') as HTMLInputElement
+const foodStatus = document.getElementById('foodStatus') as HTMLElement
+const foodResults = document.getElementById('foodResults') as HTMLElement
+const foodPager = document.getElementById('foodPager') as HTMLElement
+const foodPageLabel = document.getElementById('foodPageLabel') as HTMLElement
+const foodTabNutrition = document.getElementById('foodTabNutrition') as HTMLButtonElement
+const foodTabRecipe = document.getElementById('foodTabRecipe') as HTMLButtonElement
+const foodDetail = document.getElementById('foodDetail') as HTMLElement
+const foodDetailKicker = document.getElementById('foodDetailKicker') as HTMLElement
+const foodDetailTitle = document.getElementById('foodDetailTitle') as HTMLElement
+const foodDetailBody = document.getElementById('foodDetailBody') as HTMLElement
+const foodPanelResults = document.querySelector('.food-panel-results') as HTMLElement
+const asideHistoryList = document.getElementById('asideHistoryList') as HTMLElement
+const asideHistoryMeta = document.getElementById('asideHistoryMeta') as HTMLElement
+const asideHistoryEmpty = document.getElementById('asideHistoryEmpty') as HTMLElement
+let almanacRemoteRequest = 0
+let almanacHistoryRequest = 0
+let asideHistoryRequest = 0
+let holidayMarksByDate: Record<string, DayHolidayMark> = {}
+const holidayMarksLoadedYears = new Set<number>()
+let foodMode: 'nutrition' | 'recipe' = 'nutrition'
+let foodPage = 1
+let foodTotalPages = 1
+let foodLastKeyword = ''
+let foodNutritionItems: FoodNutritionItem[] = []
+let foodRecipeItems: FoodRecipeItem[] = []
+let foodSelectedId = ''
 const weatherCard = document.getElementById('weatherCard') as HTMLButtonElement
 const weatherCityEl = document.getElementById('weatherCity') as HTMLElement
 const weatherTempEl = document.getElementById('weatherTemp') as HTMLElement
@@ -506,14 +579,192 @@ function describeSelectedDate(date: Date): string {
   return lunar ? `${solar} · ${lunar.label}` : solar
 }
 
-function renderAlmanac(): void {
-  const now = new Date()
-  if (!selectedDateKey) {
-    selectedDateKey = `${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}`
-    calendarDetailSelected.textContent = describeSelectedDate(now)
+function parseDateKey(dateKey: string): Date | null {
+  const [y, m, d] = dateKey.split('-').map(Number)
+  if (!y || !m || !d) return null
+  return new Date(y, m - 1, d)
+}
+
+function formatYiJi(items: string[]): string {
+  return items.length > 0 ? items.join('、') : '—'
+}
+
+function applyHolidayDetail(dateKey: string): void {
+  const mark = holidayMarksByDate[dateKey]
+  if (!mark) {
+    almanacDetailHolidayTag.hidden = true
+    almanacDetailHoliday.textContent = '—'
+    return
   }
-  calendarDetailToday.textContent = `今天 ${describeSelectedDate(now)}`
-  calendarDetailTitle.textContent = `${calendarCursor.getFullYear()}年${calendarCursor.getMonth() + 1}月`
+  almanacDetailHolidayTag.hidden = false
+  almanacDetailHoliday.textContent = mark.kind === 'work' ? `${mark.name}·班` : `${mark.name}·休`
+}
+
+function fillHistoryList(
+  listEl: HTMLElement,
+  emptyEl: HTMLElement,
+  items: HistoryEventItem[],
+  limit: number
+): void {
+  listEl.innerHTML = ''
+  const limited = items.slice(0, limit)
+  for (const item of limited) {
+    const li = document.createElement('li')
+    const year = document.createElement('em')
+    year.textContent = `${formatHistoryYear(item.year)} · ${historyTypeLabel(item.type)}`
+    const title = document.createElement('span')
+    title.textContent = item.title
+    li.append(year, title)
+    listEl.appendChild(li)
+  }
+  emptyEl.hidden = limited.length > 0
+}
+
+function renderHistoryItems(items: HistoryEventItem[]): void {
+  fillHistoryList(almanacHistoryList, almanacHistoryEmpty, items, 12)
+}
+
+function todayDateKey(now = new Date()): string {
+  return `${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}`
+}
+
+async function refreshAsideHistory(): Promise<void> {
+  const requestId = ++asideHistoryRequest
+  asideHistoryMeta.textContent = '加载中…'
+  asideHistoryList.innerHTML = ''
+  asideHistoryEmpty.hidden = true
+  try {
+    const view = await window.pocket.timelessqHistory(todayDateKey())
+    if (requestId !== asideHistoryRequest) {
+      return
+    }
+    if (!view.ok) {
+      asideHistoryMeta.textContent = '暂不可用'
+      asideHistoryEmpty.hidden = false
+      asideHistoryEmpty.textContent = view.message
+        ? `暂时无法获取（${view.message}）`
+        : '暂时无法获取'
+      return
+    }
+    fillHistoryList(asideHistoryList, asideHistoryEmpty, view.items, 5)
+    const hint = view.fromCache ? '缓存' : '联网'
+    asideHistoryMeta.textContent =
+      view.items.length > 0 ? `${Math.min(view.items.length, 5)} 条 · ${hint}` : `暂无 · ${hint}`
+    if (view.items.length === 0) {
+      asideHistoryEmpty.textContent = '今天暂无收录'
+      asideHistoryEmpty.hidden = false
+    }
+  } catch (error) {
+    if (requestId !== asideHistoryRequest) {
+      return
+    }
+    asideHistoryMeta.textContent = '暂不可用'
+    asideHistoryEmpty.hidden = false
+    asideHistoryEmpty.textContent = error instanceof Error ? error.message : '暂时无法获取'
+  }
+}
+
+function loadAlmanacHistory(dateKey: string): void {
+  const requestId = ++almanacHistoryRequest
+  almanacHistoryMeta.textContent = '加载中…'
+  almanacHistoryList.innerHTML = ''
+  almanacHistoryEmpty.hidden = true
+  void window.pocket.timelessqHistory(dateKey).then((view) => {
+    if (requestId !== almanacHistoryRequest) {
+      return
+    }
+    if (!view.ok) {
+      almanacHistoryMeta.textContent = view.message ? `暂不可用（${view.message}）` : '暂不可用'
+      almanacHistoryEmpty.hidden = false
+      almanacHistoryEmpty.textContent = '历史上的今天暂时无法获取'
+      return
+    }
+    renderHistoryItems(view.items)
+    const hint = view.fromCache ? '缓存' : '联网'
+    almanacHistoryMeta.textContent =
+      view.items.length > 0
+        ? `${view.items.length} 条 · ${hint}${view.message ? ` · ${view.message}` : ''}`
+        : `暂无 · ${hint}`
+    if (view.items.length === 0) {
+      almanacHistoryEmpty.textContent = '这一天暂无收录'
+      almanacHistoryEmpty.hidden = false
+    }
+  })
+}
+
+async function ensureHolidayMarks(years: number[]): Promise<void> {
+  const needed = [...new Set(years)].filter((year) => !holidayMarksLoadedYears.has(year))
+  if (needed.length === 0) {
+    return
+  }
+  const views = await Promise.all(needed.map((year) => window.pocket.timelessqHolidays(year)))
+  for (let i = 0; i < needed.length; i += 1) {
+    const year = needed[i]!
+    const view = views[i]!
+    if (view.ok || Object.keys(view.marks).length > 0) {
+      holidayMarksByDate = { ...holidayMarksByDate, ...view.marks }
+      holidayMarksLoadedYears.add(year)
+    }
+  }
+}
+
+function renderAlmanacDetail(date: Date): void {
+  const lunar = toLunar(date)
+  const detail = buildAlmanacDayDetail(date, lunar?.label)
+  almanacDetailSolar.textContent = `${detail.solarLabel} ${detail.weekdayLabel}`
+  almanacDetailDay.textContent = String(detail.dayNumber)
+  almanacDetailLunar.textContent = detail.lunarLabel
+  almanacDetailGanzhi.textContent = detail.ganZhiLine
+  almanacDetailMeta.textContent = `本年第${detail.weekOfYear}周 · 第${detail.dayOfYear}天`
+  almanacDetailZodiac.textContent = detail.zodiac
+  almanacDetailConstellation.textContent = detail.constellation
+  if (detail.solarTerm) {
+    almanacDetailTermTag.hidden = false
+    almanacDetailTerm.textContent = detail.solarTerm
+  } else {
+    almanacDetailTermTag.hidden = true
+    almanacDetailTerm.textContent = '—'
+  }
+  applyHolidayDetail(detail.dateKey)
+  calendarDetailSelected.textContent = describeSelectedDate(date)
+  loadAlmanacHistory(detail.dateKey)
+
+  almanacDetailYi.textContent = '加载中…'
+  almanacDetailJi.textContent = '加载中…'
+  almanacDetailExtra.hidden = true
+  almanacDetailExtra.textContent = ''
+  almanacDetailNote.textContent = '宜忌来自联网黄历；失败时保留本地节气/农历/干支。'
+  const requestId = ++almanacRemoteRequest
+  const dateKey = detail.dateKey
+  void window.pocket.almanacGetDay(dateKey).then((view) => {
+    if (requestId !== almanacRemoteRequest) {
+      return
+    }
+    if (!view.ok || !view.remote) {
+      almanacDetailYi.textContent = '—'
+      almanacDetailJi.textContent = '—'
+      almanacDetailNote.textContent = view.message
+        ? `宜忌暂不可用（${view.message}），已显示本地节气/农历/干支。`
+        : '宜忌暂不可用，已显示本地节气/农历/干支。'
+      return
+    }
+    almanacDetailYi.textContent = formatYiJi(view.remote.yi)
+    almanacDetailJi.textContent = formatYiJi(view.remote.ji)
+    const extras = [
+      view.remote.chong,
+      view.remote.sha ? `煞：${view.remote.sha}` : '',
+      view.remote.pengzu ? `彭祖：${view.remote.pengzu}` : ''
+    ].filter(Boolean)
+    if (extras.length > 0) {
+      almanacDetailExtra.hidden = false
+      almanacDetailExtra.textContent = extras.join(' · ')
+    }
+    const cacheHint = view.fromCache ? '缓存' : '联网'
+    almanacDetailNote.textContent = `宜忌来源 ${view.remote.source}（${cacheHint}）`
+  })
+}
+
+function paintAlmanacGrid(now: Date): void {
   const { cells } = buildMonthGrid(calendarCursor, { includeLunar: true, today: now })
   calendarDetailGrid.innerHTML = ''
   for (const cell of cells) {
@@ -522,32 +773,364 @@ function renderAlmanac(): void {
     button.className = 'almanac-cell'
     if (cell.inMonth) button.classList.add('in-month')
     if (cell.isToday) button.classList.add('is-today')
+    if (cell.isSolarTerm) button.classList.add('is-term')
+    if (cell.dateKey) {
+      const parsed = parseDateKey(cell.dateKey)
+      const weekday = parsed?.getDay()
+      if (weekday === 0 || weekday === 6) button.classList.add('is-weekend')
+      const holiday = holidayMarksByDate[cell.dateKey]
+      if (holiday) {
+        button.classList.add(holiday.kind === 'work' ? 'is-holiday-work' : 'is-holiday-rest')
+        const badge = document.createElement('span')
+        badge.className = `almanac-badge ${holiday.kind === 'work' ? 'is-work' : 'is-rest'}`
+        badge.textContent = holiday.kind === 'work' ? '班' : '休'
+        badge.title = holiday.name
+        button.appendChild(badge)
+      }
+    }
     if (cell.dateKey && cell.dateKey === selectedDateKey) button.classList.add('is-selected')
     const day = document.createElement('span')
     day.className = 'day'
     day.textContent = String(cell.day)
     const lunar = document.createElement('span')
     lunar.className = 'lunar'
-    lunar.textContent = cell.lunarText ?? ''
+    lunar.textContent = cell.subText ?? cell.lunarText ?? ''
     button.append(day, lunar)
     button.addEventListener('click', () => {
       if (!cell.dateKey) return
       selectedDateKey = cell.dateKey
-      const [y, m, d] = cell.dateKey.split('-').map(Number)
-      calendarDetailSelected.textContent = describeSelectedDate(new Date(y!, m! - 1, d!))
       renderAlmanac()
     })
     calendarDetailGrid.appendChild(button)
   }
 }
 
+function renderAlmanac(): void {
+  const now = new Date()
+  if (!selectedDateKey) {
+    selectedDateKey = `${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}`
+  }
+  const selectedDate = parseDateKey(selectedDateKey) ?? now
+  calendarDetailToday.textContent = `今天 ${describeSelectedDate(now)}`
+  calendarDetailTitle.textContent = `${calendarCursor.getFullYear()}年${calendarCursor.getMonth() + 1}月`
+  renderAlmanacDetail(selectedDate)
+  paintAlmanacGrid(now)
+  const year = calendarCursor.getFullYear()
+  const month = calendarCursor.getMonth()
+  const years = [year]
+  if (month === 0) years.push(year - 1)
+  if (month === 11) years.push(year + 1)
+  void ensureHolidayMarks(years).then(() => {
+    applyHolidayDetail(selectedDateKey)
+    paintAlmanacGrid(now)
+  })
+}
+
 function showCalendar(): void {
   const now = new Date()
   calendarCursor = new Date(now.getFullYear(), now.getMonth(), 1)
   selectedDateKey = `${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}`
-  calendarDetailSelected.textContent = describeSelectedDate(now)
   renderAlmanac()
   showPane('calendar')
+}
+
+function clearFoodDetail(): void {
+  foodSelectedId = ''
+  foodDetail.hidden = true
+  foodPanelResults?.classList.remove('has-detail')
+  foodDetailTitle.textContent = '—'
+  foodDetailBody.innerHTML = ''
+}
+
+function showNutritionDetail(item: FoodNutritionItem): void {
+  foodSelectedId = item.id
+  foodDetail.hidden = false
+  foodPanelResults?.classList.add('has-detail')
+  foodDetailKicker.textContent = '营养详情 · 每 100g'
+  foodDetailTitle.textContent = item.name
+  foodDetailBody.innerHTML = ''
+  const summary = document.createElement('p')
+  summary.textContent = item.summary
+  foodDetailBody.appendChild(summary)
+  const grid = document.createElement('div')
+  grid.className = 'food-nutri-grid'
+  const chips: Array<[string, string]> = [
+    ['能量', item.energyKcal == null ? '—' : `${item.energyKcal} kcal`],
+    ['蛋白', item.proteinG == null ? '—' : `${item.proteinG} g`],
+    ['脂肪', item.fatG == null ? '—' : `${item.fatG} g`],
+    ['碳水', item.carbohydrateG == null ? '—' : `${item.carbohydrateG} g`],
+    ['纤维', item.fiberG == null ? '—' : `${item.fiberG} g`]
+  ]
+  for (const [label, value] of chips) {
+    const chip = document.createElement('div')
+    chip.className = 'food-nutri-chip'
+    chip.textContent = `${label} ${value}`
+    grid.appendChild(chip)
+  }
+  foodDetailBody.appendChild(grid)
+}
+
+function showRecipeDetail(item: FoodRecipeItem): void {
+  foodSelectedId = item.id
+  foodDetail.hidden = false
+  foodPanelResults?.classList.add('has-detail')
+  foodDetailKicker.textContent = '菜谱详情'
+  foodDetailTitle.textContent = item.name
+  foodDetailBody.innerHTML = ''
+  const desc = document.createElement('p')
+  desc.textContent = item.description || '暂无简介'
+  const meta = document.createElement('p')
+  meta.className = 'food-meta'
+  meta.textContent = [
+    `口味 ${item.taste}`,
+    `做法 ${item.method}`,
+    item.duration == null ? null : `${item.duration} 分钟`,
+    item.difficulty == null ? null : `难度 ${item.difficulty}`
+  ]
+    .filter(Boolean)
+    .join(' · ')
+  foodDetailBody.append(desc, meta)
+  if (item.ingredients.length > 0) {
+    const heading = document.createElement('strong')
+    heading.textContent = '用料'
+    const list = document.createElement('ul')
+    for (const ing of item.ingredients) {
+      const li = document.createElement('li')
+      li.textContent = ing
+      list.appendChild(li)
+    }
+    foodDetailBody.append(heading, list)
+  }
+  if (item.steps.length > 0) {
+    const heading = document.createElement('strong')
+    heading.textContent = '步骤'
+    const steps = document.createElement('ol')
+    for (const step of item.steps) {
+      const li = document.createElement('li')
+      li.textContent = step
+      steps.appendChild(li)
+    }
+    foodDetailBody.append(heading, steps)
+  }
+}
+
+function setFoodTab(mode: 'nutrition' | 'recipe'): void {
+  foodMode = mode
+  foodTabNutrition.classList.toggle('is-active', mode === 'nutrition')
+  foodTabRecipe.classList.toggle('is-active', mode === 'recipe')
+  foodKeyword.placeholder = mode === 'nutrition' ? '例如：鸡蛋、牛奶' : '例如：番茄炒蛋、红烧肉'
+  foodResults.classList.toggle('is-recipe', mode === 'recipe')
+  clearFoodDetail()
+}
+
+function renderNutritionCards(items: FoodNutritionItem[]): void {
+  foodNutritionItems = items
+  foodResults.innerHTML = ''
+  foodResults.classList.remove('is-recipe')
+  for (const item of items) {
+    const card = document.createElement('button')
+    card.type = 'button'
+    card.className = 'food-card'
+    if (item.id === foodSelectedId) card.classList.add('is-active')
+    const title = document.createElement('strong')
+    title.textContent = item.name
+    const grid = document.createElement('div')
+    grid.className = 'food-nutri-grid'
+    const bits: Array<[string, string | null]> = [
+      ['能量', item.energyKcal == null ? null : `${item.energyKcal}`],
+      ['蛋白', item.proteinG == null ? null : `${item.proteinG}g`],
+      ['脂肪', item.fatG == null ? null : `${item.fatG}g`],
+      ['碳水', item.carbohydrateG == null ? null : `${item.carbohydrateG}g`]
+    ]
+    for (const [label, value] of bits) {
+      if (!value) continue
+      const chip = document.createElement('div')
+      chip.className = 'food-nutri-chip'
+      chip.textContent = `${label} ${value}`
+      grid.appendChild(chip)
+    }
+    card.append(title, grid)
+    card.addEventListener('click', () => {
+      showNutritionDetail(item)
+      renderNutritionCards(foodNutritionItems)
+    })
+    foodResults.appendChild(card)
+  }
+}
+
+function renderRecipeCards(items: FoodRecipeItem[]): void {
+  foodRecipeItems = items
+  foodResults.innerHTML = ''
+  foodResults.classList.add('is-recipe')
+  for (const item of items) {
+    const card = document.createElement('button')
+    card.type = 'button'
+    card.className = 'food-card'
+    if (item.id === foodSelectedId) card.classList.add('is-active')
+    const title = document.createElement('strong')
+    title.textContent = item.name
+    const desc = document.createElement('p')
+    desc.textContent = item.description || '暂无简介'
+    const meta = document.createElement('p')
+    meta.className = 'food-meta'
+    meta.textContent = [
+      `口味 ${item.taste}`,
+      `做法 ${item.method}`,
+      item.duration == null ? null : `${item.duration} 分钟`
+    ]
+      .filter(Boolean)
+      .join(' · ')
+    card.append(title, desc, meta)
+    card.addEventListener('click', () => {
+      showRecipeDetail(item)
+      renderRecipeCards(foodRecipeItems)
+    })
+    foodResults.appendChild(card)
+  }
+}
+
+async function runFoodSearch(page = 1): Promise<void> {
+  const keyword = foodKeyword.value.trim()
+  if (!keyword) {
+    foodStatus.textContent = '请输入关键词'
+    return
+  }
+  foodLastKeyword = keyword
+  foodPage = page
+  foodStatus.textContent = '查询中…'
+  foodResults.innerHTML = ''
+  foodPager.hidden = true
+  clearFoodDetail()
+  const view =
+    foodMode === 'nutrition'
+      ? await window.pocket.timelessqNutrition({ keyword, page })
+      : await window.pocket.timelessqRecipe({ keyword, page })
+  if (!view.ok) {
+    foodStatus.textContent = view.message ? `查询失败：${view.message}` : '查询失败'
+    return
+  }
+  foodTotalPages = Math.max(1, view.page.totalPages || 1)
+  foodPage = view.page.currentPage || page
+  if (foodMode === 'nutrition') {
+    const items = view.page.items as FoodNutritionItem[]
+    renderNutritionCards(items)
+    if (items[0]) showNutritionDetail(items[0])
+  } else {
+    const items = view.page.items as FoodRecipeItem[]
+    renderRecipeCards(items)
+    if (items[0]) showRecipeDetail(items[0])
+  }
+  const hint = view.fromCache ? '缓存' : '联网'
+  foodStatus.textContent =
+    view.page.items.length > 0
+      ? `共 ${view.page.count} 条 · ${hint}${view.message ? ` · ${view.message}` : ''}`
+      : `没有找到结果 · ${hint}${view.message ? ` · ${view.message}` : ''}`
+  if (foodTotalPages > 1) {
+    foodPager.hidden = false
+    foodPageLabel.textContent = `${foodPage} / ${foodTotalPages}`
+  }
+}
+
+function showFood(): void {
+  setFoodTab(foodMode)
+  showPane('food')
+}
+
+const kinshipText = document.getElementById('kinshipText') as HTMLInputElement
+const kinshipChips = document.getElementById('kinshipChips') as HTMLElement
+const kinshipStatus = document.getElementById('kinshipStatus') as HTMLElement
+const kinshipAnswers = document.getElementById('kinshipAnswers') as HTMLElement
+const kinshipReverse = document.getElementById('kinshipReverse') as HTMLInputElement
+
+function selectedKinshipSex(): KinshipSex {
+  const checked = document.querySelector('input[name="kinshipSex"]:checked') as HTMLInputElement | null
+  const value = Number(checked?.value)
+  return value === 0 || value === 1 ? (value as KinshipSex) : 1
+}
+
+function renderKinshipChips(): void {
+  kinshipChips.innerHTML = ''
+  for (const chip of KINSHIP_CHIPS) {
+    const button = document.createElement('button')
+    button.type = 'button'
+    button.textContent = chip.label
+    button.title = chip.token
+    button.addEventListener('click', () => {
+      kinshipText.value = appendKinshipToken(kinshipText.value, chip.token)
+      kinshipText.focus()
+    })
+    kinshipChips.appendChild(button)
+  }
+}
+
+function runKinshipCalc(): void {
+  const result = calculateKinship({
+    text: kinshipText.value,
+    sex: selectedKinshipSex(),
+    reverse: kinshipReverse.checked
+  })
+  kinshipAnswers.innerHTML = ''
+  if (!result.ok) {
+    kinshipStatus.textContent = result.message ?? '未找到称呼'
+    return
+  }
+  kinshipStatus.textContent = `找到 ${result.answers.length} 种叫法`
+  for (const answer of result.answers) {
+    const li = document.createElement('li')
+    li.textContent = answer
+    kinshipAnswers.appendChild(li)
+  }
+}
+
+function showKinship(): void {
+  showPane('kinship')
+  kinshipText.focus()
+}
+
+const mortgagePrincipal = document.getElementById('mortgagePrincipal') as HTMLInputElement
+const mortgageYears = document.getElementById('mortgageYears') as HTMLInputElement
+const mortgageRate = document.getElementById('mortgageRate') as HTMLInputElement
+const mortgageMethod = document.getElementById('mortgageMethod') as HTMLSelectElement
+const mortgageStatus = document.getElementById('mortgageStatus') as HTMLElement
+const mortgageSummary = document.getElementById('mortgageSummary') as HTMLElement
+const mortgageFirst = document.getElementById('mortgageFirst') as HTMLElement
+const mortgageLast = document.getElementById('mortgageLast') as HTMLElement
+const mortgageInterest = document.getElementById('mortgageInterest') as HTMLElement
+const mortgageTotal = document.getElementById('mortgageTotal') as HTMLElement
+const mortgageTable = document.getElementById('mortgageTable') as HTMLTableElement
+const mortgageTableBody = document.getElementById('mortgageTableBody') as HTMLElement
+
+function runMortgageCalc(): void {
+  const input = normalizeMortgageInput({
+    principal: Number(mortgagePrincipal.value),
+    years: Number(mortgageYears.value),
+    annualRatePercent: Number(mortgageRate.value),
+    method: mortgageMethod.value as MortgageMethod
+  })
+  if (!input) {
+    mortgageStatus.textContent = '请检查贷款金额、年限与利率'
+    mortgageSummary.hidden = true
+    mortgageTable.hidden = true
+    return
+  }
+  const result = calculateMortgage(input)
+  mortgageStatus.textContent = `${input.method === 'equal_payment' ? '等额本息' : '等额本金'} · ${result.months} 期`
+  mortgageFirst.textContent = formatYuan(result.firstPayment)
+  mortgageLast.textContent = formatYuan(result.lastPayment)
+  mortgageInterest.textContent = formatYuan(result.totalInterest)
+  mortgageTotal.textContent = formatYuan(result.totalPayment)
+  mortgageSummary.hidden = false
+  mortgageTableBody.innerHTML = ''
+  for (const row of result.schedulePreview) {
+    const tr = document.createElement('tr')
+    tr.innerHTML = `<td>${row.month}</td><td>${row.payment.toFixed(2)}</td><td>${row.principal.toFixed(2)}</td><td>${row.interest.toFixed(2)}</td><td>${row.balance.toFixed(2)}</td>`
+    mortgageTableBody.appendChild(tr)
+  }
+  mortgageTable.hidden = false
+}
+
+function showMortgage(): void {
+  showPane('mortgage')
 }
 
 function renderHomeCountdowns(now = new Date()): void {
@@ -956,6 +1539,7 @@ async function refreshAside(): Promise<void> {
   } catch {
     asideClipboard.innerHTML = '<li class="is-empty">暂不可用</li>'
   }
+  await refreshAsideHistory()
 }
 
 async function loadHomeFeed(): Promise<void> {
@@ -1424,11 +2008,108 @@ window.pocket.onShowBackup(() => {
   showBackup()
 })
 
+window.pocket.onShowFood(() => {
+  showFood()
+})
+
+window.pocket.onShowKinship(() => {
+  showKinship()
+})
+
+window.pocket.onShowMortgage(() => {
+  showMortgage()
+})
+
 window.notes.onChanged(() => {
   void refreshAside()
 })
 window.clipboardHistory.onChanged(() => {
   void refreshAside()
+})
+
+document.getElementById('openFood')?.addEventListener('click', () => {
+  showFood()
+})
+
+document.getElementById('backHomeFromFood')?.addEventListener('click', () => {
+  showHome()
+})
+
+renderKinshipChips()
+
+document.getElementById('openKinship')?.addEventListener('click', () => {
+  showKinship()
+})
+
+document.getElementById('backHomeFromKinship')?.addEventListener('click', () => {
+  showHome()
+})
+
+document.getElementById('kinshipCalcBtn')?.addEventListener('click', () => {
+  runKinshipCalc()
+})
+
+document.getElementById('kinshipBackspace')?.addEventListener('click', () => {
+  kinshipText.value = popKinshipToken(kinshipText.value)
+  kinshipText.focus()
+})
+
+document.getElementById('kinshipClear')?.addEventListener('click', () => {
+  kinshipText.value = ''
+  kinshipAnswers.innerHTML = ''
+  kinshipStatus.textContent = '输入关系后计算'
+  kinshipText.focus()
+})
+
+kinshipText?.addEventListener('keydown', (event) => {
+  if (event.key === 'Enter') {
+    event.preventDefault()
+    runKinshipCalc()
+  }
+})
+
+document.getElementById('openMortgage')?.addEventListener('click', () => {
+  showMortgage()
+})
+
+document.getElementById('backHomeFromMortgage')?.addEventListener('click', () => {
+  showHome()
+})
+
+document.getElementById('mortgageForm')?.addEventListener('submit', (event) => {
+  event.preventDefault()
+  runMortgageCalc()
+})
+
+document.getElementById('foodTabNutrition')?.addEventListener('click', () => {
+  setFoodTab('nutrition')
+  if (foodLastKeyword) {
+    foodKeyword.value = foodLastKeyword
+    void runFoodSearch(1)
+  }
+})
+
+document.getElementById('foodTabRecipe')?.addEventListener('click', () => {
+  setFoodTab('recipe')
+  if (foodLastKeyword) {
+    foodKeyword.value = foodLastKeyword
+    void runFoodSearch(1)
+  }
+})
+
+document.getElementById('foodSearchForm')?.addEventListener('submit', (event) => {
+  event.preventDefault()
+  void runFoodSearch(1)
+})
+
+document.getElementById('foodPrevPage')?.addEventListener('click', () => {
+  if (foodPage <= 1) return
+  void runFoodSearch(foodPage - 1)
+})
+
+document.getElementById('foodNextPage')?.addEventListener('click', () => {
+  if (foodPage >= foodTotalPages) return
+  void runFoodSearch(foodPage + 1)
 })
 
 document.getElementById('backHomeFromCalendar')?.addEventListener('click', () => {

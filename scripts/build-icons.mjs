@@ -10,7 +10,8 @@ const resources = join(root, 'resources')
 const svgDir = join(resources, 'icon-svg')
 const previewPath = 'C:\\Users\\caocc\\Desktop\\MyPocket-installers\\icon-preview.png'
 
-const MAIN = '#50738F'
+/** 加深主色，避免 Win11 浅色任务栏/托盘里看起来发白发虚。 */
+const MAIN = '#3A5A78'
 const WHITE = '#FFFFFF'
 
 /** 每个方案按网格给出图形。16、24 是托盘简化版；32 网格用于 32、64、256。48 单独给。 */

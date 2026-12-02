@@ -281,6 +281,21 @@ const api = {
     ipcRenderer.on('settings:show-backup', listener)
     return () => ipcRenderer.removeListener('settings:show-backup', listener)
   },
+  onShowFood: (handler: () => void): (() => void) => {
+    const listener = (): void => handler()
+    ipcRenderer.on('settings:show-food', listener)
+    return () => ipcRenderer.removeListener('settings:show-food', listener)
+  },
+  onShowKinship: (handler: () => void): (() => void) => {
+    const listener = (): void => handler()
+    ipcRenderer.on('settings:show-kinship', listener)
+    return () => ipcRenderer.removeListener('settings:show-kinship', listener)
+  },
+  onShowMortgage: (handler: () => void): (() => void) => {
+    const listener = (): void => handler()
+    ipcRenderer.on('settings:show-mortgage', listener)
+    return () => ipcRenderer.removeListener('settings:show-mortgage', listener)
+  },
   homeHotkeysGet: (): Promise<{
     hotkeys: Record<string, string>
     labels: Record<string, string>
@@ -439,6 +454,92 @@ const api = {
     tools: Array<{ id: string; pinned: boolean; hidden: boolean }>
   ): Promise<{ tools: Array<{ id: string; pinned: boolean; hidden: boolean }> }> =>
     ipcRenderer.invoke('homeTools:save', tools),
+  almanacGetDay: (
+    dateKey: string,
+    options?: { force?: boolean }
+  ): Promise<{
+    ok: boolean
+    dateKey: string
+    remote: {
+      dateKey: string
+      yi: string[]
+      ji: string[]
+      chong?: string
+      sha?: string
+      pengzu?: string
+      shenwei?: string
+      source: string
+      provider: string
+      fetchedAt: number
+    } | null
+    fromCache: boolean
+    message?: string
+  }> => ipcRenderer.invoke('almanac:getDay', dateKey, options),
+  timelessqHolidays: (
+    year: number
+  ): Promise<{
+    ok: boolean
+    marks: Record<string, { name: string; kind: 'rest' | 'work' }>
+    fromCache: boolean
+    message?: string
+  }> => ipcRenderer.invoke('timelessq:holidays', year),
+  timelessqHistory: (
+    dateKey: string
+  ): Promise<{
+    ok: boolean
+    items: Array<{ date: string; year: number; type: string; title: string }>
+    fromCache: boolean
+    message?: string
+  }> => ipcRenderer.invoke('timelessq:history', dateKey),
+  timelessqNutrition: (input: {
+    keyword: string
+    page?: number
+  }): Promise<{
+    ok: boolean
+    page: {
+      count: number
+      totalPages: number
+      pageSize: number
+      currentPage: number
+      items: Array<{
+        id: string
+        name: string
+        energyKcal: number | null
+        proteinG: number | null
+        fatG: number | null
+        carbohydrateG: number | null
+        fiberG: number | null
+        summary: string
+      }>
+    }
+    fromCache: boolean
+    message?: string
+  }> => ipcRenderer.invoke('timelessq:nutrition', input),
+  timelessqRecipe: (input: {
+    keyword: string
+    page?: number
+  }): Promise<{
+    ok: boolean
+    page: {
+      count: number
+      totalPages: number
+      pageSize: number
+      currentPage: number
+      items: Array<{
+        id: string
+        name: string
+        description: string
+        taste: string
+        method: string
+        duration: number | null
+        difficulty: number | null
+        ingredients: string[]
+        steps: string[]
+      }>
+    }
+    fromCache: boolean
+    message?: string
+  }> => ipcRenderer.invoke('timelessq:recipe', input),
   cloudGet: (): Promise<{ serverUrl: string; hasToken: boolean; hasBackupPassword: boolean }> =>
     ipcRenderer.invoke('cloud:get'),
   cloudSave: (input: {

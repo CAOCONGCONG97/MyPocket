@@ -27,14 +27,17 @@ export type TrayStatus = {
   triggerMode: TriggerMode
 }
 
-function loadTrayPng(fileName: string): Electron.NativeImage | null {
-  const candidates = [
+function resourceCandidates(fileName: string): string[] {
+  return [
     join(process.resourcesPath, fileName),
     join(app.getAppPath(), 'resources', fileName),
     join(__dirname, '../../resources', fileName),
     join(__dirname, '../../../resources', fileName)
   ]
-  for (const candidate of candidates) {
+}
+
+function loadTrayPng(fileName: string): Electron.NativeImage | null {
+  for (const candidate of resourceCandidates(fileName)) {
     if (!existsSync(candidate)) {
       continue
     }
@@ -46,12 +49,29 @@ function loadTrayPng(fileName: string): Electron.NativeImage | null {
   return null
 }
 
-/** 16、24、32 各有单独绘制的 PNG，按缩放比例直接挂上，不在运行时缩放。 */
+function loadIconSized(size: number): Electron.NativeImage | null {
+  for (const candidate of resourceCandidates('icon.ico')) {
+    if (!existsSync(candidate)) {
+      continue
+    }
+    const image = nativeImage.createFromPath(candidate)
+    if (image.isEmpty()) {
+      continue
+    }
+    const resized = image.resize({ width: size, height: size, quality: 'best' })
+    if (!resized.isEmpty()) {
+      return resized
+    }
+  }
+  return null
+}
+
+/** 16、24、32 各有单独绘制的 PNG；缺失时回退 icon.ico，避免托盘变成空白/发白块。 */
 function createTrayIcon(): Electron.NativeImage {
   const sources = [
-    { scaleFactor: 1, size: 16, image: loadTrayPng('tray-16.png') },
-    { scaleFactor: 1.5, size: 24, image: loadTrayPng('tray-24.png') },
-    { scaleFactor: 2, size: 32, image: loadTrayPng('tray.png') }
+    { scaleFactor: 1, size: 16, image: loadTrayPng('tray-16.png') ?? loadIconSized(16) },
+    { scaleFactor: 1.5, size: 24, image: loadTrayPng('tray-24.png') ?? loadIconSized(24) },
+    { scaleFactor: 2, size: 32, image: loadTrayPng('tray.png') ?? loadIconSized(32) }
   ]
   const sized = nativeImage.createEmpty()
   for (const { scaleFactor, size, image } of sources) {
@@ -62,7 +82,11 @@ function createTrayIcon(): Electron.NativeImage {
   if (!sized.isEmpty()) {
     return sized
   }
-  return sources.find((source) => source.image && !source.image.isEmpty())?.image ?? nativeImage.createEmpty()
+  return (
+    sources.find((source) => source.image && !source.image.isEmpty())?.image ??
+    loadIconSized(16) ??
+    nativeImage.createEmpty()
+  )
 }
 
 function statusLabel(status: TrayStatus): string {

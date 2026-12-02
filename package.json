@@ -1,6 +1,6 @@
 {
   "name": "mypocket",
-  "version": "0.1.64",
+  "version": "0.1.70",
   "description": "私人口袋：休息提醒、每日关机、认证器、密码库、备忘录、剪贴板与开发工具箱",
   "repository": {
     "type": "git",
@@ -32,7 +32,8 @@
     "des.js": "^1.1.0",
     "jsqr": "^1.4.0",
     "koffi": "^3.4.0",
-    "qrcode": "^1.5.4"
+    "qrcode": "^1.5.4",
+    "relationship.js": "^1.2.9"
   },
   "devDependencies": {
     "@resvg/resvg-js": "^2.6.2",

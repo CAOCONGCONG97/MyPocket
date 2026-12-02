@@ -16,12 +16,11 @@
           <h1>私人口袋</h1>
         </header>
         <div class="home-body">
-          <div class="home-primary">
         <div class="home-clock" aria-live="polite">
           <div class="home-clock-time" id="homeClockTime">--:--:--</div>
           <div class="home-clock-date" id="homeClockDate">正在读取日期…</div>
         </div>
-        <div class="home-dashboard">
+        <div class="home-stage">
           <button type="button" class="home-widget home-countdown" id="countdownCard">
             <div class="countdown-primary">
               <span class="home-widget-kicker" id="countdownTitle">距离下班还有</span>
@@ -45,8 +44,40 @@
             <div class="home-calendar-grid" id="calendarGrid"></div>
             <span class="home-widget-hint">点按打开万年历</span>
           </button>
-        </div>
-        <div class="home-feed-row">
+          <aside class="home-aside" id="homeAside" aria-label="快捷一览">
+            <section class="home-aside-card">
+              <div class="home-aside-head">
+                <p class="home-aside-kicker">下一提醒</p>
+              </div>
+              <strong class="home-aside-value" id="asideRest">--</strong>
+              <div class="home-aside-actions">
+                <button type="button" class="home-aside-link" id="asideRestSetup">去设置</button>
+                <button type="button" class="home-aside-link" id="asideRestSnooze">延后 10 分钟</button>
+              </div>
+            </section>
+            <section class="home-aside-card">
+              <div class="home-aside-head">
+                <p class="home-aside-kicker">最近笔记</p>
+                <button type="button" class="home-aside-link" id="asideNotesAll">查看全部</button>
+              </div>
+              <ul class="home-aside-list" id="asideNotes"></ul>
+            </section>
+            <section class="home-aside-card">
+              <div class="home-aside-head">
+                <p class="home-aside-kicker">最近剪贴板</p>
+                <button type="button" class="home-aside-link" id="asideClipboardAll">查看全部</button>
+              </div>
+              <ul class="home-aside-list" id="asideClipboard"></ul>
+            </section>
+            <section class="home-aside-card home-aside-history" id="asideHistoryCard" aria-live="polite">
+              <div class="home-aside-head">
+                <p class="home-aside-kicker">历史上的今天</p>
+                <span class="home-aside-meta" id="asideHistoryMeta">加载中…</span>
+              </div>
+              <ul class="home-aside-history-list" id="asideHistoryList"></ul>
+              <p class="home-aside-list"><span class="is-empty" id="asideHistoryEmpty" hidden>暂无条目</span></p>
+            </section>
+          </aside>
           <button type="button" class="home-weather" id="weatherCard">
             <div class="home-weather-now">
               <div class="home-weather-left">
@@ -82,6 +113,7 @@
             <p class="home-feed-meta" id="hotMeta">联网数据</p>
           </section>
         </div>
+        <div class="home-tools-block">
         <div class="home-section-head">
           <p class="home-section-label">常用工具</p>
           <button type="button" class="home-tools-manage" id="toolsManageBtn">编排</button>
@@ -138,34 +170,26 @@
             </span>
             <strong>提醒</strong>
           </button>
+          <button type="button" class="entry-card" data-tool-id="food" id="openFood">
+            <span class="entry-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M4 11h16v2H4z"/><path d="M7 7h2v12H7zM15 7c2.2 0 4 1.8 4 4v8h-2V11c0-1.1-.9-2-2-2h-1V7h1z"/></svg>
+            </span>
+            <strong>食谱</strong>
+          </button>
+          <button type="button" class="entry-card" data-tool-id="kinship" id="openKinship">
+            <span class="entry-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="2.4"/><circle cx="15.5" cy="8.5" r="2"/><path d="M4.5 18c.4-2.6 2.4-4 4.5-4s4.1 1.4 4.5 4"/><path d="M13.2 18c.3-1.8 1.5-2.9 3-2.9 1.4 0 2.5 1 2.8 2.9"/></svg>
+            </span>
+            <strong>称呼</strong>
+          </button>
+          <button type="button" class="entry-card" data-tool-id="mortgage" id="openMortgage">
+            <span class="entry-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M4 19V9l8-5 8 5v10"/><path d="M9 19v-6h6v6"/></svg>
+            </span>
+            <strong>房贷</strong>
+          </button>
         </div>
-          </div>
-          <aside class="home-aside" id="homeAside" aria-label="快捷一览">
-            <section class="home-aside-card">
-              <div class="home-aside-head">
-                <p class="home-aside-kicker">下一提醒</p>
-              </div>
-              <strong class="home-aside-value" id="asideRest">--</strong>
-              <div class="home-aside-actions">
-                <button type="button" class="home-aside-link" id="asideRestSetup">去设置</button>
-                <button type="button" class="home-aside-link" id="asideRestSnooze">延后 10 分钟</button>
-              </div>
-            </section>
-            <section class="home-aside-card">
-              <div class="home-aside-head">
-                <p class="home-aside-kicker">最近笔记</p>
-                <button type="button" class="home-aside-link" id="asideNotesAll">查看全部</button>
-              </div>
-              <ul class="home-aside-list" id="asideNotes"></ul>
-            </section>
-            <section class="home-aside-card">
-              <div class="home-aside-head">
-                <p class="home-aside-kicker">最近剪贴板</p>
-                <button type="button" class="home-aside-link" id="asideClipboardAll">查看全部</button>
-              </div>
-              <ul class="home-aside-list" id="asideClipboard"></ul>
-            </section>
-          </aside>
+        </div>
         </div>
       </section>
 
@@ -253,21 +277,182 @@
         <div class="embed-bar window-bar">
           <button type="button" id="backHomeFromCalendar">返回</button>
         </div>
-        <header class="hero">
+        <header class="hero almanac-hero">
           <h1>万年历</h1>
           <p class="hint" id="calendarDetailToday">今天</p>
         </header>
-        <div class="almanac-card">
-          <div class="almanac-nav">
-            <button type="button" id="calendarPrevMonth">上一月</button>
-            <strong id="calendarDetailTitle">2026年12月</strong>
-            <button type="button" id="calendarNextMonth">下一月</button>
+        <div class="almanac-layout">
+          <div class="almanac-card almanac-month-pane">
+            <div class="almanac-nav">
+              <button type="button" id="calendarPrevMonth">上一月</button>
+              <strong id="calendarDetailTitle">2026年12月</strong>
+              <button type="button" id="calendarNextMonth">下一月</button>
+            </div>
+            <div class="home-calendar-weekdays almanac-weekdays" aria-hidden="true">
+              <span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span>
+            </div>
+            <div class="almanac-grid" id="calendarDetailGrid"></div>
           </div>
-          <div class="home-calendar-weekdays almanac-weekdays" aria-hidden="true">
-            <span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span>
+          <aside class="almanac-card almanac-detail-pane" id="almanacDetailPane" aria-live="polite">
+            <div class="almanac-detail-head">
+              <p class="almanac-detail-solar" id="almanacDetailSolar">—</p>
+              <div class="almanac-detail-daybox" id="almanacDetailDay">—</div>
+            </div>
+            <p class="almanac-detail-lunar" id="almanacDetailLunar">—</p>
+            <p class="almanac-detail-ganzhi" id="almanacDetailGanzhi">—</p>
+            <p class="almanac-detail-meta" id="almanacDetailMeta">—</p>
+            <div class="almanac-detail-tags">
+              <span class="almanac-tag"><em>生肖</em><strong id="almanacDetailZodiac">—</strong></span>
+              <span class="almanac-tag"><em>星座</em><strong id="almanacDetailConstellation">—</strong></span>
+              <span class="almanac-tag" id="almanacDetailTermTag" hidden><em>节气</em><strong id="almanacDetailTerm">—</strong></span>
+              <span class="almanac-tag" id="almanacDetailHolidayTag" hidden><em>假期</em><strong id="almanacDetailHoliday">—</strong></span>
+            </div>
+            <div class="almanac-yiji" id="almanacYiji">
+              <div class="almanac-yiji-row">
+                <span class="almanac-yiji-badge is-yi">宜</span>
+                <p class="almanac-yiji-text" id="almanacDetailYi">加载中…</p>
+              </div>
+              <div class="almanac-yiji-row">
+                <span class="almanac-yiji-badge is-ji">忌</span>
+                <p class="almanac-yiji-text" id="almanacDetailJi">加载中…</p>
+              </div>
+              <p class="almanac-yiji-extra" id="almanacDetailExtra" hidden></p>
+            </div>
+            <p class="almanac-detail-note" id="almanacDetailNote">宜忌来自联网黄历；失败时保留本地节气/农历/干支。</p>
+            <section class="almanac-history" id="almanacHistory" aria-live="polite">
+              <div class="almanac-history-head">
+                <strong>历史上的今天</strong>
+                <span class="almanac-history-meta" id="almanacHistoryMeta">加载中…</span>
+              </div>
+              <ul class="almanac-history-list" id="almanacHistoryList"></ul>
+              <p class="almanac-history-empty" id="almanacHistoryEmpty" hidden>暂无条目</p>
+            </section>
+            <p class="hint" id="calendarDetailSelected" hidden>选择日期查看农历</p>
+          </aside>
+        </div>
+      </section>
+
+      <section id="foodView" hidden>
+        <div class="embed-bar window-bar">
+          <button type="button" id="backHomeFromFood">返回</button>
+        </div>
+        <div class="food-shell">
+          <header class="food-hero">
+            <div>
+              <p class="food-kicker">食材与家常菜</p>
+              <h1>食谱</h1>
+              <p class="hint">蓝灰白桌面查询台：营养成分与菜谱分栏浏览，失败时尽量使用本地缓存。</p>
+            </div>
+            <div class="food-segment" role="tablist" aria-label="查询类型">
+              <button type="button" class="food-segment-btn is-active" id="foodTabNutrition" data-food-tab="nutrition">营养</button>
+              <button type="button" class="food-segment-btn" id="foodTabRecipe" data-food-tab="recipe">菜谱</button>
+            </div>
+          </header>
+          <div class="food-layout">
+            <aside class="food-panel food-panel-search">
+              <form class="food-search" id="foodSearchForm">
+                <label class="food-label" for="foodKeyword">关键词</label>
+                <input id="foodKeyword" type="search" maxlength="40" placeholder="例如：鸡蛋、牛奶" autocomplete="off" required />
+                <button type="submit" class="primary food-search-btn" id="foodSearchBtn">查询</button>
+              </form>
+              <p class="food-status" id="foodStatus">输入关键词后查询</p>
+              <div class="food-pager" id="foodPager" hidden>
+                <button type="button" id="foodPrevPage">上一页</button>
+                <span id="foodPageLabel">1 / 1</span>
+                <button type="button" id="foodNextPage">下一页</button>
+              </div>
+            </aside>
+            <div class="food-panel food-panel-results">
+              <div class="food-results" id="foodResults"></div>
+              <aside class="food-detail" id="foodDetail" hidden>
+                <p class="food-detail-kicker" id="foodDetailKicker">详情</p>
+                <strong class="food-detail-title" id="foodDetailTitle">—</strong>
+                <div class="food-detail-body" id="foodDetailBody"></div>
+              </aside>
+            </div>
           </div>
-          <div class="almanac-grid" id="calendarDetailGrid"></div>
-          <p class="hint" id="calendarDetailSelected">选择日期查看农历</p>
+        </div>
+      </section>
+
+      <section id="kinshipView" hidden>
+        <div class="embed-bar window-bar">
+          <button type="button" id="backHomeFromKinship">返回</button>
+        </div>
+        <div class="tool-shell">
+          <header class="tool-hero">
+            <div>
+              <p class="tool-kicker">亲戚称谓</p>
+              <h1>称呼计算</h1>
+              <p class="hint">用「的」连接关系，例如「妈妈的哥哥」。也可点快捷键拼关系链。</p>
+            </div>
+          </header>
+          <div class="tool-layout">
+            <aside class="tool-panel">
+              <label class="food-label" for="kinshipText">关系链</label>
+              <input id="kinshipText" type="text" maxlength="80" placeholder="妈妈的哥哥" autocomplete="off" />
+              <div class="kinship-chips" id="kinshipChips"></div>
+              <div class="kinship-ops">
+                <button type="button" id="kinshipBackspace">退格</button>
+                <button type="button" id="kinshipClear">清空</button>
+              </div>
+              <div class="kinship-options">
+                <label class="kinship-check"><input type="radio" name="kinshipSex" value="1" checked /> 我是男</label>
+                <label class="kinship-check"><input type="radio" name="kinshipSex" value="0" /> 我是女</label>
+                <label class="kinship-check"><input id="kinshipReverse" type="checkbox" /> 对方称呼我</label>
+              </div>
+              <button type="button" class="primary" id="kinshipCalcBtn">计算称呼</button>
+            </aside>
+            <div class="tool-panel tool-result-panel">
+              <p class="food-status" id="kinshipStatus">输入关系后计算</p>
+              <ul class="kinship-answers" id="kinshipAnswers"></ul>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="mortgageView" hidden>
+        <div class="embed-bar window-bar">
+          <button type="button" id="backHomeFromMortgage">返回</button>
+        </div>
+        <div class="tool-shell">
+          <header class="tool-hero">
+            <div>
+              <p class="tool-kicker">还款测算</p>
+              <h1>房贷计算器</h1>
+              <p class="hint">本地等额本息 / 等额本金测算，适合快速估月供与利息。</p>
+            </div>
+          </header>
+          <div class="tool-layout">
+            <form class="tool-panel" id="mortgageForm">
+              <label class="food-label" for="mortgagePrincipal">贷款金额（元）</label>
+              <input id="mortgagePrincipal" type="number" min="10000" step="1000" value="1000000" required />
+              <label class="food-label" for="mortgageYears">贷款年限</label>
+              <input id="mortgageYears" type="number" min="1" max="50" step="1" value="30" required />
+              <label class="food-label" for="mortgageRate">年利率（%）</label>
+              <input id="mortgageRate" type="number" min="0" max="30" step="0.01" value="3.10" required />
+              <label class="food-label" for="mortgageMethod">还款方式</label>
+              <select id="mortgageMethod">
+                <option value="equal_payment">等额本息</option>
+                <option value="equal_principal">等额本金</option>
+              </select>
+              <button type="submit" class="primary" id="mortgageCalcBtn">开始计算</button>
+            </form>
+            <div class="tool-panel tool-result-panel">
+              <p class="food-status" id="mortgageStatus">填写参数后计算</p>
+              <div class="mortgage-summary" id="mortgageSummary" hidden>
+                <div class="mortgage-stat"><em>首月月供</em><strong id="mortgageFirst">—</strong></div>
+                <div class="mortgage-stat"><em>末月月供</em><strong id="mortgageLast">—</strong></div>
+                <div class="mortgage-stat"><em>利息合计</em><strong id="mortgageInterest">—</strong></div>
+                <div class="mortgage-stat"><em>还款总额</em><strong id="mortgageTotal">—</strong></div>
+              </div>
+              <table class="mortgage-table" id="mortgageTable" hidden>
+                <thead>
+                  <tr><th>期</th><th>月供</th><th>本金</th><th>利息</th><th>余额</th></tr>
+                </thead>
+                <tbody id="mortgageTableBody"></tbody>
+              </table>
+            </div>
+          </div>
         </div>
       </section>
 

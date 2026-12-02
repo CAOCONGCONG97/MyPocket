@@ -22,7 +22,10 @@ describe('home tools prefs', () => {
       'openClipboard',
       'openDevbox',
       'openBackup',
-      'openRestSettings'
+      'openRestSettings',
+      'openFood',
+      'openKinship',
+      'openMortgage'
     ])
   })
 

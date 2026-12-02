@@ -33,9 +33,13 @@ import { HomeFeedStore } from './home-feed-store'
 import { HomeFeedCache } from './home-feed-cache'
 import { HomeToolsStore } from './home-tools-store'
 import { HomeHotkeysController } from './home-hotkeys-controller'
+import { AlmanacDayCache } from './almanac-cache'
+import { TimelessqCache } from './timelessq-cache'
 import { registerHomeFeedIpc } from './features/home-feed-ipc'
 import { registerBackupIpc } from './features/backup-ipc'
 import { registerHomeWidgetsIpc } from './features/home-widgets-ipc'
+import { registerAlmanacIpc } from './features/almanac-ipc'
+import { registerTimelessqIpc } from './features/timelessq-ipc'
 import type { HomeToolId } from '../shared/home-tools'
 
 let engineHost: EngineHost | null = null
@@ -57,6 +61,8 @@ let homeFeed: HomeFeedStore | null = null
 let homeFeedCache: HomeFeedCache | null = null
 let homeTools: HomeToolsStore | null = null
 let homeHotkeys: HomeHotkeysController | null = null
+let almanacCache: AlmanacDayCache | null = null
+let timelessqCache: TimelessqCache | null = null
 let tray: AppTrayController | null = null
 let haxunAutofill: HaxunAutofillController | null = null
 let quitting = false
@@ -84,6 +90,12 @@ function registerIpc(): void {
     getHomeFeed: () => homeFeed,
     getHomeFeedCache: () => homeFeedCache,
     getHomeTools: () => homeTools
+  })
+  registerAlmanacIpc({
+    getAlmanacCache: () => almanacCache
+  })
+  registerTimelessqIpc({
+    getTimelessqCache: () => timelessqCache
   })
 
   ipcMain.handle('pocket:summary', () => {
@@ -541,6 +553,8 @@ async function bootstrap(): Promise<void> {
   homeFeedCache = new HomeFeedCache()
   homeTools = new HomeToolsStore()
   homeHotkeys = new HomeHotkeysController()
+  almanacCache = new AlmanacDayCache()
+  timelessqCache = new TimelessqCache()
   ipcMain.handle('homeHotkeys:get', () => homeHotkeys?.get() ?? { hotkeys: {}, labels: {}, conflicts: [] })
   ipcMain.handle('homeHotkeys:save', (_event, hotkeys: Partial<Record<HomeToolId, string>>) => {
     if (!homeHotkeys) {
@@ -609,6 +623,9 @@ async function bootstrap(): Promise<void> {
     openDevbox: () => devbox?.open(),
     openBackup: () => settingsWindow?.showBackup(),
     openRest: () => settingsWindow?.openRest(),
+    openFood: () => settingsWindow?.showFood(),
+    openKinship: () => settingsWindow?.showKinship(),
+    openMortgage: () => settingsWindow?.showMortgage(),
     getExtraAccelerators: () => {
       const accel = haxunAutofill?.hotkeyAccelerator() ?? ''
       return accel ? [{ id: 'haxun-fill', label: '助手填写', accelerator: accel }] : []

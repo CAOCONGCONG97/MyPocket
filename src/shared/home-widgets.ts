@@ -1,5 +1,7 @@
 /** 首页时钟、倒计时、月历用的纯函数。农历用精简对照表，覆盖常见年份。 */
 
+import { solarTermOnDate } from './chinese-calendar'
+
 /** 下班：每日时刻；纪念日：已过天数；倒计时：目标时刻剩余 */
 export type CountdownKind = 'offwork' | 'anniversary' | 'countdown'
 
@@ -544,6 +546,10 @@ export type CalendarCell = {
   isToday: boolean
   /** 农历日短文案，如 初一；跨月格可为空 */
   lunarText?: string
+  /** 格底文案：节气日优先节气名，否则农历短文案 */
+  subText?: string
+  /** 是否为节气日 */
+  isSolarTerm?: boolean
   dateKey?: string
 }
 
@@ -570,11 +576,19 @@ export function buildMonthGrid(
       inMonth && day === today.getDate() && cellMonthIndex === today.getMonth() && cellYear === today.getFullYear()
     const date = new Date(cellYear, cellMonthIndex, day)
     const lunar = withLunar ? toLunar(date) : null
+    const lunarText = lunar
+      ? lunar.day === 1
+        ? `${lunar.isLeap ? '闰' : ''}${LUNAR_MONTHS[lunar.month - 1]}月`
+        : LUNAR_DAYS[lunar.day - 1]
+      : undefined
+    const term = withLunar ? solarTermOnDate(date) : null
     cells.push({
       day,
       inMonth,
       isToday,
-      lunarText: lunar ? (lunar.day === 1 ? `${lunar.isLeap ? '闰' : ''}${LUNAR_MONTHS[lunar.month - 1]}月` : LUNAR_DAYS[lunar.day - 1]) : undefined,
+      lunarText,
+      subText: term ?? lunarText,
+      isSolarTerm: Boolean(term),
       dateKey: `${cellYear}-${cellMonthIndex + 1}-${day}`
     })
   }
