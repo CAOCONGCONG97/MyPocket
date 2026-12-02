@@ -149,18 +149,6 @@ body {
   margin-bottom: 6px;
 }
 
-.badge {
-  display: inline-flex;
-  align-items: center;
-  padding: 3px 9px;
-  border-radius: 999px;
-  background: var(--accent-soft);
-  color: var(--accent-ink);
-  font-size: 11px;
-  font-weight: 700;
-  margin-bottom: 6px;
-}
-
 h1 {
   margin: 0 0 2px;
   font-size: 22px;
