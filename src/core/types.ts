@@ -57,6 +57,11 @@ export interface AppSettings {
   shutdownSkipNext: boolean
   /** 被「仅本次取消」覆盖的档期，YYYY-MM-DD@HH:mm；空表示未标记 */
   shutdownSkippedSlot: string
+  /**
+   * 本机已进入提前提醒窗口、允许到点真正关机的档期 key。
+   * 持久化避免安装/重启后丢失「武装」导致到点变成 missedSlot。
+   */
+  shutdownArmedSlot: string
   /** 推迟关机至该时间戳（ms）；0 表示无推迟 */
   shutdownDeferredUntil: number
 }
@@ -75,6 +80,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   shutdownCancelledDate: '',
   shutdownSkipNext: false,
   shutdownSkippedSlot: '',
+  shutdownArmedSlot: '',
   shutdownDeferredUntil: 0
 }
 

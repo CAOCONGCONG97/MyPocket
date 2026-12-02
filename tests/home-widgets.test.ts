@@ -21,7 +21,7 @@ describe('home widgets', () => {
 
   it('builds a month grid that highlights today and can include lunar text', () => {
     const now = new Date(2026, 11, 1, 12, 0, 0)
-    const grid = buildMonthGrid(now)
+    const grid = buildMonthGrid(now, { today: now })
     expect(grid.month).toBe(12)
     expect(grid.cells.some((cell) => cell.isToday && cell.day === 1 && cell.inMonth)).toBe(true)
     expect(grid.cells.length % 7).toBe(0)

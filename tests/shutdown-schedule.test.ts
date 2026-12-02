@@ -230,4 +230,15 @@ describe('evaluateDailyShutdown — late boot must not shut down', () => {
       expect(decision.clearDeferred).toBe(true)
     }
   })
+
+  it('still shuts down when armed slot came from persistence after restart', () => {
+    const now = atLocal(day, 18, 20, 5)
+    const decision = evaluateDailyShutdown({
+      ...baseInput,
+      nowMs: now.getTime(),
+      armedSlotKey: slotKey,
+      acknowledgedSlotKey: slotKey
+    })
+    expect(decision.kind).toBe('shutdown')
+  })
 })

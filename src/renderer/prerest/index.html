@@ -5,6 +5,7 @@
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'" />
     <title>即将休息</title>
     <link rel="stylesheet" href="../shared/ui.css" />
+    <link rel="stylesheet" href="../shared/toast.css" />
     <link rel="stylesheet" href="./style.css" />
   </head>
   <body>
@@ -13,8 +14,8 @@
       <p id="remain" class="remain">剩余 --:--</p>
       <p id="hint" class="hint">这是轻提醒，不会立刻遮罩。可保存进度或延长本段。</p>
       <div id="mainActions" class="actions">
-        <button id="ackBtn" class="ghost">知道了</button>
         <button id="extendBtn" class="primary">延长本段…</button>
+        <button id="ackBtn" class="ghost">知道了</button>
       </div>
       <form id="extendForm" hidden>
         <label for="password">紧急密码</label>

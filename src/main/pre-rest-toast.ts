@@ -7,12 +7,12 @@ export type PreRestToastPayload = {
 
 export type PreRestToastLayout = 'main' | 'extend'
 
-const TOAST_WIDTH = 380
+const TOAST_WIDTH = 360
 const LAYOUT_HEIGHT: Record<PreRestToastLayout, number> = {
   // 标题 + 倒计时 + 说明 + 两个按钮
-  main: 240,
-  // 上述内容 + 密码框 + 延长按钮 + 返回（避免底部被裁切）
-  extend: 400
+  main: 186,
+  // 密码框 + 延长按钮 + 返回
+  extend: 300
 }
 
 function pageUrl(name: string): string {
@@ -81,7 +81,7 @@ export class PreRestToastController {
       skipTaskbar: true,
       show: false,
       alwaysOnTop: true,
-      backgroundColor: '#0f172a',
+      backgroundColor: '#eef2f6',
       webPreferences: {
         preload: this.preloadPath,
         contextIsolation: true,

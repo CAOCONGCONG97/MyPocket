@@ -73,6 +73,26 @@ function regDeleteStartupApproved(valueName: string): void {
   }
 }
 
+/** Win11 StartupApproved：前 4 字节 0x02=启用，0x03=禁用。 */
+function regEnableStartupApproved(valueName: string): void {
+  const hex = '02,00,00,00,00,00,00,00,00,00,00,00'
+  execFileSync(
+    'reg.exe',
+    [
+      'add',
+      'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\Run',
+      '/v',
+      valueName,
+      '/t',
+      'REG_BINARY',
+      '/d',
+      hex,
+      '/f'
+    ],
+    { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] }
+  )
+}
+
 function cleanupLegacyRunValues(): void {
   for (const valueName of LEGACY_RUN_VALUES) {
     regDeleteRunValue(valueName)
@@ -126,8 +146,16 @@ export function setAutoStartEnabled(enabled: boolean): AutoStartResult {
     cleanupLegacyRunValues()
     if (enabled) {
       regAddRunValue(command)
+      // Electron loginItem 有时不写 StartupApproved；缺省时 Win11 可能不真正开机启动
+      try {
+        regEnableStartupApproved(AUTOSTART_RUN_VALUE)
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error)
+        console.warn('[autostart] StartupApproved write failed', message)
+      }
     } else {
       regDeleteRunValue(AUTOSTART_RUN_VALUE)
+      regDeleteStartupApproved(AUTOSTART_RUN_VALUE)
     }
 
     const verified = isAutoStartEnabled()

@@ -1,0 +1,126 @@
+/* 关机 / 休息前提醒浮层：与主界面一致的蓝灰小圆角 */
+
+:root {
+  --toast-bg: #eef2f6;
+  --toast-card: #ffffff;
+  --toast-text: #243140;
+  --toast-muted: #66788a;
+  --toast-line: #d5dde6;
+  --toast-accent: #3e5c76;
+  --toast-accent-soft: #e7eef4;
+  --toast-danger: #dc2626;
+  --toast-danger-soft: #fee2e2;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background: var(--toast-bg);
+  color: var(--toast-text);
+}
+
+.toast {
+  box-sizing: border-box;
+  min-height: 100%;
+  padding: 14px 14px 12px;
+  background: linear-gradient(180deg, #f8fafc 0%, #eef3f7 100%);
+  border: 1px solid var(--toast-line);
+  border-radius: 14px;
+}
+
+h1 {
+  margin: 0 0 4px;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--toast-text);
+}
+
+.summary,
+.hint {
+  margin: 0 0 6px;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--toast-muted);
+}
+
+.remain {
+  margin: 0 0 10px;
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+  color: var(--toast-accent);
+}
+
+.actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+
+form {
+  margin-top: 6px;
+}
+
+form label {
+  margin-bottom: 6px;
+  color: #334155;
+}
+
+form input {
+  margin-bottom: 8px;
+  background: #fff;
+  color: var(--toast-text);
+  border-color: var(--toast-line);
+}
+
+.wide {
+  width: 100%;
+  margin-top: 8px;
+}
+
+button {
+  border-radius: 10px;
+  padding: 9px 12px;
+  font-size: 13px;
+}
+
+button.primary {
+  background: var(--toast-accent);
+  color: #fff;
+  font-weight: 650;
+  box-shadow: none;
+}
+
+button.primary:hover {
+  background: #324a61;
+}
+
+button.ghost {
+  background: #fff;
+  color: var(--toast-accent);
+  border: 1px solid var(--toast-line);
+}
+
+button.ghost:hover {
+  background: var(--toast-accent-soft);
+  color: var(--toast-text);
+}
+
+button.danger {
+  background: var(--toast-danger-soft);
+  color: var(--toast-danger);
+  border: 1px solid #fecaca;
+}
+
+button.danger:hover {
+  background: #fecaca;
+}
+
+.error {
+  margin: 6px 0 0;
+}
