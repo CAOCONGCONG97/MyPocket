@@ -33,10 +33,34 @@ const state: UiState = {
   editingId: null
 }
 let richEditor: RichEditorHandle | null = null
+let pocketSelectDocBound = false
 
 function destroyRichEditor(): void {
   richEditor?.destroy()
   richEditor = null
+}
+
+function closeAllPocketSelects(): void {
+  document.querySelectorAll<HTMLElement>('.pocket-select-menu').forEach((node) => {
+    node.hidden = true
+  })
+  document.querySelectorAll<HTMLElement>('.pocket-select-trigger').forEach((node) => {
+    node.setAttribute('aria-expanded', 'false')
+  })
+}
+
+function ensurePocketSelectDocClose(): void {
+  if (pocketSelectDocBound) {
+    return
+  }
+  pocketSelectDocBound = true
+  document.addEventListener('click', (event) => {
+    const target = event.target as Node | null
+    if (target && (target as HTMLElement).closest?.('.pocket-select')) {
+      return
+    }
+    closeAllPocketSelects()
+  })
 }
 
 function escapeHtml(value: string): string {
@@ -52,6 +76,84 @@ function groupName(groupId: string): string {
     return '未分组'
   }
   return state.groups.find((group) => group.id === groupId)?.name ?? (state.vaultUnlocked ? '未分组' : '分组未解锁')
+}
+
+type SelectOption = { id: string; label: string }
+
+function pocketSelectHtml(
+  id: string,
+  options: SelectOption[],
+  selectedId: string,
+  ariaLabel: string
+): string {
+  const selected = options.find((option) => option.id === selectedId) ?? options[0]
+  const value = selected?.id ?? ''
+  const label = selected?.label ?? '未分组'
+  return `
+    <div class="pocket-select" data-select-id="${escapeHtml(id)}">
+      <input type="hidden" id="${escapeHtml(id)}" value="${escapeHtml(value)}" />
+      <button type="button" class="pocket-select-trigger" id="${escapeHtml(id)}-trigger" aria-haspopup="listbox" aria-expanded="false" aria-label="${escapeHtml(ariaLabel)}">
+        <span class="pocket-select-label">${escapeHtml(label)}</span>
+      </button>
+      <ul class="pocket-select-menu" id="${escapeHtml(id)}-menu" role="listbox" hidden>
+        ${options
+          .map(
+            (option) =>
+              `<li role="option"><button type="button" class="pocket-select-option${option.id === value ? ' is-active' : ''}" data-value="${escapeHtml(option.id)}">${escapeHtml(option.label)}</button></li>`
+          )
+          .join('')}
+      </ul>
+    </div>
+  `
+}
+
+function bindPocketSelect(id: string, onChange?: (value: string) => void): void {
+  const root = document.querySelector<HTMLElement>(`[data-select-id="${id}"]`)
+  const hidden = document.getElementById(id) as HTMLInputElement | null
+  const trigger = document.getElementById(`${id}-trigger`) as HTMLButtonElement | null
+  const menu = document.getElementById(`${id}-menu`) as HTMLElement | null
+  const label = trigger?.querySelector('.pocket-select-label')
+  if (!root || !hidden || !trigger || !menu || !label) {
+    return
+  }
+
+  ensurePocketSelectDocClose()
+
+  trigger.addEventListener('click', (event) => {
+    event.preventDefault()
+    event.stopPropagation()
+    const open = menu.hidden
+    closeAllPocketSelects()
+    if (open) {
+      menu.hidden = false
+      trigger.setAttribute('aria-expanded', 'true')
+    }
+  })
+
+  menu.querySelectorAll<HTMLButtonElement>('.pocket-select-option').forEach((button) => {
+    button.addEventListener('click', (event) => {
+      event.preventDefault()
+      event.stopPropagation()
+      const value = button.dataset.value ?? ''
+      hidden.value = value
+      label.textContent = button.textContent ?? '未分组'
+      menu.querySelectorAll('.pocket-select-option').forEach((node) => node.classList.remove('is-active'))
+      button.classList.add('is-active')
+      closeAllPocketSelects()
+      onChange?.(value)
+    })
+  })
+}
+
+function mountNoteGroupSelect(selectedId: string): void {
+  const host = document.getElementById('note-group-host')
+  if (!host) {
+    return
+  }
+  const options = [{ id: '', label: '未分组' }, ...state.groups.map((group) => ({ id: group.id, label: group.name }))]
+  const value = options.some((option) => option.id === selectedId) ? selectedId : ''
+  host.innerHTML = pocketSelectHtml('note-group', options, value, '选择分组')
+  bindPocketSelect('note-group')
 }
 
 function visibleNotes(): NoteRecord[] {
@@ -109,19 +211,12 @@ function render(): void {
     </div>
     <div class="search-row">
       <input id="note-search" type="text" placeholder="搜索标题或正文" value="${escapeHtml(state.query)}" />
-      <select id="group-filter">
-        ${groupOptions
-          .map(
-            (option) =>
-              `<option value="${escapeHtml(option.id)}"${state.groupFilter === option.id ? ' selected' : ''}>${escapeHtml(option.label)}</option>`
-          )
-          .join('')}
-      </select>
+      ${pocketSelectHtml('group-filter', groupOptions, state.groupFilter, '筛选分组')}
     </div>
     ${
       state.vaultUnlocked
         ? ''
-        : '<p class="sub lock-hint">密码箱未解锁时只能看未分组，或保留已选分组。解锁后可新建和选择分组。</p>'
+        : '<p class="sub lock-hint">密码箱未解锁时只能看未分组。若已在设置里关闭打开验证，重新打开备忘录后会自动带上分组。</p>'
     }
     ${state.loadError ? `<p class="error" style="padding:0 18px">${escapeHtml(state.loadError)}</p>` : ''}
     <main>
@@ -139,8 +234,8 @@ function render(): void {
           <input id="note-title" type="text" maxlength="200" required />
         </div>
         <div class="field">
-          <label for="note-group">分组</label>
-          <select id="note-group"></select>
+          <span class="label-text" id="note-group-label">分组</span>
+          <div id="note-group-host"></div>
         </div>
         <div class="field group-create">
           <label for="new-group-name">新建分组（写入密码箱）</label>
@@ -177,8 +272,8 @@ function render(): void {
     state.query = (event.target as HTMLInputElement).value
     render()
   })
-  document.getElementById('group-filter')?.addEventListener('change', (event) => {
-    state.groupFilter = (event.target as HTMLSelectElement).value
+  bindPocketSelect('group-filter', (value) => {
+    state.groupFilter = value
     render()
   })
   document.getElementById('add-note')?.addEventListener('click', () => void openEditor(null))
@@ -236,15 +331,7 @@ function render(): void {
 }
 
 function fillGroupSelect(selectedId: string): void {
-  const select = document.getElementById('note-group') as HTMLSelectElement | null
-  if (!select) {
-    return
-  }
-  const options = [{ id: '', label: '未分组' }, ...state.groups.map((group) => ({ id: group.id, label: group.name }))]
-  select.innerHTML = options
-    .map((option) => `<option value="${escapeHtml(option.id)}">${escapeHtml(option.label)}</option>`)
-    .join('')
-  select.value = options.some((option) => option.id === selectedId) ? selectedId : ''
+  mountNoteGroupSelect(selectedId)
 }
 
 async function refresh(): Promise<void> {
@@ -342,7 +429,7 @@ async function saveEditor(): Promise<void> {
       id: state.editingId ?? undefined,
       title: (document.getElementById('note-title') as HTMLInputElement).value,
       doc: richEditor?.getDoc(),
-      groupId: (document.getElementById('note-group') as HTMLSelectElement).value
+      groupId: (document.getElementById('note-group') as HTMLInputElement).value
     })
     closeEditor()
     state.loadError = result.loadError

@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { filterNotes, normalizeNoteDraft, sortNotes, type NoteRecord } from '../src/shared/notes'
 
@@ -62,5 +64,19 @@ describe('notes', () => {
     expect(next.createdAt).toBe(existing.createdAt)
     expect(next.updatedAt).toBe(20)
     expect(next.status).toBe('todo')
+  })
+})
+
+describe('notes ui contracts', () => {
+  it('uses custom group select and auto-unlocks vault groups when verification is off', () => {
+    const notesUi = readFileSync(join(__dirname, '../src/renderer/notes/main.ts'), 'utf8')
+    const notesCss = readFileSync(join(__dirname, '../src/renderer/notes/style.css'), 'utf8')
+    const vault = readFileSync(join(__dirname, '../src/main/vault-window.ts'), 'utf8')
+    expect(notesUi).toContain('pocketSelectHtml')
+    expect(notesUi).toContain('note-group-host')
+    expect(notesCss).toContain('.pocket-select-menu')
+    expect(notesCss).not.toContain('appearance: auto')
+    expect(vault).toMatch(/groupChoices[\s\S]*tryAutoUnlock/)
+    expect(vault).toMatch(/vault:create-group[\s\S]*tryAutoUnlock/)
   })
 })
