@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { openVault, parseVaultBackup, sealVault } from '../src/shared/vault-crypto'
 import {
@@ -189,6 +191,15 @@ describe('vault search and idle lock', () => {
     expect(shouldClearOwnedClipboard('secret', 'secret')).toBe(true)
     expect(shouldClearOwnedClipboard('other', 'secret')).toBe(false)
     expect(shouldClearOwnedClipboard('secret', null)).toBe(false)
+  })
+})
+
+describe('vault toolbox unlock', () => {
+  it('auto-unlocks when the embedded toolbox asks for status and verification is off', () => {
+    const vaultWindow = readFileSync(join(__dirname, '../src/main/vault-window.ts'), 'utf8')
+    expect(vaultWindow).toMatch(
+      /handle\('vault:status'[\s\S]{0,500}?tryAutoUnlock\(\)[\s\S]{0,200}?currentStatus\(\)/
+    )
   })
 })
 
