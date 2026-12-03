@@ -2,10 +2,21 @@ import { execFileSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { app } from 'electron'
 import { isEphemeralTempPath, resolveAutoStartTarget, type AutoStartTarget } from '../../core/autostart-path'
+import {
+  AUTOSTART_RUN_VALUE,
+  buildEnableStartupApprovedScript,
+  buildGetRunValueScript,
+  buildGetStartupApprovedScript,
+  buildRemoveRunValueScript,
+  buildRemoveStartupApprovedScript,
+  buildSetRunValueScript,
+  encodePowerShellCommand,
+  runCommandPointsToPath,
+  startupApprovedHexEnabled
+} from '../../core/autostart-registry'
 import { LEGACY_RUN_VALUES } from '../../shared/legacy-names'
 
-/** 启动项在 Windows「应用 → 启动」里显示的名字。 */
-export const AUTOSTART_RUN_VALUE = '私人口袋'
+export { AUTOSTART_RUN_VALUE }
 
 export type AutoStartResult = {
   ok: boolean
@@ -35,74 +46,76 @@ function buildCommand(target: AutoStartTarget): string {
   return parts.join(' ')
 }
 
-function regAddRunValue(command: string): void {
-  execFileSync(
-    'reg.exe',
-    ['add', 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run', '/v', AUTOSTART_RUN_VALUE, '/t', 'REG_SZ', '/d', command, '/f'],
-    { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] }
-  )
+function runPowerShell(script: string): string {
+  return execFileSync(
+    'powershell.exe',
+    ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', encodePowerShellCommand(script)],
+    { windowsHide: true, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }
+  ).trim()
 }
 
-function regDeleteRunValue(valueName: string): void {
+function tryRunPowerShell(script: string): string | null {
   try {
-    execFileSync(
-      'reg.exe',
-      ['delete', 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run', '/v', valueName, '/f'],
-      { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] }
-    )
+    return runPowerShell(script)
   } catch {
-    // 键不存在时 reg delete 非 0，忽略
+    return null
   }
 }
 
-function regDeleteStartupApproved(valueName: string): void {
+function setRunValue(command: string): void {
+  runPowerShell(buildSetRunValueScript(AUTOSTART_RUN_VALUE, command))
+}
+
+function deleteRunValue(valueName: string): void {
+  tryRunPowerShell(buildRemoveRunValueScript(valueName))
+}
+
+function deleteStartupApproved(valueName: string): void {
+  tryRunPowerShell(buildRemoveStartupApprovedScript(valueName))
+}
+
+function enableStartupApproved(valueName: string): void {
+  runPowerShell(buildEnableStartupApprovedScript(valueName))
+}
+
+function readRunValue(): string | null {
+  const encoded = tryRunPowerShell(buildGetRunValueScript(AUTOSTART_RUN_VALUE))
+  if (encoded == null || encoded.length === 0) return null
   try {
-    execFileSync(
-      'reg.exe',
-      [
-        'delete',
-        'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\Run',
-        '/v',
-        valueName,
-        '/f'
-      ],
-      { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] }
-    )
+    return Buffer.from(encoded, 'base64').toString('utf8')
   } catch {
-    // 没有这条批准记录时忽略
+    return null
   }
 }
 
-/** Win11 StartupApproved：前 4 字节 0x02=启用，0x03=禁用。reg /d 用连续十六进制，不要逗号。 */
-function regEnableStartupApproved(valueName: string): void {
-  const hex = '020000000000000000000000'
-  execFileSync(
-    'reg.exe',
-    [
-      'add',
-      'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\Run',
-      '/v',
-      valueName,
-      '/t',
-      'REG_BINARY',
-      '/d',
-      hex,
-      '/f'
-    ],
-    { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] }
-  )
+function readStartupApprovedEnabled(valueName: string): boolean | null {
+  const hex = tryRunPowerShell(buildGetStartupApprovedScript(valueName))
+  if (hex == null) return null
+  return startupApprovedHexEnabled(hex)
 }
 
 function cleanupLegacyRunValues(): void {
   for (const valueName of LEGACY_RUN_VALUES) {
-    regDeleteRunValue(valueName)
-    regDeleteStartupApproved(valueName)
+    deleteRunValue(valueName)
+    deleteStartupApproved(valueName)
   }
 }
 
+/** Run 键是否存在。 */
+export function hasAutoStartRunKey(): boolean {
+  return readRunValue() != null
+}
+
+/** Run 命令是否指向期望可执行文件。 */
+export function runKeyPointsTo(expectedPath: string): boolean {
+  const value = readRunValue()
+  if (value == null) return false
+  return runCommandPointsToPath(value, expectedPath)
+}
+
 /**
- * 开机自启：Electron loginItemSettings + 直接写 HKCU Run（双保险）。
- * Win11「设置 → 应用 → 启动」里对应项需保持开启；`enabled: true` 会写 StartupApproved。
+ * 开机自启：Electron loginItemSettings + PowerShell 写 HKCU Run / StartupApproved。
+ * 不用 reg.exe：中文值名与中文路径经 Node 传给 reg 会被代码页弄坏。
  */
 export function setAutoStartEnabled(enabled: boolean): AutoStartResult {
   if (process.platform !== 'win32') {
@@ -121,7 +134,6 @@ export function setAutoStartEnabled(enabled: boolean): AutoStartResult {
         }
       }
       const tempRoots = [process.env.TEMP || '', process.env.TMP || ''].filter(Boolean)
-      // 便携版应已解析到外层 portable.exe；若仍是 Temp，拒绝写入
       if (isEphemeralTempPath(target.path, tempRoots)) {
         return {
           ok: false,
@@ -145,21 +157,33 @@ export function setAutoStartEnabled(enabled: boolean): AutoStartResult {
 
     cleanupLegacyRunValues()
     if (enabled) {
-      regAddRunValue(command)
-      // Electron loginItem 有时不写 StartupApproved；缺省时 Win11 可能不真正开机启动
+      setRunValue(command)
       try {
-        regEnableStartupApproved(AUTOSTART_RUN_VALUE)
+        enableStartupApproved(AUTOSTART_RUN_VALUE)
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error)
         console.warn('[autostart] StartupApproved write failed', message)
       }
     } else {
-      regDeleteRunValue(AUTOSTART_RUN_VALUE)
-      regDeleteStartupApproved(AUTOSTART_RUN_VALUE)
+      deleteRunValue(AUTOSTART_RUN_VALUE)
+      deleteStartupApproved(AUTOSTART_RUN_VALUE)
     }
 
     const verified = isAutoStartEnabled()
     if (enabled && !verified) {
+      if (hasAutoStartRunKey() && runKeyPointsTo(target.path)) {
+        const approved = readStartupApprovedEnabled(AUTOSTART_RUN_VALUE)
+        if (approved === false) {
+          return {
+            ok: false,
+            enabled: false,
+            path: target.path,
+            message:
+              '启动项已写入，但在「Windows 设置 → 应用 → 启动」中被关闭。请手动打开「私人口袋」。'
+          }
+        }
+        return { ok: true, enabled: true, path: target.path }
+      }
       return {
         ok: false,
         enabled: false,
@@ -191,14 +215,13 @@ export function isAutoStartEnabled(): boolean {
     // fall through
   }
 
-  try {
-    const output = execFileSync(
-      'reg.exe',
-      ['query', 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run', '/v', AUTOSTART_RUN_VALUE],
-      { windowsHide: true, encoding: 'utf8' }
-    )
-    return output.includes(AUTOSTART_RUN_VALUE)
-  } catch {
+  const runValue = readRunValue()
+  if (runValue == null) {
     return false
   }
+  const approved = readStartupApprovedEnabled(AUTOSTART_RUN_VALUE)
+  if (approved === false) {
+    return false
+  }
+  return true
 }

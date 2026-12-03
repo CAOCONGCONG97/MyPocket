@@ -69,7 +69,6 @@
               </section>
             </div>
             <div class="home-align-row home-align-feed">
-              <div class="home-feed-stack">
               <div class="home-feed-row">
                 <button type="button" class="home-weather" id="weatherCard">
                   <div class="home-weather-now">
@@ -106,15 +105,32 @@
                   <p class="home-feed-meta" id="hotMeta">联网数据</p>
                 </section>
               </div>
-            <div class="home-tools-block">
-              <div class="home-section-head">
-                <p class="home-section-label">常用工具</p>
-                <button type="button" class="home-tools-manage" id="toolsManageBtn">编排</button>
+              <div class="home-aside-bottom">
+                <section class="home-aside-card home-aside-notes">
+                  <div class="home-aside-head">
+                    <p class="home-aside-kicker">最近笔记</p>
+                    <button type="button" class="home-aside-link" id="asideNotesAll">查看全部</button>
+                  </div>
+                  <ul class="home-aside-list" id="asideNotes"></ul>
+                </section>
+                <section class="home-aside-card home-aside-history" id="asideHistoryCard" aria-live="polite">
+                  <div class="home-aside-head">
+                    <p class="home-aside-kicker">历史上的今天</p>
+                    <span class="home-aside-meta" id="asideHistoryMeta">加载中…</span>
+                  </div>
+                  <ul class="home-aside-history-list" id="asideHistoryList"></ul>
+                  <p class="home-aside-list"><span class="is-empty" id="asideHistoryEmpty" hidden>暂无条目</span></p>
+                </section>
               </div>
-              <div class="home-grid" id="pinnedToolsGrid"></div>
-              <div class="home-grid" id="allToolsGrid" hidden></div>
-              <button type="button" class="home-tools-fold" id="allToolsToggle" aria-expanded="true">收起全部工具</button>
-              <div class="home-tools-source" id="homeToolsGrid" hidden>
+              <div class="home-tools-block">
+                <div class="home-section-head">
+                  <p class="home-section-label">常用工具</p>
+                  <button type="button" class="home-tools-manage" id="toolsManageBtn">编排</button>
+                </div>
+                <div class="home-grid" id="pinnedToolsGrid"></div>
+                <div class="home-grid" id="allToolsGrid" hidden></div>
+                <button type="button" class="home-tools-fold" id="allToolsToggle" aria-expanded="true">收起全部工具</button>
+                <div class="home-tools-source" id="homeToolsGrid" hidden>
                 <button type="button" class="entry-card" data-tool-id="authenticator" id="openAuthenticator">
                   <span class="entry-icon" aria-hidden="true">
                     <svg viewBox="0 0 24 24"><path d="M12 3 19 6v6c0 4.2-2.8 7.2-7 8.5C7.8 19.2 5 16.2 5 12V6l7-3z"/><path d="m9.2 12.1 1.8 1.8 3.8-4.2"/></svg>
@@ -187,25 +203,7 @@
                   </span>
                   <strong>决定</strong>
                 </button>
-              </div>
-            </div>
-              </div>
-              <div class="home-aside-bottom">
-                <section class="home-aside-card home-aside-notes">
-                  <div class="home-aside-head">
-                    <p class="home-aside-kicker">最近笔记</p>
-                    <button type="button" class="home-aside-link" id="asideNotesAll">查看全部</button>
-                  </div>
-                  <ul class="home-aside-list" id="asideNotes"></ul>
-                </section>
-                <section class="home-aside-card home-aside-history" id="asideHistoryCard" aria-live="polite">
-                  <div class="home-aside-head">
-                    <p class="home-aside-kicker">历史上的今天</p>
-                    <span class="home-aside-meta" id="asideHistoryMeta">加载中…</span>
-                  </div>
-                  <ul class="home-aside-history-list" id="asideHistoryList"></ul>
-                  <p class="home-aside-list"><span class="is-empty" id="asideHistoryEmpty" hidden>暂无条目</span></p>
-                </section>
+                </div>
               </div>
             </div>
           </div>
