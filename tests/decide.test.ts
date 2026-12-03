@@ -1,9 +1,14 @@
-import { readFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { JsonFileStore } from '../src/main/json-file-store'
 import {
+  DECIDE_OPTIONS_FILE,
   DEFAULT_DECIDE_OPTIONS,
+  defaultDecideOptionsState,
   normalizeDecideOptions,
+  normalizeDecideOptionsState,
   pickDecideIndex,
   wheelConicGradient,
   wheelLabelLayout,
@@ -105,6 +110,45 @@ describe('decide wheel', () => {
         seen.clear()
       }
     }
+  })
+
+  it('remembers custom options across restart and stores reset or clear results', () => {
+    const custom = normalizeDecideOptions([...DEFAULT_DECIDE_OPTIONS, '奶茶'])
+    expect(normalizeDecideOptionsState({ options: custom }).options).toEqual(custom)
+    expect(normalizeDecideOptionsState(null).options).toEqual([...DEFAULT_DECIDE_OPTIONS])
+    expect(normalizeDecideOptionsState({ options: ['只剩一个'] }).options).toEqual([
+      ...DEFAULT_DECIDE_OPTIONS
+    ])
+
+    const dir = mkdtempSync(join(tmpdir(), 'decide-options-'))
+    const filePath = join(dir, DECIDE_OPTIONS_FILE)
+    const openStore = (): JsonFileStore<{ options: string[] }> =>
+      new JsonFileStore({
+        filePath,
+        version: 1,
+        createDefault: defaultDecideOptionsState,
+        migrate: (raw) => normalizeDecideOptionsState(raw)
+      })
+    const first = openStore()
+    expect(first.get().options).toEqual([...DEFAULT_DECIDE_OPTIONS])
+    first.set({ options: custom })
+    expect(openStore().get().options).toEqual(custom)
+    first.set(normalizeDecideOptionsState({ options: [...DEFAULT_DECIDE_OPTIONS] }))
+    expect(openStore().get().options).toEqual([...DEFAULT_DECIDE_OPTIONS])
+    rmSync(dir, { recursive: true, force: true })
+  })
+
+  it('saves add, delete, reset and clear without touching wheel landing helpers', () => {
+    const painter = readFileSync(join(__dirname, '../src/renderer/settings/main.ts'), 'utf8')
+    expect(painter).toContain('decideOptionsGet')
+    expect(painter).toContain('decideOptionsSave')
+    expect(painter).toMatch(/decideAddForm[\s\S]{0,280}commitDecideOptions/)
+    expect(painter).toMatch(/decideResetBtn[\s\S]{0,220}commitDecideOptions/)
+    expect(painter).toMatch(/decideClearBtn[\s\S]{0,220}commitDecideOptions/)
+    expect(painter).toMatch(/remove\.addEventListener\('click'[\s\S]{0,280}commitDecideOptions/)
+    expect(painter).toContain('wheelConicGradient')
+    expect(painter).toContain('wheelLabelLayout')
+    expect(painter).toContain('wheelSpinDelta')
   })
 
   it('renderer uses the shared gradient and label layout', () => {
