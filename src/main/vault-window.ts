@@ -73,6 +73,8 @@ export class VaultController {
   }
 
   groupChoices(): { unlocked: boolean; groups: Array<{ id: string; name: string }> } {
+    // 关闭「打开验证」时，备忘录等入口读分组也要自动解，不能逼用户再弹密码
+    this.tryAutoUnlock()
     if (!this.store?.isUnlocked()) {
       return { unlocked: false, groups: [] }
     }
@@ -352,6 +354,10 @@ export class VaultController {
     ipcMain.handle('vault:groups', () => this.groupChoices())
 
     ipcMain.handle('vault:create-group', (_event, name: string) => {
+      this.tryAutoUnlock()
+      if (!this.requireStore().isUnlocked()) {
+        throw new Error('请先解锁密码工具箱后再新建分组')
+      }
       const group = this.requireStore().saveGroup({ name })
       return {
         group: { id: group.id, name: group.name },

@@ -1658,7 +1658,7 @@ async function refreshAside(): Promise<void> {
     if (notes.length === 0) {
       const empty = document.createElement('li')
       empty.className = 'is-empty'
-      empty.textContent = '暂无笔记'
+      empty.textContent = '暂无备忘录'
       asideNotes.appendChild(empty)
     } else {
       for (const note of notes) {
