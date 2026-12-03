@@ -43,7 +43,11 @@ describe('pocket home entries', () => {
     expect(html).toContain('class="home-aside-card home-aside-notes"')
     expect(html).toContain('class="home-aside-bottom"')
     expect(html).not.toContain('home-feed-stack')
-    expect(html.indexOf('最近剪贴板')).toBeLessThan(html.indexOf('最近笔记'))
+    expect(html).toContain('我的备忘录')
+    expect(html).not.toContain('最近笔记')
+    expect(html.indexOf('最近剪贴板')).toBeLessThan(html.indexOf('我的备忘录'))
+    expect(script).toContain('暂无备忘录')
+    expect(script).not.toContain('暂无笔记')
     // feed 行：热搜 | 右栏；工具单独第二行左列，历史底边对齐热搜
     expect(html.indexOf('class="home-feed-row"')).toBeLessThan(html.indexOf('class="home-aside-bottom"'))
     expect(html.indexOf('class="home-aside-bottom"')).toBeLessThan(html.indexOf('class="home-tools-block"'))
