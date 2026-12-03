@@ -66,7 +66,7 @@ import {
   DEFAULT_DECIDE_OPTIONS,
   normalizeDecideOptions,
   pickDecideIndex,
-  wheelRotationForIndex
+  wheelSpinDelta
 } from '../../shared/decide'
 import { formatOnlineFeedMeta, type FeedMetaView } from './controllers/feed'
 import { applyHomeToolsLayout, renderToolsManageList } from './controllers/home-tools'
@@ -1222,8 +1222,10 @@ let decideSpinning = false
 
 function paintDecideWheel(): void {
   const n = decideOptions.length
+  decideWheel.replaceChildren()
   if (n <= 0) {
     decideWheel.style.background = '#e7eef4'
+    decideWheel.style.transform = `rotate(${decideRotation}deg)`
     return
   }
   const slice = 360 / n
@@ -1233,6 +1235,14 @@ function paintDecideWheel(): void {
     const start = i * slice
     const end = (i + 1) * slice
     stops.push(`${color} ${start}deg ${end}deg`)
+
+    const label = document.createElement('span')
+    label.className = 'decide-wheel-label'
+    label.textContent = decideOptions[i] ?? ''
+    // conic from -90deg：扇区从正上方顺时针铺开；文字放在扇区中线外侧
+    const mid = i * slice + slice / 2
+    label.style.transform = `translate(-50%, -50%) rotate(${mid}deg) translateY(-38%) rotate(${-mid}deg)`
+    decideWheel.appendChild(label)
   }
   decideWheel.style.background = `conic-gradient(from -90deg, ${stops.join(', ')})`
   decideWheel.style.transform = `rotate(${decideRotation}deg)`
@@ -1267,7 +1277,12 @@ function spinDecideWheel(): void {
   decideOptions = options
   renderDecideOptions()
   const index = pickDecideIndex(options.length)
-  const delta = wheelRotationForIndex(index, options.length, 5 + Math.floor(Math.random() * 3))
+  const delta = wheelSpinDelta(
+    index,
+    options.length,
+    decideRotation,
+    5 + Math.floor(Math.random() * 3)
+  )
   decideSpinning = true
   decideSpinBtn.disabled = true
   decideResult.textContent = '转动中…'
