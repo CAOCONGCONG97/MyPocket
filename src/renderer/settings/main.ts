@@ -1222,6 +1222,44 @@ const decideOptionsHint = document.getElementById('decideOptionsHint') as HTMLEl
 let decideOptions = normalizeDecideOptions([...DEFAULT_DECIDE_OPTIONS])
 let decideRotation = wheelTargetRotation(0, decideOptions.length)
 let decideSpinning = false
+let decideOptionsLoaded = false
+let decideOptionsTouched = false
+
+/** 加入、删除、恢复默认、清空之后把当时的列表写入本机，下次打开还在。 */
+function commitDecideOptions(next: string[], resultText?: string): void {
+  decideOptionsTouched = true
+  decideOptions = normalizeDecideOptions(next)
+  if (resultText !== undefined) {
+    decideResult.textContent = resultText
+  }
+  renderDecideOptions()
+  void window.pocket.decideOptionsSave(decideOptions)
+}
+
+async function loadDecideOptions(): Promise<void> {
+  if (decideOptionsLoaded) {
+    renderDecideOptions()
+    return
+  }
+  decideOptionsLoaded = true
+  if (decideOptionsTouched) {
+    renderDecideOptions()
+    return
+  }
+  try {
+    const saved = await window.pocket.decideOptionsGet()
+    const next = normalizeDecideOptions(saved?.options)
+    const changed =
+      next.length !== decideOptions.length || next.some((label, index) => label !== decideOptions[index])
+    decideOptions = next
+    if (changed && !decideSpinning) {
+      decideRotation = wheelTargetRotation(0, decideOptions.length)
+    }
+  } catch (error) {
+    console.warn('[decide] options load skipped', error instanceof Error ? error.name : 'unknown')
+  }
+  renderDecideOptions()
+}
 
 function paintDecideWheel(): void {
   const n = decideOptions.length
@@ -1257,10 +1295,10 @@ function renderDecideOptions(): void {
     remove.textContent = '删除'
     remove.addEventListener('click', () => {
       if (decideSpinning) return
-      decideOptions = normalizeDecideOptions(decideOptions.filter((item) => item !== label))
-      renderDecideOptions()
-      paintDecideWheel()
-      decideResult.textContent = '准备好转盘'
+      commitDecideOptions(
+        decideOptions.filter((item) => item !== label),
+        '准备好转盘'
+      )
     })
     li.append(text, remove)
     decideOptionList.appendChild(li)
@@ -1295,7 +1333,7 @@ function spinDecideWheel(): void {
 
 function showDecide(): void {
   showPane('decide')
-  renderDecideOptions()
+  void loadDecideOptions()
 }
 
 function renderHomeCountdowns(now = new Date()): void {
@@ -2300,25 +2338,19 @@ document.getElementById('popDecide')?.addEventListener('click', () => {
 document.getElementById('decideAddForm')?.addEventListener('submit', (event) => {
   event.preventDefault()
   if (decideSpinning) return
-  const next = normalizeDecideOptions([...decideOptions, decideOptionInput.value])
-  decideOptions = next
+  commitDecideOptions([...decideOptions, decideOptionInput.value])
   decideOptionInput.value = ''
-  renderDecideOptions()
   decideOptionInput.focus()
 })
 
 document.getElementById('decideResetBtn')?.addEventListener('click', () => {
   if (decideSpinning) return
-  decideOptions = normalizeDecideOptions([...DEFAULT_DECIDE_OPTIONS])
-  decideResult.textContent = '准备好转盘'
-  renderDecideOptions()
+  commitDecideOptions([...DEFAULT_DECIDE_OPTIONS], '准备好转盘')
 })
 
 document.getElementById('decideClearBtn')?.addEventListener('click', () => {
   if (decideSpinning) return
-  decideOptions = normalizeDecideOptions([...DEFAULT_DECIDE_OPTIONS])
-  decideResult.textContent = '准备好转盘'
-  renderDecideOptions()
+  commitDecideOptions([...DEFAULT_DECIDE_OPTIONS], '准备好转盘')
 })
 
 decideSpinBtn?.addEventListener('click', () => {

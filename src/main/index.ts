@@ -40,6 +40,8 @@ import { registerBackupIpc } from './features/backup-ipc'
 import { registerHomeWidgetsIpc } from './features/home-widgets-ipc'
 import { registerAlmanacIpc } from './features/almanac-ipc'
 import { registerTimelessqIpc } from './features/timelessq-ipc'
+import { registerDecideIpc } from './features/decide-ipc'
+import { DecideOptionsStore } from './decide-options-store'
 import type { HomeToolId } from '../shared/home-tools'
 
 let engineHost: EngineHost | null = null
@@ -63,6 +65,7 @@ let homeTools: HomeToolsStore | null = null
 let homeHotkeys: HomeHotkeysController | null = null
 let almanacCache: AlmanacDayCache | null = null
 let timelessqCache: TimelessqCache | null = null
+let decideOptions: DecideOptionsStore | null = null
 let tray: AppTrayController | null = null
 let haxunAutofill: HaxunAutofillController | null = null
 let quitting = false
@@ -96,6 +99,9 @@ function registerIpc(): void {
   })
   registerTimelessqIpc({
     getTimelessqCache: () => timelessqCache
+  })
+  registerDecideIpc({
+    getDecideOptions: () => decideOptions
   })
 
   ipcMain.handle('pocket:summary', () => {
@@ -561,6 +567,7 @@ async function bootstrap(): Promise<void> {
   homeHotkeys = new HomeHotkeysController()
   almanacCache = new AlmanacDayCache()
   timelessqCache = new TimelessqCache()
+  decideOptions = new DecideOptionsStore()
   ipcMain.handle('homeHotkeys:get', () => homeHotkeys?.get() ?? { hotkeys: {}, labels: {}, conflicts: [] })
   ipcMain.handle('homeHotkeys:save', (_event, hotkeys: Partial<Record<HomeToolId, string>>) => {
     if (!homeHotkeys) {
