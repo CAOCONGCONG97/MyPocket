@@ -32,18 +32,77 @@ export function pickDecideIndex(count: number, random: () => number = Math.rando
   return Math.min(n - 1, Math.floor(unit * n))
 }
 
+/**
+ * CSS `conic-gradient` 的 0deg 在 12 点，角度顺时针增大。
+ * -90deg 是 9 点。扇区从指针处起笔，停点才会对准扇区正中。
+ */
+export const WHEEL_GRADIENT_FROM = 0
+
+/** 选项名中心距圆心的距离，占转盘边长的百分比。圆心按钮大约盖住内侧 10%，外沿在 50%。 */
+const LABEL_RADIUS_PERCENT = 30
+
+function sectorCount(count: number): number {
+  return Math.max(1, Math.floor(count))
+}
+
+function sectorIndex(index: number, count: number): number {
+  const n = sectorCount(count)
+  return ((Math.floor(index) % n) + n) % n
+}
+
+function mod360(deg: number): number {
+  return ((deg % 360) + 360) % 360
+}
+
+/** 第 index 扇区中心，相对 12 点顺时针的角度（未旋转时）。 */
+export function wheelSectorCenter(index: number, count: number): number {
+  const n = sectorCount(count)
+  const segment = 360 / n
+  return WHEEL_GRADIENT_FROM + sectorIndex(index, count) * segment + segment / 2
+}
+
 /** 指针在正上方。返回把第 index 扇区中心转到指针下的目标角（0–360，不含整圈）。 */
 export function wheelTargetRotation(index: number, count: number): number {
-  const n = Math.max(1, Math.floor(count))
-  const i = ((Math.floor(index) % n) + n) % n
-  const segment = 360 / n
-  const centerFromTop = i * segment + segment / 2
-  return (360 - centerFromTop + 360) % 360
+  return mod360(360 - wheelSectorCenter(index, count))
+}
+
+/** 与停点共用起点的扇区色带。色标角度相对 from，第 0 扇从 12 点顺时针铺开。 */
+export function wheelConicGradient(count: number, colors: readonly string[]): string {
+  const n = sectorCount(count)
+  const slice = 360 / n
+  const palette = colors.length > 0 ? colors : ['#e7eef4']
+  const stops: string[] = []
+  for (let i = 0; i < n; i += 1) {
+    const color = palette[i % palette.length] ?? '#e7eef4'
+    stops.push(`${color} ${i * slice}deg ${(i + 1) * slice}deg`)
+  }
+  return `conic-gradient(from ${WHEEL_GRADIENT_FROM}deg, ${stops.join(', ')})`
+}
+
+/**
+ * 扇区文字的位置。left/top 是文字中心，相对转盘宽高的百分比。
+ * textDeg 抵消转盘旋转，停稳后每个选项名都是水平正向。
+ */
+export function wheelLabelLayout(
+  index: number,
+  count: number,
+  wheelRotation = 0
+): { left: number; top: number; textDeg: number; maxWidthPercent: number } {
+  const n = sectorCount(count)
+  const center = wheelSectorCenter(index, count)
+  const rad = (center * Math.PI) / 180
+  const left = 50 + Math.sin(rad) * LABEL_RADIUS_PERCENT
+  const top = 50 - Math.cos(rad) * LABEL_RADIUS_PERCENT
+  const textDeg = -wheelRotation
+  const slice = 360 / n
+  const chord = 2 * LABEL_RADIUS_PERCENT * Math.sin((slice * Math.PI) / 360)
+  const maxWidthPercent = Math.min(34, Math.max(14, chord * 0.9))
+  return { left, top, textDeg, maxWidthPercent }
 }
 
 /**
  * 从当前累计旋转角转到目标扇区中心所需的增量（含整圈）。
- * 旧实现把「相对 0° 的目标角」直接累加，连续转动后会停在扇区缝上。
+ * 落点是扇区中心相对 12 点的角度，不是扇区边界，连续转也不会改到缝上。
  */
 export function wheelSpinDelta(
   index: number,
