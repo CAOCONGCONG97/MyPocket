@@ -66,7 +66,10 @@ import {
   DEFAULT_DECIDE_OPTIONS,
   normalizeDecideOptions,
   pickDecideIndex,
-  wheelSpinDelta
+  wheelConicGradient,
+  wheelLabelLayout,
+  wheelSpinDelta,
+  wheelTargetRotation
 } from '../../shared/decide'
 import { formatOnlineFeedMeta, type FeedMetaView } from './controllers/feed'
 import { applyHomeToolsLayout, renderToolsManageList } from './controllers/home-tools'
@@ -1217,7 +1220,7 @@ const decideSpinBtn = document.getElementById('decideSpinBtn') as HTMLButtonElem
 const decideOptionsHint = document.getElementById('decideOptionsHint') as HTMLElement
 
 let decideOptions = normalizeDecideOptions([...DEFAULT_DECIDE_OPTIONS])
-let decideRotation = 0
+let decideRotation = wheelTargetRotation(0, decideOptions.length)
 let decideSpinning = false
 
 function paintDecideWheel(): void {
@@ -1228,23 +1231,18 @@ function paintDecideWheel(): void {
     decideWheel.style.transform = `rotate(${decideRotation}deg)`
     return
   }
-  const slice = 360 / n
-  const stops: string[] = []
   for (let i = 0; i < n; i += 1) {
-    const color = DECIDE_COLORS[i % DECIDE_COLORS.length]
-    const start = i * slice
-    const end = (i + 1) * slice
-    stops.push(`${color} ${start}deg ${end}deg`)
-
+    const layout = wheelLabelLayout(i, n, decideRotation)
     const label = document.createElement('span')
     label.className = 'decide-wheel-label'
     label.textContent = decideOptions[i] ?? ''
-    // conic from -90deg：扇区从正上方顺时针铺开；文字放在扇区中线外侧
-    const mid = i * slice + slice / 2
-    label.style.transform = `translate(-50%, -50%) rotate(${mid}deg) translateY(-38%) rotate(${-mid}deg)`
+    label.style.left = `${layout.left}%`
+    label.style.top = `${layout.top}%`
+    label.style.maxWidth = `${layout.maxWidthPercent}%`
+    label.style.transform = `translate(-50%, -50%) rotate(${layout.textDeg}deg)`
     decideWheel.appendChild(label)
   }
-  decideWheel.style.background = `conic-gradient(from -90deg, ${stops.join(', ')})`
+  decideWheel.style.background = wheelConicGradient(n, DECIDE_COLORS)
   decideWheel.style.transform = `rotate(${decideRotation}deg)`
 }
 
