@@ -18,174 +18,48 @@
         </header>
         <div class="home-body">
           <div class="home-primary">
-            <div class="home-clock" aria-live="polite">
-              <div class="home-clock-time" id="homeClockTime">--:--:--</div>
-              <div class="home-clock-date" id="homeClockDate">正在读取日期…</div>
-            </div>
-            <div class="home-dashboard">
-              <button type="button" class="home-widget home-countdown" id="countdownCard">
-                <div class="countdown-primary">
-                  <span class="home-widget-kicker" id="countdownTitle">距离下班还有</span>
-                  <strong class="home-widget-value" id="countdownValue">--</strong>
-                  <span class="home-widget-meta" id="countdownMeta"></span>
+            <div class="home-align-row home-align-clock">
+              <div class="home-clock" aria-live="polite">
+                <div class="home-clock-time" id="homeClockTime">--:--:--</div>
+                <div class="home-clock-date" id="homeClockDate">正在读取日期…</div>
+              </div>
+              <section class="home-aside-card home-aside-rest">
+                <div class="home-aside-head">
+                  <p class="home-aside-kicker">下一提醒</p>
                 </div>
-                <div class="countdown-secondary" id="countdownSecondary" hidden></div>
-                <span class="home-widget-hint" id="countdownHint">点按管理</span>
-              </button>
-              <button type="button" class="home-widget home-calendar" id="calendarCard">
-                <div class="home-calendar-head">
-                  <strong class="home-calendar-day" id="calendarDay">--</strong>
-                  <div class="home-calendar-meta">
-                    <span id="calendarMonthLabel">--月</span>
-                    <span id="calendarLunar">农历</span>
-                  </div>
+                <strong class="home-aside-value" id="asideRest">--</strong>
+                <div class="home-aside-actions">
+                  <button type="button" class="home-aside-link" id="asideRestSetup">去设置</button>
+                  <button type="button" class="home-aside-link" id="asideRestSnooze">延后 10 分钟</button>
                 </div>
-                <div class="home-calendar-weekdays" aria-hidden="true">
-                  <span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span>
-                </div>
-                <div class="home-calendar-grid" id="calendarGrid"></div>
-                <span class="home-widget-hint">点按打开万年历</span>
-              </button>
-            </div>
-            <div class="home-feed-row">
-              <button type="button" class="home-weather" id="weatherCard">
-                <div class="home-weather-now">
-                  <div class="home-weather-left">
-                    <strong class="home-weather-city" id="weatherCity">天气</strong>
-                    <strong class="home-weather-temp" id="weatherTemp">--°</strong>
-                  </div>
-                  <div class="home-weather-right">
-                    <span class="home-weather-hint">点按换城市</span>
-                    <span class="home-weather-icon" id="weatherIcon" aria-hidden="true"></span>
-                    <span id="weatherText">加载中…</span>
-                    <span id="weatherRange">今 --° / --°</span>
-                  </div>
-                </div>
-                <div class="home-weather-days" id="weatherDays"></div>
-                <div class="home-feed-foot">
-                  <p class="home-feed-meta" id="weatherMeta">联网数据</p>
-                  <span class="home-feed-refresh" id="weatherRefresh" aria-hidden="true" title="刷新中"></span>
-                </div>
-                <p class="home-weather-error" id="weatherError" hidden></p>
-              </button>
-              <section class="home-hot" id="hotSection">
-                <div class="home-hot-head">
-                  <strong>热搜</strong>
-                  <div class="home-hot-actions">
-                    <span class="home-feed-refresh" id="hotRefresh" aria-hidden="true" title="刷新中"></span>
-                    <button type="button" class="home-hot-manage" id="hotManageBtn">订阅</button>
-                  </div>
-                </div>
-                <div class="home-hot-tabs" id="hotTabs"></div>
-                <div class="home-hot-list" id="hotList">
-                  <p class="home-hot-empty" id="hotEmpty">正在加载热搜…</p>
-                </div>
-                <p class="home-feed-meta" id="hotMeta">联网数据</p>
               </section>
             </div>
-            <div class="home-tools-block">
-            <div class="home-section-head">
-              <p class="home-section-label">常用工具</p>
-              <button type="button" class="home-tools-manage" id="toolsManageBtn">编排</button>
-            </div>
-            <div class="home-grid" id="pinnedToolsGrid"></div>
-            <div class="home-grid" id="allToolsGrid" hidden></div>
-            <button type="button" class="home-tools-fold" id="allToolsToggle" aria-expanded="true">收起全部工具</button>
-            <div class="home-tools-source" id="homeToolsGrid" hidden>
-              <button type="button" class="entry-card" data-tool-id="authenticator" id="openAuthenticator">
-                <span class="entry-icon" aria-hidden="true">
-                  <svg viewBox="0 0 24 24"><path d="M12 3 19 6v6c0 4.2-2.8 7.2-7 8.5C7.8 19.2 5 16.2 5 12V6l7-3z"/><path d="m9.2 12.1 1.8 1.8 3.8-4.2"/></svg>
-                </span>
-                <strong>认证器</strong>
-              </button>
-              <button type="button" class="entry-card" data-tool-id="haxun" id="openHaxun">
-                <span class="entry-icon" aria-hidden="true">
-                  <svg viewBox="0 0 24 24"><path d="M12 3 19 6v6c0 4.2-2.8 7.2-7 8.5C7.8 19.2 5 16.2 5 12V6l7-3z"/><path d="M12 8v5"/><circle cx="12" cy="15.5" r="0.9"/></svg>
-                </span>
-                <strong>助手</strong>
-              </button>
-              <button type="button" class="entry-card" data-tool-id="vault" id="openVault">
-                <span class="entry-icon" aria-hidden="true">
-                  <svg viewBox="0 0 24 24"><rect x="6" y="10" width="12" height="9" rx="1.6"/><path d="M9 10V8a3 3 0 0 1 6 0v2"/></svg>
-                </span>
-                <strong>密码</strong>
-              </button>
-              <button type="button" class="entry-card" data-tool-id="notes" id="openNotes">
-                <span class="entry-icon" aria-hidden="true">
-                  <svg viewBox="0 0 24 24"><path d="M7 4h7l4 4v11a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z"/><path d="M14 4v4h4M9 13h6M9 17h4"/></svg>
-                </span>
-                <strong>备忘录</strong>
-              </button>
-              <button type="button" class="entry-card" data-tool-id="clipboard" id="openClipboard">
-                <span class="entry-icon" aria-hidden="true">
-                  <svg viewBox="0 0 24 24"><rect x="6" y="5" width="12" height="15" rx="1.6"/><path d="M9.5 5V4h5v1M9 11h6M9 15h4"/></svg>
-                </span>
-                <strong>剪贴板</strong>
-              </button>
-              <button type="button" class="entry-card" data-tool-id="devbox" id="openDevbox">
-                <span class="entry-icon" aria-hidden="true">
-                  <svg viewBox="0 0 24 24"><path d="m8 8-4 4 4 4"/><path d="m16 8 4 4-4 4"/><path d="m13 6-2 12"/></svg>
-                </span>
-                <strong>开发</strong>
-              </button>
-              <button type="button" class="entry-card" data-tool-id="backup" id="openBackup">
-                <span class="entry-icon" aria-hidden="true">
-                  <svg viewBox="0 0 24 24"><path d="M7.5 17.2A4.2 4.2 0 0 1 8 9a5 5 0 0 1 9.6 1.5A3.5 3.5 0 0 1 18 17.2"/><path d="M12 11.5v6"/><path d="m9.5 14.5 2.5-2.5 2.5 2.5"/></svg>
-                </span>
-                <strong>备份</strong>
-              </button>
-              <button type="button" class="entry-card" data-tool-id="rest" id="openRestSettings">
-                <span class="entry-icon" aria-hidden="true">
-                  <svg viewBox="0 0 24 24"><path d="M6.2 16.2V11a5.8 5.8 0 0 1 11.6 0v5.2l1.2 1.6H5l1.2-1.6z"/><path d="M10 18.6a2 2 0 0 0 4 0M12 3.4V5"/></svg>
-                </span>
-                <strong>提醒</strong>
-              </button>
-              <button type="button" class="entry-card" data-tool-id="food" id="openFood">
-                <span class="entry-icon" aria-hidden="true">
-                  <svg viewBox="0 0 24 24"><path d="M4 11h16v2H4z"/><path d="M7 7h2v12H7zM15 7c2.2 0 4 1.8 4 4v8h-2V11c0-1.1-.9-2-2-2h-1V7h1z"/></svg>
-                </span>
-                <strong>食谱</strong>
-              </button>
-              <button type="button" class="entry-card" data-tool-id="kinship" id="openKinship">
-                <span class="entry-icon" aria-hidden="true">
-                  <svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="2.4"/><circle cx="15.5" cy="8.5" r="2"/><path d="M4.5 18c.4-2.6 2.4-4 4.5-4s4.1 1.4 4.5 4"/><path d="M13.2 18c.3-1.8 1.5-2.9 3-2.9 1.4 0 2.5 1 2.8 2.9"/></svg>
-                </span>
-                <strong>称呼</strong>
-              </button>
-              <button type="button" class="entry-card" data-tool-id="mortgage" id="openMortgage">
-                <span class="entry-icon" aria-hidden="true">
-                  <svg viewBox="0 0 24 24"><path d="M4 19V9l8-5 8 5v10"/><path d="M9 19v-6h6v6"/></svg>
-                </span>
-                <strong>房贷</strong>
-              </button>
-              <button type="button" class="entry-card" data-tool-id="decide" id="openDecide">
-                <span class="entry-icon" aria-hidden="true">
-                  <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v8.2l5.2 3"/><circle cx="12" cy="12" r="1.6"/></svg>
-                </span>
-                <strong>决定</strong>
-              </button>
-            </div>
-            </div>
-          </div>
-          <aside class="home-aside" id="homeAside" aria-label="快捷一览">
-            <section class="home-aside-card home-aside-rest">
-              <div class="home-aside-head">
-                <p class="home-aside-kicker">下一提醒</p>
+            <div class="home-align-row home-align-dash">
+              <div class="home-dashboard">
+                <button type="button" class="home-widget home-countdown" id="countdownCard">
+                  <div class="countdown-primary">
+                    <span class="home-widget-kicker" id="countdownTitle">距离下班还有</span>
+                    <strong class="home-widget-value" id="countdownValue">--</strong>
+                    <span class="home-widget-meta" id="countdownMeta"></span>
+                  </div>
+                  <div class="countdown-secondary" id="countdownSecondary" hidden></div>
+                  <span class="home-widget-hint" id="countdownHint">点按管理</span>
+                </button>
+                <button type="button" class="home-widget home-calendar" id="calendarCard">
+                  <div class="home-calendar-head">
+                    <strong class="home-calendar-day" id="calendarDay">--</strong>
+                    <div class="home-calendar-meta">
+                      <span id="calendarMonthLabel">--月</span>
+                      <span id="calendarLunar">农历</span>
+                    </div>
+                  </div>
+                  <div class="home-calendar-weekdays" aria-hidden="true">
+                    <span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span>
+                  </div>
+                  <div class="home-calendar-grid" id="calendarGrid"></div>
+                  <span class="home-widget-hint">点按打开万年历</span>
+                </button>
               </div>
-              <strong class="home-aside-value" id="asideRest">--</strong>
-              <div class="home-aside-actions">
-                <button type="button" class="home-aside-link" id="asideRestSetup">去设置</button>
-                <button type="button" class="home-aside-link" id="asideRestSnooze">延后 10 分钟</button>
-              </div>
-            </section>
-            <section class="home-aside-card home-aside-notes">
-              <div class="home-aside-head">
-                <p class="home-aside-kicker">最近笔记</p>
-                <button type="button" class="home-aside-link" id="asideNotesAll">查看全部</button>
-              </div>
-              <ul class="home-aside-list" id="asideNotes"></ul>
-            </section>
-            <div class="home-aside-bottom">
               <section class="home-aside-card home-aside-clipboard">
                 <div class="home-aside-head">
                   <p class="home-aside-kicker">最近剪贴板</p>
@@ -193,16 +67,147 @@
                 </div>
                 <ul class="home-aside-list" id="asideClipboard"></ul>
               </section>
-              <section class="home-aside-card home-aside-history" id="asideHistoryCard" aria-live="polite">
-                <div class="home-aside-head">
-                  <p class="home-aside-kicker">历史上的今天</p>
-                  <span class="home-aside-meta" id="asideHistoryMeta">加载中…</span>
-                </div>
-                <ul class="home-aside-history-list" id="asideHistoryList"></ul>
-                <p class="home-aside-list"><span class="is-empty" id="asideHistoryEmpty" hidden>暂无条目</span></p>
-              </section>
             </div>
-          </aside>
+            <div class="home-align-row home-align-feed">
+              <div class="home-feed-row">
+                <button type="button" class="home-weather" id="weatherCard">
+                  <div class="home-weather-now">
+                    <div class="home-weather-left">
+                      <strong class="home-weather-city" id="weatherCity">天气</strong>
+                      <strong class="home-weather-temp" id="weatherTemp">--°</strong>
+                    </div>
+                    <div class="home-weather-right">
+                      <span class="home-weather-hint">点按换城市</span>
+                      <span class="home-weather-icon" id="weatherIcon" aria-hidden="true"></span>
+                      <span id="weatherText">加载中…</span>
+                      <span id="weatherRange">今 --° / --°</span>
+                    </div>
+                  </div>
+                  <div class="home-weather-days" id="weatherDays"></div>
+                  <div class="home-feed-foot">
+                    <p class="home-feed-meta" id="weatherMeta">联网数据</p>
+                    <span class="home-feed-refresh" id="weatherRefresh" aria-hidden="true" title="刷新中"></span>
+                  </div>
+                  <p class="home-weather-error" id="weatherError" hidden></p>
+                </button>
+                <section class="home-hot" id="hotSection">
+                  <div class="home-hot-head">
+                    <strong>热搜</strong>
+                    <div class="home-hot-actions">
+                      <span class="home-feed-refresh" id="hotRefresh" aria-hidden="true" title="刷新中"></span>
+                      <button type="button" class="home-hot-manage" id="hotManageBtn">订阅</button>
+                    </div>
+                  </div>
+                  <div class="home-hot-tabs" id="hotTabs"></div>
+                  <div class="home-hot-list" id="hotList">
+                    <p class="home-hot-empty" id="hotEmpty">正在加载热搜…</p>
+                  </div>
+                  <p class="home-feed-meta" id="hotMeta">联网数据</p>
+                </section>
+              </div>
+              <div class="home-aside-bottom">
+                <section class="home-aside-card home-aside-notes">
+                  <div class="home-aside-head">
+                    <p class="home-aside-kicker">最近笔记</p>
+                    <button type="button" class="home-aside-link" id="asideNotesAll">查看全部</button>
+                  </div>
+                  <ul class="home-aside-list" id="asideNotes"></ul>
+                </section>
+                <section class="home-aside-card home-aside-history" id="asideHistoryCard" aria-live="polite">
+                  <div class="home-aside-head">
+                    <p class="home-aside-kicker">历史上的今天</p>
+                    <span class="home-aside-meta" id="asideHistoryMeta">加载中…</span>
+                  </div>
+                  <ul class="home-aside-history-list" id="asideHistoryList"></ul>
+                  <p class="home-aside-list"><span class="is-empty" id="asideHistoryEmpty" hidden>暂无条目</span></p>
+                </section>
+              </div>
+              <div class="home-tools-block">
+                <div class="home-section-head">
+                  <p class="home-section-label">常用工具</p>
+                  <button type="button" class="home-tools-manage" id="toolsManageBtn">编排</button>
+                </div>
+                <div class="home-grid" id="pinnedToolsGrid"></div>
+                <div class="home-grid" id="allToolsGrid" hidden></div>
+                <button type="button" class="home-tools-fold" id="allToolsToggle" aria-expanded="true">收起全部工具</button>
+                <div class="home-tools-source" id="homeToolsGrid" hidden>
+                <button type="button" class="entry-card" data-tool-id="authenticator" id="openAuthenticator">
+                  <span class="entry-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24"><path d="M12 3 19 6v6c0 4.2-2.8 7.2-7 8.5C7.8 19.2 5 16.2 5 12V6l7-3z"/><path d="m9.2 12.1 1.8 1.8 3.8-4.2"/></svg>
+                  </span>
+                  <strong>认证器</strong>
+                </button>
+                <button type="button" class="entry-card" data-tool-id="haxun" id="openHaxun">
+                  <span class="entry-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24"><path d="M12 3 19 6v6c0 4.2-2.8 7.2-7 8.5C7.8 19.2 5 16.2 5 12V6l7-3z"/><path d="M12 8v5"/><circle cx="12" cy="15.5" r="0.9"/></svg>
+                  </span>
+                  <strong>助手</strong>
+                </button>
+                <button type="button" class="entry-card" data-tool-id="vault" id="openVault">
+                  <span class="entry-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24"><rect x="6" y="10" width="12" height="9" rx="1.6"/><path d="M9 10V8a3 3 0 0 1 6 0v2"/></svg>
+                  </span>
+                  <strong>密码</strong>
+                </button>
+                <button type="button" class="entry-card" data-tool-id="notes" id="openNotes">
+                  <span class="entry-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24"><path d="M7 4h7l4 4v11a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z"/><path d="M14 4v4h4M9 13h6M9 17h4"/></svg>
+                  </span>
+                  <strong>备忘录</strong>
+                </button>
+                <button type="button" class="entry-card" data-tool-id="clipboard" id="openClipboard">
+                  <span class="entry-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24"><rect x="6" y="5" width="12" height="15" rx="1.6"/><path d="M9.5 5V4h5v1M9 11h6M9 15h4"/></svg>
+                  </span>
+                  <strong>剪贴板</strong>
+                </button>
+                <button type="button" class="entry-card" data-tool-id="devbox" id="openDevbox">
+                  <span class="entry-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24"><path d="m8 8-4 4 4 4"/><path d="m16 8 4 4-4 4"/><path d="m13 6-2 12"/></svg>
+                  </span>
+                  <strong>开发</strong>
+                </button>
+                <button type="button" class="entry-card" data-tool-id="backup" id="openBackup">
+                  <span class="entry-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24"><path d="M7.5 17.2A4.2 4.2 0 0 1 8 9a5 5 0 0 1 9.6 1.5A3.5 3.5 0 0 1 18 17.2"/><path d="M12 11.5v6"/><path d="m9.5 14.5 2.5-2.5 2.5 2.5"/></svg>
+                  </span>
+                  <strong>备份</strong>
+                </button>
+                <button type="button" class="entry-card" data-tool-id="rest" id="openRestSettings">
+                  <span class="entry-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24"><path d="M6.2 16.2V11a5.8 5.8 0 0 1 11.6 0v5.2l1.2 1.6H5l1.2-1.6z"/><path d="M10 18.6a2 2 0 0 0 4 0M12 3.4V5"/></svg>
+                  </span>
+                  <strong>提醒</strong>
+                </button>
+                <button type="button" class="entry-card" data-tool-id="food" id="openFood">
+                  <span class="entry-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24"><path d="M4 11h16v2H4z"/><path d="M7 7h2v12H7zM15 7c2.2 0 4 1.8 4 4v8h-2V11c0-1.1-.9-2-2-2h-1V7h1z"/></svg>
+                  </span>
+                  <strong>食谱</strong>
+                </button>
+                <button type="button" class="entry-card" data-tool-id="kinship" id="openKinship">
+                  <span class="entry-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="2.4"/><circle cx="15.5" cy="8.5" r="2"/><path d="M4.5 18c.4-2.6 2.4-4 4.5-4s4.1 1.4 4.5 4"/><path d="M13.2 18c.3-1.8 1.5-2.9 3-2.9 1.4 0 2.5 1 2.8 2.9"/></svg>
+                  </span>
+                  <strong>称呼</strong>
+                </button>
+                <button type="button" class="entry-card" data-tool-id="mortgage" id="openMortgage">
+                  <span class="entry-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24"><path d="M4 19V9l8-5 8 5v10"/><path d="M9 19v-6h6v6"/></svg>
+                  </span>
+                  <strong>房贷</strong>
+                </button>
+                <button type="button" class="entry-card" data-tool-id="decide" id="openDecide">
+                  <span class="entry-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v8.2l5.2 3"/><circle cx="12" cy="12" r="1.6"/></svg>
+                  </span>
+                  <strong>决定</strong>
+                </button>
+                </div>
+              </div>
+            </div>
+          </div>
+          <aside class="home-aside" id="homeAside" aria-label="快捷一览" hidden></aside>
         </div>
       </section>
 
@@ -294,6 +299,7 @@
             <p class="hint" id="calendarDetailToday">今天</p>
           </div>
           <div class="tool-hero-actions">
+            <button type="button" class="tool-back" id="popCalendar">弹出窗口</button>
             <button type="button" class="tool-back" id="backHomeFromCalendar">返回</button>
           </div>
         </header>
@@ -361,6 +367,7 @@
                 <button type="button" class="food-segment-btn is-active" id="foodTabNutrition" data-food-tab="nutrition">营养</button>
                 <button type="button" class="food-segment-btn" id="foodTabRecipe" data-food-tab="recipe">菜谱</button>
               </div>
+              <button type="button" class="tool-back" id="popFood">弹出窗口</button>
               <button type="button" class="tool-back" id="backHomeFromFood">返回</button>
             </div>
           </header>
@@ -372,7 +379,7 @@
                   <span class="food-search-icon" aria-hidden="true">
                     <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg>
                   </span>
-                  <input id="foodKeyword" type="search" maxlength="40" placeholder="例如：鸡蛋、牛奶" autocomplete="off" required />
+                  <input id="foodKeyword" type="search" maxlength="40" placeholder="例如：番茄炒蛋、红烧肉" autocomplete="off" required />
                 </div>
                 <button type="submit" class="primary food-search-btn" id="foodSearchBtn">查询</button>
               </form>
@@ -404,6 +411,7 @@
               <p class="hint">用「的」连接关系，例如「妈妈的哥哥」。也可点快捷键拼关系链。</p>
             </div>
             <div class="tool-hero-actions">
+              <button type="button" class="tool-back" id="popKinship">弹出窗口</button>
               <button type="button" class="tool-back" id="backHomeFromKinship">返回</button>
             </div>
           </header>
@@ -440,6 +448,7 @@
               <p class="hint">本地等额本息 / 等额本金测算，适合快速估月供与利息。</p>
             </div>
             <div class="tool-hero-actions">
+              <button type="button" class="tool-back" id="popMortgage">弹出窗口</button>
               <button type="button" class="tool-back" id="backHomeFromMortgage">返回</button>
             </div>
           </header>
@@ -487,6 +496,7 @@
               <p class="hint">写下几个选项，转一次盘，让蓝灰白转盘帮你拍板。</p>
             </div>
             <div class="tool-hero-actions">
+              <button type="button" class="tool-back" id="popDecide">弹出窗口</button>
               <button type="button" class="tool-back" id="backHomeFromDecide">返回</button>
             </div>
           </header>
@@ -529,6 +539,7 @@
             </p>
           </div>
           <div class="tool-hero-actions">
+            <button type="button" class="tool-back" id="popBackup">弹出窗口</button>
             <button type="button" class="tool-back" id="backHomeFromBackup">返回</button>
           </div>
         </header>
@@ -563,6 +574,7 @@
             </p>
           </div>
           <div class="tool-hero-actions">
+            <button type="button" class="tool-back" id="popHaxun">弹出窗口</button>
             <button type="button" class="tool-back" id="backHomeFromHaxun">返回</button>
           </div>
         </header>

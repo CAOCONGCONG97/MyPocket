@@ -301,6 +301,11 @@ const api = {
     ipcRenderer.on('settings:show-decide', listener)
     return () => ipcRenderer.removeListener('settings:show-decide', listener)
   },
+  onShowCalendar: (handler: () => void): (() => void) => {
+    const listener = (): void => handler()
+    ipcRenderer.on('settings:show-calendar', listener)
+    return () => ipcRenderer.removeListener('settings:show-calendar', listener)
+  },
   homeHotkeysGet: (): Promise<{
     hotkeys: Record<string, string>
     labels: Record<string, string>

@@ -66,7 +66,7 @@ import {
   DEFAULT_DECIDE_OPTIONS,
   normalizeDecideOptions,
   pickDecideIndex,
-  wheelRotationForIndex
+  wheelSpinDelta
 } from '../../shared/decide'
 import { formatOnlineFeedMeta, type FeedMetaView } from './controllers/feed'
 import { applyHomeToolsLayout, renderToolsManageList } from './controllers/home-tools'
@@ -255,8 +255,14 @@ form.addEventListener('submit', async (event) => {
   }
 })
 
+function hidePopWhenPopup(id: string): void {
+  if (isToolPopup) {
+    document.getElementById(id)?.setAttribute('hidden', '')
+  }
+}
+
 document.getElementById('openRestSettings')?.addEventListener('click', () => {
-  openToolPopup('rest')
+  showRestSettings()
 })
 
 document.getElementById('backHome')?.addEventListener('click', () => {
@@ -264,57 +270,51 @@ document.getElementById('backHome')?.addEventListener('click', () => {
 })
 
 document.getElementById('popRest')?.addEventListener('click', () => {
-  openToolPopup('rest')
+  void window.pocket.openRestSettings().then(() => {
+    showHome()
+  })
 })
 
 if (toolViewParam === 'rest') {
-  document.getElementById('popRest')?.setAttribute('hidden', '')
+  hidePopWhenPopup('popRest')
   showRestSettings()
 } else if (toolViewParam === 'backup') {
+  hidePopWhenPopup('popBackup')
   showBackup()
 } else if (toolViewParam === 'haxun') {
+  hidePopWhenPopup('popHaxun')
   showHaxun()
 } else if (toolViewParam === 'calendar') {
+  hidePopWhenPopup('popCalendar')
   showCalendar()
 } else if (toolViewParam === 'food') {
+  hidePopWhenPopup('popFood')
   showFood()
 } else if (toolViewParam === 'kinship') {
+  hidePopWhenPopup('popKinship')
   showKinship()
 } else if (toolViewParam === 'mortgage') {
+  hidePopWhenPopup('popMortgage')
   showMortgage()
 } else if (toolViewParam === 'decide') {
+  hidePopWhenPopup('popDecide')
   showDecide()
 }
 
 document.getElementById('openBackup')?.addEventListener('click', () => {
-  openToolPopup('backup')
+  showBackup()
 })
 
 document.getElementById('backHomeFromBackup')?.addEventListener('click', () => {
   leaveToolOrHome()
 })
 
+document.getElementById('popBackup')?.addEventListener('click', () => {
+  openToolPopup('backup')
+  showHome()
+})
+
 function openInside(page: string, query: Record<string, string> = {}): void {
-  if (page === 'authenticator') {
-    void window.pocket.openAuthenticator()
-    return
-  }
-  if (page === 'vault') {
-    void window.pocket.openVault()
-    return
-  }
-  if (page === 'notes') {
-    void window.pocket.openNotes()
-    return
-  }
-  if (page === 'clipboard') {
-    void window.pocket.openClipboard()
-    return
-  }
-  if (page === 'devbox') {
-    void window.pocket.openDevbox()
-    return
-  }
   const url = new URL(`../${page}/index.html?embed=1`, window.location.href)
   for (const [key, value] of Object.entries(query)) {
     url.searchParams.set(key, value)
@@ -323,31 +323,36 @@ function openInside(page: string, query: Record<string, string> = {}): void {
 }
 
 document.getElementById('openAuthenticator')?.addEventListener('click', () => {
-  void window.pocket.openAuthenticator()
+  openInside('authenticator')
 })
 
 document.getElementById('openVault')?.addEventListener('click', () => {
-  void window.pocket.openVault()
+  openInside('vault')
 })
 
 document.getElementById('openHaxun')?.addEventListener('click', () => {
-  openToolPopup('haxun')
+  showHaxun()
 })
 
 document.getElementById('backHomeFromHaxun')?.addEventListener('click', () => {
   leaveToolOrHome()
 })
 
+document.getElementById('popHaxun')?.addEventListener('click', () => {
+  openToolPopup('haxun')
+  showHome()
+})
+
 document.getElementById('openNotes')?.addEventListener('click', () => {
-  void window.pocket.openNotes()
+  openInside('notes')
 })
 
 document.getElementById('openDevbox')?.addEventListener('click', () => {
-  void window.pocket.openDevbox()
+  openInside('devbox')
 })
 
 document.getElementById('openClipboard')?.addEventListener('click', () => {
-  void window.pocket.openClipboard()
+  openInside('clipboard')
 })
 
 const homeClockTime = document.getElementById('homeClockTime') as HTMLElement
@@ -1217,8 +1222,10 @@ let decideSpinning = false
 
 function paintDecideWheel(): void {
   const n = decideOptions.length
+  decideWheel.replaceChildren()
   if (n <= 0) {
     decideWheel.style.background = '#e7eef4'
+    decideWheel.style.transform = `rotate(${decideRotation}deg)`
     return
   }
   const slice = 360 / n
@@ -1228,6 +1235,14 @@ function paintDecideWheel(): void {
     const start = i * slice
     const end = (i + 1) * slice
     stops.push(`${color} ${start}deg ${end}deg`)
+
+    const label = document.createElement('span')
+    label.className = 'decide-wheel-label'
+    label.textContent = decideOptions[i] ?? ''
+    // conic from -90deg：扇区从正上方顺时针铺开；文字放在扇区中线外侧
+    const mid = i * slice + slice / 2
+    label.style.transform = `translate(-50%, -50%) rotate(${mid}deg) translateY(-38%) rotate(${-mid}deg)`
+    decideWheel.appendChild(label)
   }
   decideWheel.style.background = `conic-gradient(from -90deg, ${stops.join(', ')})`
   decideWheel.style.transform = `rotate(${decideRotation}deg)`
@@ -1262,7 +1277,12 @@ function spinDecideWheel(): void {
   decideOptions = options
   renderDecideOptions()
   const index = pickDecideIndex(options.length)
-  const delta = wheelRotationForIndex(index, options.length, 5 + Math.floor(Math.random() * 3))
+  const delta = wheelSpinDelta(
+    index,
+    options.length,
+    decideRotation,
+    5 + Math.floor(Math.random() * 3)
+  )
   decideSpinning = true
   decideSpinBtn.disabled = true
   decideResult.textContent = '转动中…'
@@ -2004,7 +2024,12 @@ document.getElementById('countdownForm')?.addEventListener('submit', (event) => 
 })
 
 document.getElementById('calendarCard')?.addEventListener('click', () => {
+  showCalendar()
+})
+
+document.getElementById('popCalendar')?.addEventListener('click', () => {
   openToolPopup('calendar')
+  showHome()
 })
 
 weatherCard.addEventListener('click', () => {
@@ -2129,7 +2154,7 @@ allToolsToggle.addEventListener('click', () => {
 })
 
 document.getElementById('asideRestSetup')?.addEventListener('click', () => {
-  openToolPopup('rest')
+  showRestSettings()
 })
 
 document.getElementById('asideRestSnooze')?.addEventListener('click', () => {
@@ -2171,6 +2196,10 @@ window.pocket.onShowDecide(() => {
   showDecide()
 })
 
+window.pocket.onShowCalendar(() => {
+  showCalendar()
+})
+
 window.notes.onChanged(() => {
   void refreshAside()
 })
@@ -2179,11 +2208,16 @@ window.clipboardHistory.onChanged(() => {
 })
 
 document.getElementById('openFood')?.addEventListener('click', () => {
-  openToolPopup('food')
+  showFood()
 })
 
 document.getElementById('backHomeFromFood')?.addEventListener('click', () => {
   leaveToolOrHome()
+})
+
+document.getElementById('popFood')?.addEventListener('click', () => {
+  openToolPopup('food')
+  showHome()
 })
 
 renderKinshipChips()
@@ -2191,11 +2225,16 @@ renderDecideOptions()
 setMortgageMethod('equal_payment')
 
 document.getElementById('openKinship')?.addEventListener('click', () => {
-  openToolPopup('kinship')
+  showKinship()
 })
 
 document.getElementById('backHomeFromKinship')?.addEventListener('click', () => {
   leaveToolOrHome()
+})
+
+document.getElementById('popKinship')?.addEventListener('click', () => {
+  openToolPopup('kinship')
+  showHome()
 })
 
 document.getElementById('kinshipCalcBtn')?.addEventListener('click', () => {
@@ -2222,11 +2261,16 @@ kinshipText?.addEventListener('keydown', (event) => {
 })
 
 document.getElementById('openMortgage')?.addEventListener('click', () => {
-  openToolPopup('mortgage')
+  showMortgage()
 })
 
 document.getElementById('backHomeFromMortgage')?.addEventListener('click', () => {
   leaveToolOrHome()
+})
+
+document.getElementById('popMortgage')?.addEventListener('click', () => {
+  openToolPopup('mortgage')
+  showHome()
 })
 
 mortgageMethodPayment?.addEventListener('click', () => {
@@ -2243,11 +2287,16 @@ document.getElementById('mortgageForm')?.addEventListener('submit', (event) => {
 })
 
 document.getElementById('openDecide')?.addEventListener('click', () => {
-  openToolPopup('decide')
+  showDecide()
 })
 
 document.getElementById('backHomeFromDecide')?.addEventListener('click', () => {
   leaveToolOrHome()
+})
+
+document.getElementById('popDecide')?.addEventListener('click', () => {
+  openToolPopup('decide')
+  showHome()
 })
 
 document.getElementById('decideAddForm')?.addEventListener('submit', (event) => {

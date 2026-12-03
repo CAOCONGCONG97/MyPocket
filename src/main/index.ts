@@ -124,11 +124,17 @@ function registerIpc(): void {
 
   ipcMain.handle('settings:get', () => {
     const settings = loadSettings()
-    // 以系统 Run / loginItem 为准回显开关，避免 JSON 与注册表脱节
     const liveAutoStart = isAutoStartEnabled()
-    if (settings.autoStart !== liveAutoStart) {
-      updateSettings({ autoStart: liveAutoStart })
-      settings.autoStart = liveAutoStart
+    if (settings.autoStart && !liveAutoStart) {
+      // 偏好是开但系统层丢了：重新写入，不要直接把 JSON 清成关（旧逻辑会因 reg 编码误判越修越关）
+      const repaired = setAutoStartEnabled(true)
+      settings.autoStart = Boolean(repaired.ok && repaired.enabled)
+      if (!settings.autoStart) {
+        updateSettings({ autoStart: false })
+      }
+    } else if (!settings.autoStart && liveAutoStart) {
+      updateSettings({ autoStart: true })
+      settings.autoStart = true
     }
     return toPublicSettings(settings)
   })
@@ -616,17 +622,17 @@ async function bootstrap(): Promise<void> {
   haxunAutofill.init()
   homeHotkeys?.bind({
     openAuthenticator: () => authenticator?.open(),
-    openHaxun: () => settingsWindow?.openTool('haxun'),
+    openHaxun: () => settingsWindow?.showHaxun(),
     openVault: () => vault?.open(),
     openNotes: () => notes?.open(),
     openClipboard: () => clipboardHistory?.open(),
     openDevbox: () => devbox?.open(),
-    openBackup: () => settingsWindow?.openTool('backup'),
-    openRest: () => settingsWindow?.openTool('rest'),
-    openFood: () => settingsWindow?.openTool('food'),
-    openKinship: () => settingsWindow?.openTool('kinship'),
-    openMortgage: () => settingsWindow?.openTool('mortgage'),
-    openDecide: () => settingsWindow?.openTool('decide'),
+    openBackup: () => settingsWindow?.showBackup(),
+    openRest: () => settingsWindow?.openRest(),
+    openFood: () => settingsWindow?.showFood(),
+    openKinship: () => settingsWindow?.showKinship(),
+    openMortgage: () => settingsWindow?.showMortgage(),
+    openDecide: () => settingsWindow?.showDecide(),
     getExtraAccelerators: () => {
       const accel = haxunAutofill?.hotkeyAccelerator() ?? ''
       return accel ? [{ id: 'haxun-fill', label: '助手填写', accelerator: accel }] : []

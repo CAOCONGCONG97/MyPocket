@@ -7,7 +7,7 @@ export function goHome(): void {
   window.location.href = new URL('../settings/index.html', window.location.href).href
 }
 
-/** 与食谱同款的工具顶栏：操作与「返回」放在右侧，「返回」永远最右。 */
+/** 与食谱同款的工具顶栏：操作与「返回」放在右侧，「返回」永远最右。嵌入态额外提供「弹出窗口」。 */
 export function toolHeroHtml(options: {
   kicker: string
   title: string
@@ -15,6 +15,9 @@ export function toolHeroHtml(options: {
   actionsHtml?: string
 }): string {
   const hint = options.hint ? `<p class="hint tool-hero-hint">${options.hint}</p>` : ''
+  const pop = isEmbedded()
+    ? `<button type="button" class="tool-back" id="tool-pop">弹出窗口</button>`
+    : ''
   return `
     <header class="food-hero tool-hero">
       <div class="tool-hero-copy">
@@ -24,6 +27,7 @@ export function toolHeroHtml(options: {
       </div>
       <div class="tool-hero-actions">
         ${options.actionsHtml ?? ''}
+        ${pop}
         <button type="button" class="tool-back" id="tool-back">返回</button>
       </div>
     </header>
@@ -35,7 +39,7 @@ export function embedBarHtml(): string {
   return ''
 }
 
-export function bindToolHero(): void {
+export function bindToolHero(openStandalone?: () => Promise<void>): void {
   document.getElementById('tool-back')?.addEventListener('click', () => {
     if (isEmbedded()) {
       goHome()
@@ -43,15 +47,23 @@ export function bindToolHero(): void {
     }
     window.close()
   })
+  document.getElementById('tool-pop')?.addEventListener('click', () => {
+    if (!openStandalone) {
+      return
+    }
+    void openStandalone().then(() => {
+      goHome()
+    })
+  })
 }
 
-export function bindEmbedBar(_openStandalone: () => Promise<void>): void {
-  bindToolHero()
+export function bindEmbedBar(openStandalone: () => Promise<void>): void {
+  bindToolHero(openStandalone)
   document.getElementById('embed-back')?.addEventListener('click', () => {
     goHome()
   })
   document.getElementById('embed-pop')?.addEventListener('click', () => {
-    void _openStandalone().then(() => {
+    void openStandalone().then(() => {
       goHome()
     })
   })
