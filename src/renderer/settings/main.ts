@@ -1861,10 +1861,12 @@ function renderHaxunState(state: {
   saved: boolean
   hotkey: string
   scanning: boolean
+  vaultLocked?: boolean
 }): void {
   haxunState.textContent = phaseLabel(state.phase, state.enabled, state.saved, {
     scanning: state.scanning,
-    hotkey: state.hotkey
+    hotkey: state.hotkey,
+    vaultLocked: state.vaultLocked === true
   })
 }
 
@@ -1998,7 +2000,7 @@ document.getElementById('saveHaxun')?.addEventListener('click', () => {
 })
 
 document.getElementById('forgetHaxun')?.addEventListener('click', () => {
-  if (!window.confirm('删除保存在凭据管理器里的公司邮箱和账号密码？')) {
+  if (!window.confirm('删除密码库里的哈讯登录？这次登录里的临时凭据也会清掉。')) {
     return
   }
   void (async () => {
