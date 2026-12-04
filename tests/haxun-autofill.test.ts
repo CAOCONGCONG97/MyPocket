@@ -26,22 +26,26 @@ describe('haxun autofill', () => {
     const raw = serializeAutofillPref({
       enabled: true,
       totpAccountId: 'acc-1',
-      hotkey: 'Control+Shift+I'
+      hotkey: 'Control+Shift+I',
+      vaultEntryId: ''
     })
     expect(JSON.parse(raw)).toEqual({
       enabled: true,
       totpAccountId: 'acc-1',
-      hotkey: 'CommandOrControl+Shift+I'
+      hotkey: 'CommandOrControl+Shift+I',
+      vaultEntryId: ''
     })
     expect(readAutofillPref(raw)).toEqual({
       enabled: true,
       totpAccountId: 'acc-1',
-      hotkey: 'CommandOrControl+Shift+I'
+      hotkey: 'CommandOrControl+Shift+I',
+      vaultEntryId: ''
     })
     expect(readAutofillPref('{"enabled":true}')).toEqual({
       enabled: true,
       totpAccountId: '',
-      hotkey: HAXUN_DEFAULT_HOTKEY
+      hotkey: HAXUN_DEFAULT_HOTKEY,
+      vaultEntryId: ''
     })
     expect(formatHotkeyLabel(HAXUN_DEFAULT_HOTKEY)).toBe('Ctrl+Shift+I')
     expect(normalizeHotkey('oops')).toBe(HAXUN_DEFAULT_HOTKEY)
