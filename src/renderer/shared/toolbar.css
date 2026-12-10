@@ -103,10 +103,14 @@ header .toolbar button.primary {
 
 .cloud-actions button.primary,
 #form > button.primary {
-  padding: 0 16px;
-  border-radius: 10px;
+  min-height: 32px;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 8px;
   background: #3e5c76;
   color: #fff;
+  font-size: 12px;
+  font-weight: 600;
 }
 
 .cloud-actions button.primary:hover,
