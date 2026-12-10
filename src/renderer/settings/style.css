@@ -2463,26 +2463,33 @@ button.entry-card:hover .entry-icon {
 }
 
 .weather-detail {
-  width: min(980px, calc(100vw - 32px));
-  max-height: calc(100vh - 32px);
+  width: min(880px, calc(100vw - 48px));
+  max-height: calc(100vh - 48px);
+  margin: auto;
   padding: 0;
   border: none;
-  border-radius: 18px;
-  background: #d7e3ee;
+  border-radius: 16px;
+  background: #fff;
   color: #243140;
   overflow: hidden;
+  box-shadow: 0 24px 64px rgba(36, 49, 64, 0.18);
+}
+
+.weather-detail::backdrop {
+  background: rgba(36, 49, 64, 0.35);
 }
 
 .weather-detail-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 280px;
-  min-height: 520px;
+  grid-template-columns: minmax(0, 1fr) 248px;
+  max-height: calc(100vh - 48px);
 }
 
 .weather-detail-main {
-  padding: 22px 24px 18px;
-  overflow: auto;
-  max-height: calc(100vh - 48px);
+  padding: 20px 22px 16px;
+  background: #fff;
+  overflow-x: hidden;
+  overflow-y: auto;
 }
 
 .weather-detail-head {
@@ -2545,26 +2552,44 @@ button.entry-card:hover .entry-icon {
 
 .weather-detail-hours,
 .weather-detail-days {
-  display: flex;
+  display: grid;
   gap: 8px;
-  overflow-x: auto;
+  overflow: visible;
+}
+
+.weather-detail-hours {
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+
+.weather-detail-days {
+  grid-template-columns: repeat(7, minmax(0, 1fr));
 }
 
 .weather-detail-hours div,
 .weather-detail-days div {
-  min-width: 64px;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 4px;
+  padding: 8px 0;
+  border-radius: 10px;
+  background: #f4f7fa;
   font-size: 12px;
   color: #3e5c76;
+  white-space: nowrap;
+}
+
+.weather-detail-days small {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .weather-detail-side {
-  background: #e7eef4;
+  background: #f8fafc;
   padding: 16px;
-  border-left: 1px solid #d5dde6;
+  border-left: 1px solid #e6edf3;
 }
 
 .weather-detail-side-head {
