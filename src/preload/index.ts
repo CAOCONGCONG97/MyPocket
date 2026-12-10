@@ -467,6 +467,9 @@ const api = {
     tools: Array<{ id: string; pinned: boolean; hidden: boolean }>
   ): Promise<{ tools: Array<{ id: string; pinned: boolean; hidden: boolean }> }> =>
     ipcRenderer.invoke('homeTools:save', tools),
+  decideOptionsGet: (): Promise<{ options: string[] }> => ipcRenderer.invoke('decide:get'),
+  decideOptionsSave: (options: string[]): Promise<{ options: string[] }> =>
+    ipcRenderer.invoke('decide:save', options),
   almanacGetDay: (
     dateKey: string,
     options?: { force?: boolean }

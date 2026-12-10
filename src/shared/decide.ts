@@ -2,6 +2,23 @@
 
 export const DEFAULT_DECIDE_OPTIONS = ['火锅', '烧烤', '日料', '自己做', '点外卖', '再等等'] as const
 
+/** 转盘选项落在 userData 下这个文件，关页面和重启后还在。 */
+export const DECIDE_OPTIONS_FILE = 'decide-options.json'
+
+export type DecideOptionsState = {
+  options: string[]
+}
+
+export function defaultDecideOptionsState(): DecideOptionsState {
+  return { options: [...DEFAULT_DECIDE_OPTIONS] }
+}
+
+/** 加入、删除、恢复默认、清空都先规范成当前列表再落盘，少于 2 项时仍回到默认。 */
+export function normalizeDecideOptionsState(raw: unknown): DecideOptionsState {
+  const record = raw && typeof raw === 'object' ? (raw as { options?: unknown }) : {}
+  return { options: normalizeDecideOptions(record.options) }
+}
+
 export const DECIDE_OPTION_MAX = 12
 export const DECIDE_OPTION_MIN = 2
 export const DECIDE_LABEL_MAX = 12
