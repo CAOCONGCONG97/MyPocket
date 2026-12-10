@@ -1,27 +1,43 @@
 body {
-  background:
-    radial-gradient(circle at 50% 18%, rgba(59, 130, 246, 0.22), transparent 42%),
-    radial-gradient(circle at top, #1e293b, #020617 62%);
-  color: var(--text);
+  background: #243140;
+  color: #243140;
   overflow: hidden;
   user-select: none;
 }
 
+.scene {
+  position: fixed;
+  inset: 0;
+  background: #3e5c76 center / cover no-repeat;
+  z-index: 0;
+}
+
 .overlay {
+  position: relative;
+  z-index: 1;
   min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+
+.card {
+  width: min(640px, 92vw);
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 18px;
-  padding: 24px;
+  gap: 16px;
+  padding: 36px 40px 32px;
   text-align: center;
+  border-radius: 28px;
+  background: rgba(248, 250, 252, 0.92);
+  box-shadow: 0 22px 60px rgba(15, 23, 42, 0.28);
 }
 
 .eyebrow {
   letter-spacing: 0.18em;
-  text-transform: uppercase;
-  color: #93c5fd;
+  color: #3e5c76;
   margin: 0;
   font-size: 13px;
   font-weight: 700;
@@ -32,55 +48,80 @@ body {
   font-weight: 720;
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.04em;
-  text-shadow: 0 10px 40px rgba(37, 99, 235, 0.25);
+  color: #243140;
+  line-height: 1;
 }
 
 .status {
   margin: 0;
-  color: #cbd5e1;
+  color: #3e5c76;
   font-size: 18px;
+  font-weight: 650;
 }
 
 .tip {
   margin: 0;
   max-width: 28rem;
-  color: #93c5fd;
+  color: #4d6276;
   font-size: 15px;
   line-height: 1.5;
   min-height: 1.5em;
 }
 
-.actions {
+.actions,
+.row {
   display: flex;
   gap: 12px;
   flex-wrap: wrap;
   justify-content: center;
 }
 
-.actions .primary {
-  min-width: 160px;
-  height: 48px;
+.overlay button.pocket {
+  min-width: 148px;
+  height: 46px;
+  border: none;
+  border-radius: 999px;
+  background: #f4f7fa;
+  color: #3e5c76;
   font-size: 16px;
+  font-weight: 650;
+  box-shadow: 0 8px 20px rgba(36, 49, 64, 0.12);
+}
+
+.overlay button.pocket.solid {
+  background: #3e5c76;
+  color: #fff;
+  box-shadow: none;
+}
+
+.overlay button.pocket:hover {
+  background: #e7eef4;
+}
+
+.overlay button.pocket.solid:hover {
+  background: #324b61;
 }
 
 .emergency {
-  width: min(360px, 92vw);
-  margin-top: 8px;
+  width: min(360px, 100%);
+  margin-top: 4px;
   padding: 16px;
   border-radius: 16px;
-  background: rgba(15, 23, 42, 0.78);
-  border: 1px solid rgba(148, 163, 184, 0.28);
+  background: #eef2f6;
   text-align: left;
-  backdrop-filter: blur(8px);
 }
 
 .emergency label {
-  color: #cbd5e1;
+  color: #3e5c76;
 }
 
 .emergency input {
-  background: #0f172a;
-  color: #e2e8f0;
-  border-color: #334155;
+  background: #fff;
+  color: #243140;
+  border-color: #d5dde6;
   margin-bottom: 12px;
+}
+
+.emergency .error {
+  color: #b42318;
 }
