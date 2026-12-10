@@ -1,4 +1,6 @@
 import type { EngineSnapshot } from '../../core/types'
+import { nextRestSceneIndex } from '../../shared/rest-scenes'
+import { REST_SCENES } from './scenes'
 
 const countdownEl = document.getElementById('countdown') as HTMLElement
 const statusEl = document.getElementById('status') as HTMLElement
@@ -21,6 +23,31 @@ const TIPS = [
 
 let tipIndex = 0
 let tipTimer: number | null = null
+let sceneIndex = -1
+let needsScene = true
+let latestSnapshot: EngineSnapshot | null = null
+
+function showScene(): void {
+  sceneIndex = nextRestSceneIndex(sceneIndex, REST_SCENES.length)
+  const scene = document.getElementById('scene')
+  const url = REST_SCENES[sceneIndex]
+  if (scene && url) {
+    scene.style.backgroundImage = `url("${url}")`
+  }
+}
+
+function maybeShowScene(snapshot: EngineSnapshot): void {
+  const duringRest = snapshot.phase === 'resting' || snapshot.phase === 'awaitContinue'
+  if (!duringRest) {
+    needsScene = true
+    return
+  }
+  if (document.visibilityState === 'hidden' || !needsScene) {
+    return
+  }
+  showScene()
+  needsScene = false
+}
 
 function formatMs(ms: number): string {
   const totalSec = Math.max(0, Math.ceil(ms / 1000))
@@ -49,6 +76,8 @@ function stopTips(): void {
 }
 
 function render(snapshot: EngineSnapshot): void {
+  latestSnapshot = snapshot
+  maybeShowScene(snapshot)
   if (snapshot.phase === 'awaitContinue') {
     countdownEl.textContent = '00:00'
     statusEl.textContent = '休息结束，点击「继续工作」回到编码'
@@ -87,6 +116,16 @@ emergencyForm.addEventListener('submit', async (event) => {
     return
   }
   emergencyForm.hidden = true
+})
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') {
+    needsScene = true
+    return
+  }
+  if (latestSnapshot) {
+    maybeShowScene(latestSnapshot)
+  }
 })
 
 window.pocket.onOverlayState(render)
