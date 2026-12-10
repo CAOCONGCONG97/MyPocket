@@ -279,7 +279,11 @@ export class VaultController {
       return parent ? dialog.showMessageBox(parent, options) : dialog.showMessageBox(options)
     }
 
-    ipcMain.handle('vault:status', () => this.currentStatus())
+    ipcMain.handle('vault:status', () => {
+      // 首页「密码」是页内打开，不走 open()。0.1.80 只给备忘录分组自动解，这里漏了，关了打开验证仍会弹出解锁卡。
+      this.tryAutoUnlock()
+      return this.currentStatus()
+    })
 
     ipcMain.handle('vault:unlock', (_event, password: string) => {
       const settings = loadSettings()
