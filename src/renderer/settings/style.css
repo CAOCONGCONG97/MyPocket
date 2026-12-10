@@ -554,7 +554,7 @@ dialog.pocket-dialog::backdrop,
   }
 
   /*
-   * 天气/热搜 | 笔记+历史
+   * 天气/热搜 | 备忘录+历史
    * 工具单独占左列第二行，右栏只与热搜行同高，历史底边对齐热搜底边，不再被工具区撑高。
    */
   .home-align-feed {
@@ -2316,22 +2316,23 @@ form.tool-panel {
 
 .decide-wheel-label {
   position: absolute;
-  left: 50%;
-  top: 50%;
   z-index: 1;
-  max-width: 4.6em;
+  max-width: 28%;
   padding: 0 2px;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
-  line-height: 1.2;
+  line-height: 1.15;
   color: #1d2b3a;
   text-align: center;
-  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.35);
+  text-shadow:
+    0 0 2px rgba(255, 255, 255, 0.95),
+    0 1px 0 #fff;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
   pointer-events: none;
   user-select: none;
+  transform-origin: center center;
 }
 
 .decide-hub {
