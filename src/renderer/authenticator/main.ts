@@ -129,10 +129,10 @@ function render(): void {
       title: '认证器',
       hint: '私人口袋 · 本地 TOTP · 无网络',
       actionsHtml: `
-        <button type="button" class="tool-back primary" id="btn-add">添加账号</button>
         <button type="button" class="tool-back" id="btn-export-selected" ${selectedCount ? '' : 'disabled'}>导出选中</button>
         <button type="button" class="tool-back" id="btn-export-all" ${state.accounts.length ? '' : 'disabled'}>导出全部</button>
         <button type="button" class="tool-back danger" id="btn-delete" ${selectedCount ? '' : 'disabled'}>删除选中</button>
+        <button type="button" class="tool-back primary" id="btn-add">添加账号</button>
       `
     })}
     <div class="note">

@@ -9,7 +9,7 @@ import {
   type WttrPayload
 } from '../shared/home-feed'
 
-const UA = 'MyPocket/0.1.90 (+https://github.com/CAOCONGCONG97/MyPocket)'
+const UA = 'MyPocket/0.1.91 (+https://github.com/CAOCONGCONG97/MyPocket)'
 
 async function fetchJson(url: string, timeoutMs = 8000): Promise<unknown> {
   const response = await fetch(url, {

@@ -57,9 +57,7 @@ header .toolbar,
 
 header .toolbar button,
 .embed-bar button,
-.home-actions button,
-.cloud-actions button,
-#form > button.primary {
+.home-actions button {
   appearance: none;
   height: 28px;
   min-width: 0;
@@ -78,12 +76,55 @@ header .toolbar button,
   white-space: nowrap;
 }
 
-header .toolbar button.primary,
-.cloud-actions button.primary,
-#form > button.primary {
+header .toolbar button.primary {
   background: #3e5c76;
   border-color: #3e5c76;
   color: #fff;
+}
+
+.cloud-actions button,
+#form > button.primary {
+  appearance: none;
+  height: auto;
+  min-height: 36px;
+  width: auto;
+  margin: 0;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #5d7a94;
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1;
+  box-shadow: none;
+  white-space: nowrap;
+}
+
+.cloud-actions button.primary,
+#form > button.primary {
+  padding: 0 16px;
+  border-radius: 10px;
+  background: #3e5c76;
+  color: #fff;
+}
+
+.cloud-actions button.primary:hover,
+#form > button.primary:hover {
+  background: #334d66;
+}
+
+.cloud-actions button.danger {
+  min-height: 32px;
+  padding: 0 12px;
+  border: 1px solid #f0b4ae;
+  border-radius: 10px;
+  background: #fff;
+  color: #b42318;
+}
+
+.cloud-actions button.danger:hover {
+  background: #fff5f4;
 }
 
 header .toolbar button.danger {
@@ -135,8 +176,9 @@ header .toolbar .idle-field input {
 }
 
 .cloud-actions {
-  margin-top: 8px;
-  justify-content: flex-start;
+  margin-top: 12px;
+  justify-content: flex-end;
+  gap: 8px 16px;
 }
 
 @media (max-width: 700px) {

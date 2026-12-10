@@ -55,38 +55,78 @@
   -webkit-app-region: no-drag;
 }
 
-.tool-back {
-  flex: 0 0 auto;
-  margin: 0;
-  padding: 6px 12px;
-  height: 34px;
-  border: 1px solid #d5dee8;
-  border-radius: 999px;
-  background: #fff;
-  color: #3e5c76;
+.tool-pop {
+  display: inline-flex;
+  align-items: center;
+  margin: 8px 0 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #5d7a94;
   font-size: 12px;
   font-weight: 650;
   line-height: 1;
   cursor: pointer;
+  -webkit-app-region: no-drag;
+}
+
+.tool-pop:hover {
+  color: #3e5c76;
+  background: transparent;
+}
+
+.tool-back {
+  flex: 0 0 auto;
+  margin: 0;
+  padding: 0 4px;
+  height: 32px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #5d7a94;
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: none;
 }
 
 .tool-back:hover {
-  border-color: #b7c6d4;
-  background: #f4f7fa;
+  border: 0;
+  background: transparent;
+  color: #3e5c76;
 }
 
 .tool-back.primary,
 .tool-hero-actions > button.primary {
+  height: 36px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 10px;
   background: #3e5c76;
-  border-color: #3e5c76;
+  color: #fff;
+}
+
+.tool-back.primary:hover,
+.tool-hero-actions > button.primary:hover {
+  background: #334d66;
   color: #fff;
 }
 
 .tool-back.danger,
 .tool-hero-actions > button.danger {
-  color: #b42318;
-  border-color: #f0b4ae;
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid #f0b4ae;
+  border-radius: 10px;
   background: #fff;
+  color: #b42318;
+}
+
+.tool-back.danger:hover,
+.tool-hero-actions > button.danger:hover {
+  background: #fff5f4;
+  color: #b42318;
 }
 
 .tool-hero-actions > button:disabled {

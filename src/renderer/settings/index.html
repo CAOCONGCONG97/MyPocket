@@ -30,7 +30,7 @@
                 <strong class="home-aside-value" id="asideRest">--</strong>
                 <div class="home-aside-actions">
                   <button type="button" class="home-aside-link" id="asideRestSetup">去设置</button>
-                  <button type="button" class="home-aside-link" id="asideRestSnooze">延后 10 分钟</button>
+                  <button type="button" class="home-aside-action" id="asideRestSnooze">延后 10 分钟</button>
                 </div>
               </section>
             </div>
@@ -95,7 +95,7 @@
                     <strong>热搜</strong>
                     <div class="home-hot-actions">
                       <span class="home-feed-refresh" id="hotRefresh" aria-hidden="true" title="刷新中"></span>
-                      <button type="button" class="home-hot-manage" id="hotManageBtn">订阅</button>
+                      <button type="button" class="home-aside-link" id="hotManageBtn">订阅</button>
                     </div>
                   </div>
                   <div class="home-hot-tabs" id="hotTabs"></div>
@@ -243,8 +243,8 @@
               <input id="countdownTargetInput" type="datetime-local" />
             </div>
             <div class="cloud-actions">
+              <button type="button" id="countdownCancel">关闭</button>
               <button type="submit" class="primary" id="countdownSaveBtn">添加</button>
-              <button type="button" id="countdownCancel">完成</button>
             </div>
           </form>
         </div>
@@ -276,8 +276,8 @@
           </label>
           <p class="ok" id="weatherCityError" hidden></p>
           <div class="cloud-actions">
-            <button type="submit" class="primary" id="weatherCitySave">确定</button>
             <button type="button" id="weatherCityCancel">取消</button>
+            <button type="submit" class="primary" id="weatherCitySave">确定</button>
           </div>
         </form>
       </dialog>
@@ -288,8 +288,8 @@
           <p class="hint">勾选要显示的源，可用上下调整顺序。至少保留一个。</p>
           <div id="hotManageList" class="hot-manage-list"></div>
           <div class="cloud-actions">
-            <button type="button" class="primary" id="hotManageSave">保存</button>
             <button type="button" id="hotManageCancel">取消</button>
+            <button type="button" class="primary" id="hotManageSave">保存</button>
           </div>
         </div>
       </dialog>
@@ -301,8 +301,8 @@
           <div id="toolsManageList" class="tools-manage-list"></div>
           <p class="ok" id="toolsHotkeyError" hidden></p>
           <div class="cloud-actions">
-            <button type="button" class="primary" id="toolsManageSave">保存</button>
             <button type="button" id="toolsManageCancel">取消</button>
+            <button type="button" class="primary" id="toolsManageSave">保存</button>
           </div>
         </div>
       </dialog>
@@ -313,9 +313,9 @@
             <p class="food-kicker">黄历宜忌</p>
             <h1>万年历</h1>
             <p class="hint" id="calendarDetailToday">今天</p>
+            <button type="button" class="tool-pop" id="popCalendar">弹出窗口</button>
           </div>
           <div class="tool-hero-actions">
-            <button type="button" class="tool-back" id="popCalendar">弹出窗口</button>
             <button type="button" class="tool-back" id="backHomeFromCalendar">返回</button>
           </div>
         </header>
@@ -377,13 +377,13 @@
               <p class="food-kicker">食材与家常菜</p>
               <h1>食谱</h1>
               <p class="hint">蓝灰白桌面查询台：营养成分与菜谱分栏浏览，失败时尽量使用本地缓存。</p>
+              <button type="button" class="tool-pop" id="popFood">弹出窗口</button>
             </div>
             <div class="tool-hero-actions">
               <div class="food-segment" role="tablist" aria-label="查询类型">
                 <button type="button" class="food-segment-btn is-active" id="foodTabNutrition" data-food-tab="nutrition">营养</button>
                 <button type="button" class="food-segment-btn" id="foodTabRecipe" data-food-tab="recipe">菜谱</button>
               </div>
-              <button type="button" class="tool-back" id="popFood">弹出窗口</button>
               <button type="button" class="tool-back" id="backHomeFromFood">返回</button>
             </div>
           </header>
@@ -425,9 +425,9 @@
               <p class="tool-kicker">亲戚称谓</p>
               <h1>称呼计算</h1>
               <p class="hint">用「的」连接关系，例如「妈妈的哥哥」。也可点快捷键拼关系链。</p>
+              <button type="button" class="tool-pop" id="popKinship">弹出窗口</button>
             </div>
             <div class="tool-hero-actions">
-              <button type="button" class="tool-back" id="popKinship">弹出窗口</button>
               <button type="button" class="tool-back" id="backHomeFromKinship">返回</button>
             </div>
           </header>
@@ -438,7 +438,7 @@
               <div class="kinship-chips" id="kinshipChips"></div>
               <div class="kinship-ops">
                 <button type="button" id="kinshipBackspace">退格</button>
-                <button type="button" id="kinshipClear">清空</button>
+                <button type="button" class="danger" id="kinshipClear">清空</button>
               </div>
               <div class="kinship-options">
                 <label class="kinship-check"><input type="radio" name="kinshipSex" value="1" checked /> 我是男</label>
@@ -462,9 +462,9 @@
               <p class="tool-kicker">还款测算</p>
               <h1>房贷计算器</h1>
               <p class="hint">本地等额本息 / 等额本金测算，适合快速估月供与利息。</p>
+              <button type="button" class="tool-pop" id="popMortgage">弹出窗口</button>
             </div>
             <div class="tool-hero-actions">
-              <button type="button" class="tool-back" id="popMortgage">弹出窗口</button>
               <button type="button" class="tool-back" id="backHomeFromMortgage">返回</button>
             </div>
           </header>
@@ -510,9 +510,9 @@
               <p class="tool-kicker">转盘抽签</p>
               <h1>做个决定</h1>
               <p class="hint">写下几个选项，转一次盘，让蓝灰白转盘帮你拍板。</p>
+              <button type="button" class="tool-pop" id="popDecide">弹出窗口</button>
             </div>
             <div class="tool-hero-actions">
-              <button type="button" class="tool-back" id="popDecide">弹出窗口</button>
               <button type="button" class="tool-back" id="backHomeFromDecide">返回</button>
             </div>
           </header>
@@ -523,12 +523,12 @@
                 <div class="food-search-field">
                   <input id="decideOptionInput" type="text" maxlength="12" placeholder="例如：火锅" autocomplete="off" />
                 </div>
-                <button type="submit" class="primary" id="decideAddBtn">加入</button>
+                <button type="submit" id="decideAddBtn">加入</button>
               </form>
               <ul class="decide-option-list" id="decideOptionList"></ul>
               <div class="kinship-ops">
                 <button type="button" id="decideResetBtn">恢复默认</button>
-                <button type="button" id="decideClearBtn">清空</button>
+                <button type="button" class="danger" id="decideClearBtn">清空</button>
               </div>
               <p class="food-status" id="decideOptionsHint">至少 2 项，最多 12 项</p>
             </aside>
@@ -553,9 +553,9 @@
             <p class="hint">
               手动备份和恢复各做一次。内容是休息与关机设置、认证器、密码库、备忘录。备份密码和紧急密码不是同一个，忘记备份密码后无法解开。不会自动同步。服务器只保存密文。
             </p>
+            <button type="button" class="tool-pop" id="popBackup">弹出窗口</button>
           </div>
           <div class="tool-hero-actions">
-            <button type="button" class="tool-back" id="popBackup">弹出窗口</button>
             <button type="button" class="tool-back" id="backHomeFromBackup">返回</button>
           </div>
         </header>
@@ -575,8 +575,8 @@
         <p id="cloudMessage" class="error"></p>
         <div class="cloud-actions">
           <button type="button" id="saveCloud">保存连接</button>
+          <button type="button" class="danger" id="restoreCloud">从云端恢复</button>
           <button type="button" class="primary" id="backupNow">立即备份</button>
-          <button type="button" id="restoreCloud">从云端恢复</button>
         </div>
       </section>
 
@@ -588,9 +588,9 @@
             <p class="hint">
               不会常驻后台扫描。打开下方开关并保存登录信息后，按快捷键（默认 Ctrl+Shift+I）开始约 30 秒限时填写：期间每 1.5 秒尝试写入公司邮箱、账号密码和认证器动态验证码，到时自动停。不会替你点击登录。只填写装在 Program Files\HaxunVPN 里的安全助手登录窗口。邮箱和密码在 Windows 凭据管理器，不进密码库。
             </p>
+            <button type="button" class="tool-pop" id="popHaxun">弹出窗口</button>
           </div>
           <div class="tool-hero-actions">
-            <button type="button" class="tool-back" id="popHaxun">弹出窗口</button>
             <button type="button" class="tool-back" id="backHomeFromHaxun">返回</button>
           </div>
         </header>
@@ -634,8 +634,8 @@
         <p id="haxunState" class="hint"></p>
         <p id="haxunMessage" class="error"></p>
         <div class="cloud-actions">
+          <button type="button" class="danger" id="forgetHaxun">删除已保存的登录</button>
           <button type="button" class="primary" id="saveHaxun">保存并允许快捷键</button>
-          <button type="button" id="forgetHaxun">删除已保存的登录</button>
         </div>
       </section>
 
@@ -645,9 +645,9 @@
             <p class="food-kicker">休息与关机</p>
             <h1>设置提醒</h1>
             <p class="hint">改动保存后作用于下一轮计时；进行中的休息不会被回溯缩短。</p>
+            <button type="button" class="tool-pop" id="popRest">弹出窗口</button>
           </div>
           <div class="tool-hero-actions">
-            <button type="button" class="tool-back" id="popRest">弹出窗口</button>
             <button type="button" class="tool-back" id="backHome">返回</button>
           </div>
         </header>
