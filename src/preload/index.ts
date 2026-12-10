@@ -182,6 +182,7 @@ const api = {
     hotkey: string
     hotkeyLabel: string
     scanning: boolean
+    vaultLocked: boolean
     scanRemainingMs: number
   }> => ipcRenderer.invoke('haxun:state'),
   haxunRefresh: (): Promise<{
@@ -193,6 +194,7 @@ const api = {
     hotkey: string
     hotkeyLabel: string
     scanning: boolean
+    vaultLocked: boolean
     scanRemainingMs: number
   }> => ipcRenderer.invoke('haxun:refresh'),
   haxunSave: (input: {
@@ -208,6 +210,7 @@ const api = {
     hotkey: string
     hotkeyLabel: string
     scanning: boolean
+    vaultLocked: boolean
     scanRemainingMs: number
   }> => ipcRenderer.invoke('haxun:save', input),
   haxunForget: (): Promise<{
@@ -219,6 +222,7 @@ const api = {
     hotkey: string
     hotkeyLabel: string
     scanning: boolean
+    vaultLocked: boolean
     scanRemainingMs: number
   }> => ipcRenderer.invoke('haxun:forget'),
   haxunEnabled: (
@@ -232,6 +236,7 @@ const api = {
     hotkey: string
     hotkeyLabel: string
     scanning: boolean
+    vaultLocked: boolean
     scanRemainingMs: number
   }> => ipcRenderer.invoke('haxun:enabled', enabled),
   haxunSetTotpAccount: (
@@ -245,6 +250,7 @@ const api = {
     hotkey: string
     hotkeyLabel: string
     scanning: boolean
+    vaultLocked: boolean
     scanRemainingMs: number
   }> => ipcRenderer.invoke('haxun:setTotpAccount', accountId),
   haxunSetHotkey: (
@@ -258,6 +264,7 @@ const api = {
     hotkey: string
     hotkeyLabel: string
     scanning: boolean
+    vaultLocked: boolean
     scanRemainingMs: number
   }> => ipcRenderer.invoke('haxun:setHotkey', hotkey),
   haxunTriggerScan: (): Promise<{
@@ -269,6 +276,7 @@ const api = {
     hotkey: string
     hotkeyLabel: string
     scanning: boolean
+    vaultLocked: boolean
     scanRemainingMs: number
   }> => ipcRenderer.invoke('haxun:triggerScan'),
   onShowHaxun: (handler: () => void): (() => void) => {

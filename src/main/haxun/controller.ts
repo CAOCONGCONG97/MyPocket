@@ -16,6 +16,7 @@ import {
   serializeAutofillPref,
   type FillPhase
 } from '../../shared/haxun-autofill'
+import type { HaxunVaultPort } from '../../shared/haxun-vault'
 import {
   defaultClientTarget,
   encodeSaveInput,
@@ -36,6 +37,7 @@ export type HaxunAutofillState = {
   hotkeyLabel: string
   scanning: boolean
   scanRemainingMs: number
+  vaultLocked: boolean
 }
 
 export type TotpCodeProvider = () => { code: string; accountId: string; name: string } | null
@@ -50,6 +52,8 @@ export type HaxunAutofillOptions = {
   /** 单测里关掉真正的全局快捷键注册 */
   registerHotkeys?: boolean
   notify?: (title: string, body: string) => void
+  /** 密码库是重启后的来源。不传时只保留旧的会话凭据路径，便于单测。 */
+  vault?: HaxunVaultPort
 }
 
 type WorkerResult = { stdout: string; stderr: string }
@@ -113,6 +117,9 @@ export class HaxunAutofillController {
   private readonly shouldRegisterHotkeys: boolean
   private readonly notify: (title: string, body: string) => void
   private totpProvider: TotpCodeProvider | null
+  private vaultEntryId = ''
+  private vaultLocked = false
+  private readonly vault: HaxunVaultPort | null
 
   constructor(options: HaxunAutofillOptions = {}) {
     this.credentialTarget = options.credentialTarget ?? HAXUN_CREDENTIAL_TARGET
@@ -130,6 +137,7 @@ export class HaxunAutofillController {
         }
         new Notification({ title, body }).show()
       })
+    this.vault = options.vault ?? null
   }
 
   setTotpProvider(provider: TotpCodeProvider | null): void {
@@ -157,6 +165,7 @@ export class HaxunAutofillController {
     this.enabled = pref.enabled
     this.totpAccountId = pref.totpAccountId
     this.hotkey = pref.hotkey
+    this.vaultEntryId = pref.vaultEntryId
     this.purgeLegacyWorkerScript()
     ipcMain.handle('haxun:state', () => this.state())
     ipcMain.handle('haxun:refresh', () => this.refresh())
@@ -173,20 +182,25 @@ export class HaxunAutofillController {
           throw new Error(password.message)
         }
         this.stopScan()
-        await this.run('save', encodeSaveInput(account.account, password.password))
+        const storedPassword = await this.persistLogin(account.account, password.password)
+        await this.run('save', encodeSaveInput(account.account, storedPassword))
         this.enabled = true
-        this.writePref()
         this.saved = true
         this.account = account.account
+        this.vaultLocked = false
         this.phase = 'armed-idle'
+        this.writePref()
         this.syncHotkeyRegistration()
         return this.state()
       }
     )
     ipcMain.handle('haxun:forget', async () => {
+      this.vault?.forget(this.vaultEntryId)
       await this.run('forget')
       this.saved = false
       this.account = ''
+      this.vaultEntryId = ''
+      this.vaultLocked = false
       this.enabled = false
       this.phase = 'no-login'
       this.writePref()
@@ -234,7 +248,7 @@ export class HaxunAutofillController {
     }
     void this.refresh()
       .then((state) => {
-        if (state.saved && this.enabled) {
+        if (state.saved && this.enabled && !state.vaultLocked) {
           this.phase = 'armed-idle'
         }
         this.syncHotkeyRegistration()
@@ -277,8 +291,29 @@ export class HaxunAutofillController {
       hotkey: this.hotkey,
       hotkeyLabel: formatHotkeyLabel(this.hotkey),
       scanning,
-      scanRemainingMs: scanning ? Math.max(0, this.scanEndsAt - Date.now()) : 0
+      scanRemainingMs: scanning ? Math.max(0, this.scanEndsAt - Date.now()) : 0,
+      vaultLocked: this.vaultLocked
     }
+  }
+
+  /**
+   * 密码库记下邮箱和密码。password 为空表示沿用库里已有的密码。
+   * 返回值只交给填写助手的标准输入，用来补上当次登录凭据，重启后由 refresh 再装一次。
+   */
+  private async persistLogin(account: string, password: string | null): Promise<string> {
+    if (!this.vault) {
+      if (!password) {
+        throw new Error('请输入账号密码')
+      }
+      return password
+    }
+    const saved = this.vault.save(this.vaultEntryId, account, password)
+    this.vaultEntryId = saved.id
+    const stored = this.vault.read(saved.id)
+    if (!stored.ok) {
+      throw new Error(stored.locked ? '密码库还锁着，没能写入哈讯登录' : '没有写入密码库')
+    }
+    return stored.record.password
   }
 
   private prefPath(): string {
@@ -301,7 +336,8 @@ export class HaxunAutofillController {
       serializeAutofillPref({
         enabled: this.enabled,
         totpAccountId: this.totpAccountId,
-        hotkey: this.hotkey
+        hotkey: this.hotkey,
+        vaultEntryId: this.vaultEntryId
       }),
       'utf8'
     )
@@ -319,6 +355,29 @@ export class HaxunAutofillController {
   }
 
   private async refresh(): Promise<HaxunAutofillState> {
+    if (this.vault) {
+      const found = this.vault.read(this.vaultEntryId)
+      if (found.ok) {
+        this.vaultEntryId = found.record.id
+        this.saved = true
+        this.account = found.record.account
+        this.vaultLocked = false
+        await this.run('save', encodeSaveInput(found.record.account, found.record.password))
+        if (this.enabled && this.scanEndsAt <= Date.now()) {
+          this.phase = 'armed-idle'
+        }
+        this.writePref()
+        return this.state()
+      }
+      this.vaultLocked = found.locked
+      if (found.locked) {
+        this.saved = this.vaultEntryId.trim().length > 0
+        this.account = ''
+        this.phase = 'no-login'
+        return this.state()
+      }
+    }
+    this.vaultLocked = false
     const parsed = parseJsonLine((await this.run('query')).stdout)
     this.saved = parsed?.saved === true
     this.account = this.saved && typeof parsed?.account === 'string' ? parsed.account : ''

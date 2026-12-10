@@ -11,6 +11,12 @@ import { verifyPassword } from '../core/password'
 import { bindSessionHooks } from './platform'
 import { VaultStore } from './vault/vault-store'
 import { VaultPrefsStore } from './vault-prefs-store'
+import {
+  findHaxunVaultEntry,
+  HAXUN_VAULT_NOTE,
+  HAXUN_VAULT_SITE_NAME,
+  type HaxunVaultRead
+} from '../shared/haxun-vault'
 
 function pageUrl(name: string): string {
   if (process.env.ELECTRON_RENDERER_URL) {
@@ -48,6 +54,68 @@ export class VaultController {
 
   isUnlocked(): boolean {
     return this.store?.isUnlocked() ?? false
+  }
+
+  /**
+   * 哈讯登录的耐久副本。先走现有的自动解锁，关了打开验证才能在重启后直接读到。
+   * 密码库仍锁着时不改免密规则，只告诉调用方还锁着。
+   */
+  readHaxunLogin(entryId: string): HaxunVaultRead {
+    this.init()
+    this.tryAutoUnlock()
+    const store = this.store
+    if (!store?.isUnlocked()) {
+      return { ok: false, locked: true }
+    }
+    const found = findHaxunVaultEntry(store.status(false).entries, entryId)
+    if (!found?.account || !found.password) {
+      return { ok: false, locked: false }
+    }
+    return {
+      ok: true,
+      record: { id: found.id, account: found.account, password: found.password }
+    }
+  }
+
+  saveHaxunLogin(entryId: string, account: string, password: string | null): { id: string; account: string } {
+    this.init()
+    this.tryAutoUnlock()
+    const store = this.store
+    if (!store?.isUnlocked()) {
+      throw new Error('请先解锁密码工具箱，才能把哈讯登录存进密码库')
+    }
+    const existing = findHaxunVaultEntry(store.status(false).entries, entryId)
+    const secret = password ?? existing?.password ?? ''
+    if (!secret) {
+      throw new Error('请输入账号密码')
+    }
+    const saved = store.saveEntry({
+      id: existing?.id,
+      siteName: HAXUN_VAULT_SITE_NAME,
+      url: existing?.url ?? '',
+      account,
+      password: secret,
+      note: HAXUN_VAULT_NOTE,
+      port: existing?.port ?? '',
+      groupId: existing?.groupId ?? ''
+    })
+    this.publish()
+    return { id: saved.id, account: saved.account }
+  }
+
+  forgetHaxunLogin(entryId: string): void {
+    this.init()
+    this.tryAutoUnlock()
+    const store = this.store
+    if (!store?.isUnlocked()) {
+      throw new Error('请先解锁密码工具箱，再删除哈讯登录')
+    }
+    const existing = findHaxunVaultEntry(store.status(false).entries, entryId)
+    if (!existing) {
+      return
+    }
+    store.remove(existing.id)
+    this.publish()
   }
 
   startupCheck(): { entryCount: number; unreadable: boolean } {

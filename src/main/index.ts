@@ -621,7 +621,20 @@ async function bootstrap(): Promise<void> {
   ipcMain.handle('devbox:open', () => {
     devbox?.open()
   })
-  haxunAutofill = new HaxunAutofillController()
+  haxunAutofill = new HaxunAutofillController({
+    vault: {
+      read: (entryId) => vault?.readHaxunLogin(entryId) ?? { ok: false, locked: false },
+      save: (entryId, account, password) => {
+        if (!vault) {
+          throw new Error('密码库尚未初始化')
+        }
+        return vault.saveHaxunLogin(entryId, account, password)
+      },
+      forget: (entryId) => {
+        vault?.forgetHaxunLogin(entryId)
+      }
+    }
+  })
   haxunAutofill.setTotpProvider(() => {
     const preferred = haxunAutofill?.selectedTotpAccountId()
     return authenticator?.peekCodeForAutofill(preferred || undefined) ?? null

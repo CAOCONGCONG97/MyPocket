@@ -5,6 +5,8 @@ import { join } from 'node:path'
 import { PassThrough } from 'node:stream'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { phaseLabel } from '../src/shared/haxun-autofill'
+import { findHaxunVaultEntry, HAXUN_VAULT_NOTE, HAXUN_VAULT_SITE_NAME } from '../src/shared/haxun-vault'
+import type { HaxunVaultPort } from '../src/shared/haxun-vault'
 import {
   defaultClientTarget,
   encodeSaveInput,
@@ -56,7 +58,8 @@ describe('haxun helper protocol', () => {
   })
 
   it('labels saved-disabled and code-filled states', () => {
-    expect(phaseLabel('filled', false, true)).toContain('凭据管理器')
+    expect(phaseLabel('filled', false, true)).toContain('密码库')
+    expect(phaseLabel('no-login', true, true, { vaultLocked: true })).toContain('密码库还锁着')
     expect(phaseLabel('no-client', true, true, { scanning: true })).toContain('限时扫描中')
     expect(phaseLabel('code-filled', true, true, { scanning: true })).toContain('动态验证码')
   })
@@ -251,5 +254,101 @@ describe('haxun autofill controller', () => {
     await new Promise((resolve) => setTimeout(resolve, 120))
     expect(spawned.filter((child) => child.args.includes('tick')).length).toBe(ticksAfterStop)
     controller.stop()
+  })
+
+  it('keeps the login in the vault and reloads it after the session credential is gone', async () => {
+    const vault = memoryVault()
+    const { HaxunAutofillController } = await import('../src/main/haxun/controller')
+    const helper = join(userData, 'haxun-fill.exe')
+    writeFileSync(helper, 'fake')
+    const first = new HaxunAutofillController({
+      helperPath: helper,
+      registerHotkeys: false,
+      notify: () => undefined,
+      vault
+    })
+    first.init()
+    const save = handlers.get('haxun:save')
+    await save?.(null, {
+      account: 'user@example.com',
+      password: 'session-secret',
+      confirm: 'session-secret'
+    })
+    const prefText = readFileSync(join(userData, 'haxun-autofill.json'), 'utf8')
+    expect(prefText).not.toContain('session-secret')
+    expect(prefText).toContain('vault-haxun-1')
+    expect(vault.password).toBe('session-secret')
+    first.stop()
+
+    handlers.clear()
+    spawned.length = 0
+    replies.query = '{"saved":false,"account":""}\n'
+    const reopened = new HaxunAutofillController({
+      helperPath: helper,
+      registerHotkeys: false,
+      notify: () => undefined,
+      vault
+    })
+    reopened.init()
+    const state = await handlers.get('haxun:refresh')?.(null)
+    expect(state).toMatchObject({
+      saved: true,
+      account: 'user@example.com',
+      vaultLocked: false
+    })
+    const rehydrate = spawned.find((child) => child.args.includes('save'))
+    const encoded = rehydrate?.stdinText.split('\n')[1] ?? ''
+    expect(Buffer.from(encoded, 'base64').toString('utf8')).toBe('session-secret')
+    expect(spawned.some((child) => child.args.includes('query'))).toBe(false)
+    reopened.stop()
+  })
+})
+
+function memoryVault(): HaxunVaultPort & { password: string } {
+  let record: { id: string; account: string; password: string } | null = null
+  return {
+    get password() {
+      return record?.password ?? ''
+    },
+    read(entryId) {
+      if (!record) {
+        return { ok: false, locked: false }
+      }
+      if (entryId && record.id !== entryId) {
+        return { ok: false, locked: false }
+      }
+      return { ok: true, record }
+    },
+    save(entryId, account, password) {
+      const secret = password ?? record?.password ?? ''
+      if (!secret) {
+        throw new Error('请输入账号密码')
+      }
+      const nextId = record?.id || entryId || 'vault-haxun-1'
+      record = { id: nextId, account, password: secret }
+      return { id: record.id, account: record.account }
+    },
+    forget() {
+      record = null
+    }
+  }
+}
+
+describe('haxun vault entry', () => {
+  it('finds the haxun login by id or note and leaves other logins alone', () => {
+    const entries = [
+      { id: 'other', note: '', account: 'a@example.com', password: 'nope', siteName: '别的网站' },
+      {
+        id: 'hx',
+        note: HAXUN_VAULT_NOTE,
+        account: 'user@example.com',
+        password: 'kept',
+        siteName: HAXUN_VAULT_SITE_NAME
+      }
+    ]
+    expect(findHaxunVaultEntry(entries, '')?.id).toBe('hx')
+    expect(findHaxunVaultEntry(entries, 'hx')?.account).toBe('user@example.com')
+    expect(findHaxunVaultEntry(entries, 'missing')?.id).toBe('hx')
+    expect(findHaxunVaultEntry(entries.slice(0, 1), '')).toBeUndefined()
   })
 })

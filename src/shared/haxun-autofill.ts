@@ -47,6 +47,8 @@ export type AutofillPref = {
   totpAccountId: string
   /** Electron 快捷键，如 CommandOrControl+Shift+I */
   hotkey: string
+  /** 密码库里哈讯那条的 id。不存邮箱和密码。 */
+  vaultEntryId: string
 }
 
 export function serializeAutofillPref(pref: AutofillPref | boolean): string {
@@ -54,29 +56,37 @@ export function serializeAutofillPref(pref: AutofillPref | boolean): string {
     return JSON.stringify({
       enabled: pref === true,
       totpAccountId: '',
-      hotkey: HAXUN_DEFAULT_HOTKEY
+      hotkey: HAXUN_DEFAULT_HOTKEY,
+      vaultEntryId: ''
     })
   }
   return JSON.stringify({
     enabled: pref.enabled === true,
     totpAccountId: typeof pref.totpAccountId === 'string' ? pref.totpAccountId : '',
-    hotkey: normalizeHotkey(pref.hotkey)
+    hotkey: normalizeHotkey(pref.hotkey),
+    vaultEntryId: typeof pref.vaultEntryId === 'string' ? pref.vaultEntryId : ''
   })
 }
 
 export function readAutofillPref(raw: string | null | undefined): AutofillPref {
   if (!raw) {
-    return { enabled: false, totpAccountId: '', hotkey: HAXUN_DEFAULT_HOTKEY }
+    return { enabled: false, totpAccountId: '', hotkey: HAXUN_DEFAULT_HOTKEY, vaultEntryId: '' }
   }
   try {
-    const parsed = JSON.parse(raw) as { enabled?: unknown; totpAccountId?: unknown; hotkey?: unknown }
+    const parsed = JSON.parse(raw) as {
+      enabled?: unknown
+      totpAccountId?: unknown
+      hotkey?: unknown
+      vaultEntryId?: unknown
+    }
     return {
       enabled: parsed.enabled === true,
       totpAccountId: typeof parsed.totpAccountId === 'string' ? parsed.totpAccountId : '',
-      hotkey: normalizeHotkey(typeof parsed.hotkey === 'string' ? parsed.hotkey : HAXUN_DEFAULT_HOTKEY)
+      hotkey: normalizeHotkey(typeof parsed.hotkey === 'string' ? parsed.hotkey : HAXUN_DEFAULT_HOTKEY),
+      vaultEntryId: typeof parsed.vaultEntryId === 'string' ? parsed.vaultEntryId : ''
     }
   } catch {
-    return { enabled: false, totpAccountId: '', hotkey: HAXUN_DEFAULT_HOTKEY }
+    return { enabled: false, totpAccountId: '', hotkey: HAXUN_DEFAULT_HOTKEY, vaultEntryId: '' }
   }
 }
 
@@ -297,12 +307,15 @@ export function phaseLabel(
   phase: FillPhase,
   enabled: boolean,
   saved = false,
-  options?: { scanning?: boolean; hotkey?: string }
+  options?: { scanning?: boolean; hotkey?: string; vaultLocked?: boolean }
 ): string {
   const hotkey = formatHotkeyLabel(options?.hotkey ?? HAXUN_DEFAULT_HOTKEY)
+  if (options?.vaultLocked) {
+    return '密码库还锁着。解锁后再打开助手，才能继续填写哈讯'
+  }
   if (!enabled) {
     return saved
-      ? `快捷键填写已关闭（${hotkey} 无效）。登录信息仍留在凭据管理器里`
+      ? `快捷键填写已关闭（${hotkey} 无效）。登录信息仍留在密码库里`
       : `快捷键填写已关闭（${hotkey} 无效）`
   }
   if (!options?.scanning) {
