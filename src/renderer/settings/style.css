@@ -2598,28 +2598,66 @@ button.entry-card:hover .entry-icon {
   align-items: center;
 }
 
-.weather-detail-side-head button,
-.weather-detail-search button {
-  border: none;
-  border-radius: 999px;
-  background: #3e5c76;
-  color: #fff;
-  height: 32px;
-  padding: 0 12px;
+.weather-detail-side-head strong {
+  font-size: 13px;
+  font-weight: 650;
+  color: #243140;
+}
+
+.weather-detail-side-head button {
+  width: 28px;
+  height: 28px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  box-shadow: none;
+  color: #8a9aab;
+  font-size: 20px;
+  line-height: 26px;
+}
+
+.weather-detail-side-head button:hover {
+  background: #eef2f6;
+  color: #243140;
 }
 
 .weather-detail-search {
-  display: flex;
-  gap: 8px;
-  margin: 12px 0;
+  display: block;
+  margin: 8px 0 2px;
 }
 
-.weather-detail-search input {
-  flex: 1;
+.weather-detail-search input,
+.weather-detail-search input[type='search'] {
+  width: 100%;
   height: 34px;
-  border: 1px solid #d5dde6;
-  border-radius: 8px;
-  padding: 0 10px;
+  margin: 0;
+  padding: 0 2px;
+  border: 0;
+  border-bottom: 1px solid #e6edf3;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  outline: none;
+  appearance: none;
+  -webkit-appearance: none;
+  font-size: 13px;
+  color: #243140;
+}
+
+.weather-detail-search input:focus,
+.weather-detail-search input[type='search']:focus {
+  border: 0;
+  border-bottom: 1px solid #3e5c76;
+  box-shadow: none;
+  outline: none;
+}
+
+.weather-detail-search input[type='search']::-webkit-search-decoration,
+.weather-detail-search input[type='search']::-webkit-search-cancel-button,
+.weather-detail-search input[type='search']::-webkit-search-results-button {
+  -webkit-appearance: none;
 }
 
 .weather-city {
@@ -2627,19 +2665,25 @@ button.entry-card:hover .entry-icon {
   display: grid;
   grid-template-columns: 1fr auto;
   gap: 2px 8px;
-  margin-top: 8px;
-  padding: 10px 12px;
+  margin: 0;
+  padding: 10px 2px;
   text-align: left;
-  border: none;
-  border-radius: 12px;
-  background: #f8fafc;
+  border: 0;
+  border-bottom: 1px solid #eef2f6;
+  border-radius: 0;
+  background: transparent;
   color: #243140;
   box-shadow: none;
 }
 
 .weather-city.is-active {
-  background: #3e5c76;
-  color: #fff;
+  background: transparent;
+  color: #243140;
+  box-shadow: inset 2px 0 0 #3e5c76;
+}
+
+.weather-city.is-active strong {
+  color: #3e5c76;
 }
 
 .weather-city em {

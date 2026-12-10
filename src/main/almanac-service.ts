@@ -15,7 +15,7 @@ import {
   type AlmanacRuntimeConfig
 } from '../shared/almanac-remote'
 
-const UA = 'MyPocket/0.1.89 (+https://github.com/CAOCONGCONG97/MyPocket)'
+const UA = 'MyPocket/0.1.90 (+https://github.com/CAOCONGCONG97/MyPocket)'
 
 async function fetchJson(url: string): Promise<unknown> {
   const response = await fetch(url, {

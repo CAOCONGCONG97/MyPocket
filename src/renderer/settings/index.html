@@ -255,12 +255,11 @@
           <div class="weather-detail-main" id="weatherDetailMain"></div>
           <aside class="weather-detail-side">
             <div class="weather-detail-side-head">
-              <strong>天气列表</strong>
-              <button type="button" id="weatherDetailClose">关闭</button>
+              <strong>城市</strong>
+              <button type="button" id="weatherDetailClose" aria-label="关闭">×</button>
             </div>
             <form id="weatherDetailSearch" class="weather-detail-search">
-              <input id="weatherDetailInput" type="text" maxlength="40" placeholder="输入城市、乡镇" autocomplete="off" />
-              <button type="submit">查找</button>
+              <input id="weatherDetailInput" type="search" maxlength="40" placeholder="搜索城市，回车添加" autocomplete="off" />
             </form>
             <p class="weather-detail-side-error" id="weatherDetailError" hidden></p>
             <div id="weatherDetailCities"></div>
