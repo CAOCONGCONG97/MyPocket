@@ -8,24 +8,27 @@
     <link rel="stylesheet" href="./style.css" />
   </head>
   <body>
+    <div id="scene" class="scene"></div>
     <main class="overlay">
-      <p class="eyebrow">强制休息中</p>
-      <div id="countdown" class="countdown">--:--</div>
-      <p id="status" class="status">请离开屏幕，放松一下</p>
-      <p id="tip" class="tip">站起来走走，看看远处 6 米外的景物</p>
-      <div class="actions">
-        <button id="continueBtn" class="primary" hidden>继续工作</button>
-        <button id="emergencyBtn" class="ghost">紧急退出…</button>
-      </div>
-      <form id="emergencyForm" class="emergency" hidden>
-        <label for="password">紧急密码</label>
-        <input id="password" type="password" autocomplete="current-password" />
-        <div class="row">
-          <button type="submit" class="danger">确认跳过</button>
-          <button type="button" id="cancelEmergency" class="ghost">取消</button>
+      <section class="card">
+        <p class="eyebrow">强制休息中</p>
+        <div id="countdown" class="countdown">--:--</div>
+        <p id="status" class="status">请离开屏幕，放松一下</p>
+        <p id="tip" class="tip">站起来走走，看看远处 6 米外的景物</p>
+        <div class="actions">
+          <button id="continueBtn" class="pocket solid" hidden>继续工作</button>
+          <button id="emergencyBtn" class="pocket">紧急退出…</button>
         </div>
-        <p id="emergencyError" class="error"></p>
-      </form>
+        <form id="emergencyForm" class="emergency" hidden>
+          <label for="password">紧急密码</label>
+          <input id="password" type="password" autocomplete="current-password" />
+          <div class="row">
+            <button type="submit" class="pocket solid">确认跳过</button>
+            <button type="button" id="cancelEmergency" class="pocket">取消</button>
+          </div>
+          <p id="emergencyError" class="error"></p>
+        </form>
+      </section>
     </main>
     <script type="module" src="./main.ts"></script>
   </body>

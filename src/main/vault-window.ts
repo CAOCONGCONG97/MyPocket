@@ -495,6 +495,8 @@ export class VaultController {
     })
 
     ipcMain.handle('vault:copy', (_event, payload: { id: string; field: VaultCopyField }) => {
+      // 页内列表在空闲锁定后仍停在已打开的界面。关了打开验证且本机记着紧急密码时，复制要和 vault:status 一样自动解。
+      this.tryAutoUnlock()
       const text = this.requireStore().copyText(payload.id, payload.field)
       if (payload.field === 'password') {
         this.armPasswordClipboard(text)
@@ -507,6 +509,8 @@ export class VaultController {
     })
 
     ipcMain.handle('vault:open-url', async (_event, id: string) => {
+      // 锁定后条目列表为空，打开网址会误报没有网址。读条目前与复制走同一套自动解锁。
+      this.tryAutoUnlock()
       const entry = this.requireStore()
         .status(hasPasswordConfigured(loadSettings()))
         .entries.find((item) => item.id === id)
@@ -531,6 +535,8 @@ export class VaultController {
     )
 
     ipcMain.handle('vault:export', async () => {
+      // 导出读的是已解锁内存。关了打开验证时空闲锁定后仍应能导出，不必再输紧急密码。
+      this.tryAutoUnlock()
       const store = this.requireStore()
       const count = store.status(hasPasswordConfigured(loadSettings())).entryCount
       if (count <= 0) {

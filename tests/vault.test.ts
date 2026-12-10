@@ -200,6 +200,9 @@ describe('vault toolbox unlock', () => {
     expect(vaultWindow).toMatch(
       /handle\('vault:status'[\s\S]{0,500}?tryAutoUnlock\(\)[\s\S]{0,200}?currentStatus\(\)/
     )
+    expect(vaultWindow).toMatch(/handle\('vault:copy'[\s\S]{0,400}?tryAutoUnlock\(\)[\s\S]{0,200}?copyText\(/)
+    expect(vaultWindow).toMatch(/handle\('vault:open-url'[\s\S]{0,400}?tryAutoUnlock\(\)/)
+    expect(vaultWindow).toMatch(/handle\('vault:export'[\s\S]{0,250}?tryAutoUnlock\(\)[\s\S]{0,1600}?exportCipher\(/)
   })
 })
 
