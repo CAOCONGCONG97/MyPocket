@@ -64,14 +64,15 @@ internal static class Program
                     WriteJson("{\"ok\":true}");
                     return 0;
                 case "tick":
-                    WriteJson("{\"phase\":" + JsonString(InvokeTick(ReadOptionalCode())) + "}");
+                    TickInput tickInput = ReadTickInput();
+                    WriteJson("{\"phase\":" + JsonString(InvokeTick(tickInput.Totp, tickInput.Login)) + "}");
                     return 0;
                 case "watch":
                     string last = "";
                     while (ParentAlive())
                     {
                         string phase;
-                        try { phase = InvokeTick(null); }
+                        try { phase = InvokeTick(null, null); }
                         catch { phase = "failed"; }
                         if (phase != last)
                         {
@@ -93,12 +94,44 @@ internal static class Program
         }
     }
 
-    private static string ReadOptionalCode()
+    private sealed class TickInput
+    {
+        public string Totp;
+        public Secret Login;
+    }
+
+    /// <summary>
+    /// 旧助手只收一行验证码。新协议三行：账号、密码 Base64、验证码。有账号就不再读凭据管理器。
+    /// </summary>
+    private static TickInput ReadTickInput()
     {
         using (var reader = new StreamReader(Console.OpenStandardInput(), new UTF8Encoding(false)))
         {
-            string line = reader.ReadLine();
-            return string.IsNullOrWhiteSpace(line) ? null : line.Trim();
+            string first = reader.ReadLine();
+            string second = reader.ReadLine();
+            if (second == null)
+            {
+                return new TickInput
+                {
+                    Totp = string.IsNullOrWhiteSpace(first) ? null : first.Trim(),
+                    Login = null
+                };
+            }
+            string third = reader.ReadLine();
+            Secret login = null;
+            if (!string.IsNullOrWhiteSpace(first))
+            {
+                byte[] plain;
+                try { plain = Convert.FromBase64String(second ?? ""); }
+                catch { plain = new byte[0]; }
+                byte[] secretBytes = Encoding.Convert(Encoding.UTF8, Encoding.Unicode, plain);
+                login = new Secret { UserName = first.Trim(), Bytes = secretBytes };
+            }
+            return new TickInput
+            {
+                Totp = string.IsNullOrWhiteSpace(third) ? null : third.Trim(),
+                Login = login
+            };
         }
     }
 
@@ -132,7 +165,7 @@ internal static class Program
         finally { Array.Clear(secretBytes, 0, secretBytes.Length); }
     }
 
-    private static string InvokeTick(string totpCode)
+    private static string InvokeTick(string totpCode, Secret providedLogin)
     {
         var snap = GetLoginSnapshot();
         if (!snap.Window) return "no-client";
@@ -155,7 +188,7 @@ internal static class Program
         bool fillPassword = snap.Password == "empty";
         if (!fillEmail && !fillPassword) return "present";
 
-        var login = ReadSecretBytes();
+        var login = providedLogin ?? ReadSecretBytes();
         if (login == null) return "no-login";
         try
         {

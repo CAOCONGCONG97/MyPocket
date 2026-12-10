@@ -74,7 +74,17 @@ export function encodeSaveInput(account: string, password: string | null): strin
   return `${account}\n${encoded}\n`
 }
 
-/** tick 的标准输入：一行动态验证码；空行表示本轮不填验证码 */
-export function encodeTickInput(totpCode: string | null): string {
-  return totpCode ? `${totpCode}\n` : '\n'
+/**
+ * 没带登录时仍是一行验证码，兼容旧助手。
+ * 带登录时三行：邮箱、密码的 Base64、验证码。密码不进命令行，也不再写入当次 Windows 凭据。
+ */
+export function encodeTickInput(
+  totpCode: string | null,
+  login?: { account: string; password: string } | null
+): string {
+  if (!login) {
+    return totpCode ? `${totpCode}\n` : '\n'
+  }
+  const encoded = Buffer.from(login.password, 'utf8').toString('base64')
+  return `${login.account}\n${encoded}\n${totpCode ?? ''}\n`
 }

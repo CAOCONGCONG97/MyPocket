@@ -38,6 +38,7 @@ import {
   type HomeToolsState
 } from '../../shared/home-tools'
 import { weatherIconHtml } from '../../shared/weather-icons'
+import { renderWeatherCityList, renderWeatherDetail } from './weather-detail'
 import { marksForDateKey } from '../../shared/home-next-action'
 import { buildAlmanacDayDetail } from '../../shared/chinese-calendar'
 import {
@@ -468,6 +469,7 @@ let draftTools: HomeToolPref[] = []
 let draftHotkeys: Partial<Record<HomeToolId, string>> = {}
 let selectedDateKey = ''
 let lastWeatherData: WeatherSnapshot | null = null
+const weatherSnapshots = new Map<string, WeatherSnapshot>()
 let lastHotItems: Array<{ rank: number; title: string; url: string; heat?: string }> = []
 let latestSummary: {
   restLabel: string
@@ -1405,6 +1407,10 @@ async function loadHomeWidgets(): Promise<void> {
 
 function renderWeather(data: WeatherSnapshot): void {
   lastWeatherData = data
+  weatherSnapshots.set(data.city, data)
+  if (data.query) {
+    weatherSnapshots.set(data.query, data)
+  }
   weatherErrorEl.hidden = true
   weatherCityEl.textContent = data.city
   weatherTempEl.textContent = `${Math.round(data.temp)}°`
@@ -2070,12 +2076,76 @@ document.getElementById('popCalendar')?.addEventListener('click', () => {
   showHome()
 })
 
+function paintWeatherDetail(): void {
+  const main = document.getElementById('weatherDetailMain')
+  const cities = document.getElementById('weatherDetailCities')
+  if (!main || !cities) {
+    return
+  }
+  renderWeatherDetail(main, lastWeatherData)
+  const list = feedPrefs?.weatherCities?.length ? feedPrefs.weatherCities : [feedPrefs?.weatherCity ?? '北京']
+  renderWeatherCityList(cities, list, feedPrefs?.weatherCity ?? '', weatherSnapshots)
+  cities.querySelectorAll('button[data-city]').forEach((node) => {
+    node.addEventListener('click', () => {
+      const city = (node as HTMLButtonElement).dataset.city ?? ''
+      void switchWeatherCity(city)
+    })
+  })
+}
+
+async function switchWeatherCity(city: string): Promise<boolean> {
+  const result = await window.pocket.homeFeedSetWeatherCity(city)
+  feedPrefs = normalizeHomeFeedPrefs(result.prefs)
+  if (result.weather.data) {
+    renderWeather(result.weather.data)
+  }
+  setWeatherMeta(result.weather.meta, false)
+  if (!result.weather.ok && !result.weather.data) {
+    showWeatherError(result.weather.message ?? '切换失败')
+    return false
+  }
+  weatherCityDialog.close()
+  paintWeatherDetail()
+  await requestFitHomeWindow()
+  return true
+}
+
 weatherCard.addEventListener('click', () => {
-  weatherCityError.hidden = true
-  weatherCityInput.value = feedPrefs?.weatherCity ?? ''
-  weatherCityDialog.showModal()
-  weatherCityInput.focus()
-  weatherCityInput.select()
+  const error = document.getElementById('weatherDetailError')
+  if (error) {
+    error.hidden = true
+  }
+  paintWeatherDetail()
+  ;(document.getElementById('weatherDetailDialog') as HTMLDialogElement | null)?.showModal()
+})
+
+document.getElementById('weatherDetailClose')?.addEventListener('click', () => {
+  ;(document.getElementById('weatherDetailDialog') as HTMLDialogElement | null)?.close()
+})
+
+document.getElementById('weatherDetailSearch')?.addEventListener('submit', (event) => {
+  event.preventDefault()
+  const input = document.getElementById('weatherDetailInput') as HTMLInputElement | null
+  const error = document.getElementById('weatherDetailError')
+  const city = input?.value.trim() ?? ''
+  if (!city) {
+    if (error) {
+      error.hidden = false
+      error.textContent = '请输入城市名'
+    }
+    return
+  }
+  void switchWeatherCity(city).then((ok) => {
+    if (!ok && error) {
+      error.hidden = false
+      error.textContent = '切换失败'
+    } else if (input) {
+      input.value = ''
+      if (error) {
+        error.hidden = true
+      }
+    }
+  })
 })
 
 document.getElementById('weatherCityCancel')?.addEventListener('click', () => {
@@ -2093,21 +2163,11 @@ document.getElementById('weatherCityForm')?.addEventListener('submit', (event) =
       return
     }
     try {
-      const result = await window.pocket.homeFeedSetWeatherCity(city)
-      feedPrefs = normalizeHomeFeedPrefs(result.prefs)
-      if (result.weather.data) {
-        lastWeatherData = result.weather.data
-        renderWeather(result.weather.data)
-      }
-      setWeatherMeta(result.weather.meta, false)
-      if (!result.weather.ok && !result.weather.data) {
+      const ok = await switchWeatherCity(city)
+      if (!ok) {
         weatherCityError.hidden = false
-        weatherCityError.textContent = result.weather.message ?? '切换失败'
-        showWeatherError(result.weather.message ?? '切换失败')
-        return
+        weatherCityError.textContent = '切换失败'
       }
-      weatherCityDialog.close()
-      await requestFitHomeWindow()
     } catch (error) {
       weatherCityError.hidden = false
       weatherCityError.textContent = error instanceof Error ? error.message : '切换失败'

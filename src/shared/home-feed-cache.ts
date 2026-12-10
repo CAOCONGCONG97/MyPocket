@@ -4,7 +4,7 @@ export const WEATHER_CACHE_TTL_MS = 45 * 60 * 1000
 export const HOT_CACHE_TTL_MS = 10 * 60 * 1000
 export const HOME_FEED_CACHE_FILE = 'home-feed-cache.json'
 
-export type FeedProvider = 'met.no' | 'wttr.in' | HotSourceId | 'cache' | 'unknown'
+export type FeedProvider = 'met.no' | 'wttr.in' | 'open-meteo' | HotSourceId | 'cache' | 'unknown'
 
 export type FeedMeta = {
   source: string
@@ -114,6 +114,9 @@ export function weatherProviderLabel(provider: FeedProvider): string {
   }
   if (provider === 'wttr.in') {
     return 'wttr.in'
+  }
+  if (provider === 'open-meteo') {
+    return 'open-meteo'
   }
   return '天气'
 }

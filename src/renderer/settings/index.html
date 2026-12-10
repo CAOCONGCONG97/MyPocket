@@ -77,7 +77,7 @@
                       <strong class="home-weather-temp" id="weatherTemp">--°</strong>
                     </div>
                     <div class="home-weather-right">
-                      <span class="home-weather-hint">点按换城市</span>
+                      <span class="home-weather-hint">点按查看详情</span>
                       <span class="home-weather-icon" id="weatherIcon" aria-hidden="true"></span>
                       <span id="weatherText">加载中…</span>
                       <span id="weatherRange">今 --° / --°</span>
@@ -250,6 +250,23 @@
         </div>
       </dialog>
 
+      <dialog id="weatherDetailDialog" class="weather-detail">
+        <div class="weather-detail-layout">
+          <div class="weather-detail-main" id="weatherDetailMain"></div>
+          <aside class="weather-detail-side">
+            <div class="weather-detail-side-head">
+              <strong>天气列表</strong>
+              <button type="button" id="weatherDetailClose">关闭</button>
+            </div>
+            <form id="weatherDetailSearch" class="weather-detail-search">
+              <input id="weatherDetailInput" type="text" maxlength="40" placeholder="输入城市、乡镇" autocomplete="off" />
+              <button type="submit">查找</button>
+            </form>
+            <p class="weather-detail-side-error" id="weatherDetailError" hidden></p>
+            <div id="weatherDetailCities"></div>
+          </aside>
+        </div>
+      </dialog>
       <dialog id="weatherCityDialog">
         <form method="dialog" class="countdown-form" id="weatherCityForm">
           <h2>切换城市</h2>
