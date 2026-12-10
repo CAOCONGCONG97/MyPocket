@@ -77,21 +77,43 @@ button.danger {
 
 input[type='text'],
 input[type='password'],
-input[type='number'] {
+input[type='number'],
+input[type='email'],
+input[type='url'],
+input[type='search'],
+input[type='tel'],
+input[type='time'],
+input[type='date'],
+input[type='datetime-local'],
+select {
   width: 100%;
-  height: var(--control-h);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  padding: 0 14px;
-  background: #fff;
-  color: var(--text-dark);
+  height: 34px;
+  border: 1px solid #dbe4ec;
+  border-radius: 8px;
+  padding: 0 12px;
+  background-color: #fff;
+  color: #243140;
+  font-size: 13px;
   outline: none;
+  box-shadow: none;
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
-input:focus {
-  border-color: #93c5fd;
-  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+select {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 32px;
+  cursor: pointer;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5' fill='none' stroke='%235d7a94' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  background-size: 12px 12px;
+}
+
+input:focus,
+select:focus {
+  border-color: #9bb0c2;
+  box-shadow: 0 0 0 3px rgba(62, 92, 118, 0.12);
 }
 
 /* 去掉 number 右侧原生箭头，避免「下拉感」 */

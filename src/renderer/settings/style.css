@@ -1262,12 +1262,6 @@ button.home-widget:hover {
 
 .countdown-form select {
   width: 100%;
-  height: var(--control-h);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  padding: 0 12px;
-  background: #fff;
-  color: #243140;
 }
 
 .countdown-kind-tag {
