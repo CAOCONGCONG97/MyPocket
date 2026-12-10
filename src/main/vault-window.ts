@@ -417,6 +417,8 @@ export class VaultController {
     })
 
     ipcMain.handle('vault:save', (_event, input: VaultEntryInput) => {
+      // 页内列表空闲锁定后仍可编辑。关了打开验证时，保存和打开列表走同一套自动解锁。
+      this.tryAutoUnlock()
       const entry = this.requireStore().saveEntry(input)
       const status = this.currentStatus()
       this.publish()
@@ -438,6 +440,7 @@ export class VaultController {
     })
 
     ipcMain.handle('vault:save-group', (_event, input: VaultGroupInput) => {
+      this.tryAutoUnlock()
       const group = this.requireStore().saveGroup(input)
       const status = this.currentStatus()
       this.publish()
@@ -445,6 +448,7 @@ export class VaultController {
     })
 
     ipcMain.handle('vault:remove-group', async (_event, id: string) => {
+      this.tryAutoUnlock()
       const store = this.requireStore()
       const statusNow = store.status(hasPasswordConfigured(loadSettings()))
       const group = statusNow.groups.find((item) => item.id === id)
@@ -470,6 +474,7 @@ export class VaultController {
     })
 
     ipcMain.handle('vault:remove', async (_event, id: string) => {
+      this.tryAutoUnlock()
       const store = this.requireStore()
       const statusNow = store.status(hasPasswordConfigured(loadSettings()))
       const entry = statusNow.entries.find((item) => item.id === id)
@@ -612,6 +617,7 @@ export class VaultController {
       if (confirm.response !== 1) {
         return { ok: false, cancelled: true, status: this.currentStatus() }
       }
+      this.tryAutoUnlock()
       const merged = this.requireStore().importCipher(cipher)
       const status = this.currentStatus()
       this.publish()

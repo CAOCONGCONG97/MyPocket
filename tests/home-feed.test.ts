@@ -6,6 +6,7 @@ import {
   localizeCityName,
   normalizeHomeFeedPrefs,
   parseMetForecast,
+  parseOpenMeteoForecast,
   parseWttrWeather,
   pickGeoPlace,
   resolveWeatherText,
@@ -155,5 +156,50 @@ describe('home feed helpers', () => {
     expect(result.data.days).toHaveLength(5)
     expect(result.data.text).toBe('雾')
     expect(result.data.days.every((day) => !/[A-Za-z]/.test(day.text))).toBe(true)
+  })
+
+  it('parses current, hourly and daily fields from open-meteo', () => {
+    const result = parseOpenMeteoForecast(
+      {
+        current: {
+          time: '2026-12-10T10:00',
+          temperature_2m: 4.2,
+          relative_humidity_2m: 68,
+          precipitation: 0,
+          weather_code: 45,
+          pressure_msl: 977.2,
+          wind_speed_10m: 1.2,
+          wind_direction_10m: 225
+        },
+        hourly: {
+          time: ['2026-12-10T10:00', '2026-12-10T11:00'],
+          temperature_2m: [4.2, 5.1],
+          weather_code: [45, 1]
+        },
+        daily: {
+          time: ['2026-12-10', '2026-12-11'],
+          weather_code: [45, 3],
+          temperature_2m_max: [8, 7],
+          temperature_2m_min: [-2, -1],
+          sunrise: ['2026-12-10T07:39'],
+          sunset: ['2026-12-10T17:34']
+        }
+      },
+      { name: '泾阳', latitude: 34.5, longitude: 108.8, admin1: '陕西', timezone: 'Asia/Shanghai' },
+      '泾阳',
+      1,
+      72
+    )
+    expect(result.ok).toBe(true)
+    if (!result.ok) {
+      return
+    }
+    expect(result.data.temp).toBe(4)
+    expect(result.data.text).toBe('雾')
+    expect(result.data.hours?.[0]?.time).toBe('10:00')
+    expect(result.data.days).toHaveLength(2)
+    expect(result.data.sunrise).toBe('07:39')
+    expect(result.data.aqiLabel).toBe('良')
+    expect(result.data.windText).toContain('西南')
   })
 })

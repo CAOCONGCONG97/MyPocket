@@ -43,7 +43,8 @@ export class HomeFeedCache {
   async getWeather(city: string, options?: { force?: boolean }): Promise<WeatherFeedView> {
     const key = String(city ?? '').trim() || '北京'
     const cached = this.store.get().weather[key]
-    if (!options?.force && cached && isFresh(cached.fetchedAt, WEATHER_CACHE_TTL_MS)) {
+    const missingDetail = !cached?.data.hours?.length
+    if (!options?.force && cached && !missingDetail && isFresh(cached.fetchedAt, WEATHER_CACHE_TTL_MS)) {
       return {
         ok: true,
         data: cached.data,

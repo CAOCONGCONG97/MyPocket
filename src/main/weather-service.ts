@@ -1,5 +1,7 @@
 import {
+  hasCjk,
   parseMetForecast,
+  parseOpenMeteoForecast,
   parseWttrWeather,
   pickGeoPlace,
   type MetTimeseriesPoint,
@@ -7,12 +9,12 @@ import {
   type WttrPayload
 } from '../shared/home-feed'
 
-const UA = 'MyPocket/0.1.87 (+https://github.com/CAOCONGCONG97/MyPocket)'
+const UA = 'MyPocket/0.1.88 (+https://github.com/CAOCONGCONG97/MyPocket)'
 
-async function fetchJson(url: string): Promise<unknown> {
+async function fetchJson(url: string, timeoutMs = 8000): Promise<unknown> {
   const response = await fetch(url, {
     headers: { 'User-Agent': UA, Accept: 'application/json' },
-    signal: AbortSignal.timeout(12000)
+    signal: AbortSignal.timeout(timeoutMs)
   })
   if (!response.ok) {
     throw new Error(`HTTP ${response.status}`)
@@ -21,11 +23,42 @@ async function fetchJson(url: string): Promise<unknown> {
 }
 
 async function geocodeCity(query: string) {
+  const country = hasCjk(query) ? '&countryCode=CN' : ''
   const url =
     `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(query)}` +
-    '&count=5&language=zh&format=json'
+    `&count=5&language=zh&format=json${country}`
   const raw = (await fetchJson(url)) as { results?: Array<Record<string, unknown>> }
   return pickGeoPlace(raw.results ?? [], query)
+}
+
+async function fetchOpenMeteoWeather(query: string): Promise<WeatherResult> {
+  const place = await geocodeCity(query)
+  if (!place) {
+    return { ok: false, message: '找不到该城市，请换个中文地名试试', provider: 'open-meteo' }
+  }
+  const forecastUrl =
+    'https://api.open-meteo.com/v1/forecast?latitude=' +
+    `${place.latitude}&longitude=${place.longitude}` +
+    '&current=temperature_2m,relative_humidity_2m,precipitation,weather_code,pressure_msl,wind_speed_10m,wind_direction_10m' +
+    '&hourly=temperature_2m,weather_code' +
+    '&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset' +
+    '&timezone=auto&forecast_days=7&wind_speed_unit=ms'
+  const forecast = (await fetchJson(forecastUrl)) as Parameters<typeof parseOpenMeteoForecast>[0]
+  let aqi: number | undefined
+  try {
+    const air = (await fetchJson(
+      `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${place.latitude}` +
+        `&longitude=${place.longitude}&current=us_aqi&timezone=auto`,
+      5000
+    )) as { current?: { us_aqi?: unknown } }
+    const value = Number(air.current?.us_aqi)
+    if (Number.isFinite(value)) {
+      aqi = value
+    }
+  } catch {
+    aqi = undefined
+  }
+  return parseOpenMeteoForecast(forecast, place, query, Date.now(), aqi)
 }
 
 async function fetchMetWeather(query: string): Promise<WeatherResult> {
@@ -54,6 +87,10 @@ export async function fetchWeatherByCity(city: string): Promise<WeatherResult> {
     return { ok: false, message: '请输入城市名' }
   }
   try {
+    const openMeteo = await fetchOpenMeteoWeather(query)
+    if (openMeteo.ok) {
+      return openMeteo
+    }
     const primary = await fetchMetWeather(query)
     if (primary.ok) {
       return primary

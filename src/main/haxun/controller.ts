@@ -182,8 +182,7 @@ export class HaxunAutofillController {
           throw new Error(password.message)
         }
         this.stopScan()
-        const storedPassword = await this.persistLogin(account.account, password.password)
-        await this.run('save', encodeSaveInput(account.account, storedPassword))
+        await this.persistLogin(account.account, password.password)
         this.enabled = true
         this.saved = true
         this.account = account.account
@@ -362,7 +361,6 @@ export class HaxunAutofillController {
         this.saved = true
         this.account = found.record.account
         this.vaultLocked = false
-        await this.run('save', encodeSaveInput(found.record.account, found.record.password))
         if (this.enabled && this.scanEndsAt <= Date.now()) {
           this.phase = 'armed-idle'
         }
@@ -430,7 +428,9 @@ export class HaxunAutofillController {
     this.ticking = true
     try {
       const totp = this.totpProvider?.() ?? null
-      const stdin = encodeTickInput(totp?.code ?? null)
+      const found = this.vault?.read(this.vaultEntryId)
+      const login = found?.ok ? { account: found.record.account, password: found.record.password } : null
+      const stdin = encodeTickInput(totp?.code ?? null, login)
       const parsed = parseJsonLine((await this.run('tick', stdin)).stdout)
       const phase = parsed?.phase
       if (typeof phase === 'string' && isFillPhase(phase)) {

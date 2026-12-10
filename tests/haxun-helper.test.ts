@@ -75,7 +75,7 @@ describe('haxun helper source', () => {
   })
 
   it('reads the credential only after empty login fields are found', () => {
-    expect(helperSource).toMatch(/if \(!fillEmail && !fillPassword\) return "present";\s*var login = ReadSecretBytes\(\);/)
+    expect(helperSource).toMatch(/var login = providedLogin \?\? ReadSecretBytes\(\);/)
     expect(helperSource).toContain('Array.Clear(login.Bytes')
   })
 
@@ -296,10 +296,13 @@ describe('haxun autofill controller', () => {
       account: 'user@example.com',
       vaultLocked: false
     })
-    const rehydrate = spawned.find((child) => child.args.includes('save'))
-    const encoded = rehydrate?.stdinText.split('\n')[1] ?? ''
-    expect(Buffer.from(encoded, 'base64').toString('utf8')).toBe('session-secret')
+    expect(spawned.some((child) => child.args.includes('save'))).toBe(false)
     expect(spawned.some((child) => child.args.includes('query'))).toBe(false)
+    reopened.triggerScan()
+    await new Promise((resolve) => setTimeout(resolve, 40))
+    const tickChild = spawned.find((child) => child.args.includes('tick'))
+    const encoded = tickChild?.stdinText.split('\n')[1] ?? ''
+    expect(Buffer.from(encoded, 'base64').toString('utf8')).toBe('session-secret')
     reopened.stop()
   })
 })

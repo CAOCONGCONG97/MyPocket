@@ -8,6 +8,12 @@ export type WeatherDay = {
   low: number
 }
 
+export type WeatherHour = {
+  time: string
+  temp: number
+  text: string
+}
+
 export type WeatherSnapshot = {
   city: string
   query: string
@@ -17,9 +23,20 @@ export type WeatherSnapshot = {
   low: number
   days: WeatherDay[]
   updatedAt: number
+  region?: string
+  hours?: WeatherHour[]
+  humidity?: number
+  pressureHpa?: number
+  precipMm?: number
+  windText?: string
+  sunrise?: string
+  sunset?: string
+  aqi?: number
+  aqiLabel?: string
+  advice?: string
 }
 
-export type WeatherProvider = 'met.no' | 'wttr.in'
+export type WeatherProvider = 'met.no' | 'wttr.in' | 'open-meteo'
 
 export type WeatherResult =
   | { ok: true; data: WeatherSnapshot; provider: WeatherProvider }
@@ -50,6 +67,7 @@ export type HotSourcePref = {
 
 export type HomeFeedPrefs = {
   weatherCity: string
+  weatherCities: string[]
   hotSources: HotSourcePref[]
   activeHotSource: HotSourceId
 }
@@ -310,6 +328,7 @@ export function weekdayLabel(dateIso: string): string {
 export function defaultHomeFeedPrefs(): HomeFeedPrefs {
   return {
     weatherCity: DEFAULT_WEATHER_CITY,
+    weatherCities: [DEFAULT_WEATHER_CITY],
     hotSources: HOT_SOURCE_DEFS.map((item) => ({ id: item.id, enabled: true })),
     activeHotSource: 'weibo'
   }
@@ -354,7 +373,22 @@ export function normalizeHomeFeedPrefs(raw: unknown): HomeFeedPrefs {
     enabled[0]?.id ??
     fallback.activeHotSource
 
-  return { weatherCity, hotSources: ordered, activeHotSource }
+  const seenCities = new Set<string>()
+  const weatherCities: string[] = []
+  const citySource = Array.isArray(record.weatherCities) ? record.weatherCities : []
+  for (const item of [weatherCity, ...citySource]) {
+    const name = String(item ?? '').trim().slice(0, 40)
+    if (!name || seenCities.has(name)) {
+      continue
+    }
+    seenCities.add(name)
+    weatherCities.push(name)
+    if (weatherCities.length >= 8) {
+      break
+    }
+  }
+
+  return { weatherCity, weatherCities, hotSources: ordered, activeHotSource }
 }
 
 export function enabledHotSources(prefs: HomeFeedPrefs): HotSourceId[] {
@@ -461,8 +495,14 @@ export function pickGeoPlace(results: Array<Record<string, unknown>>, query: str
     if (hasCjk(name)) {
       score += 30
     }
-    if (name === query || admin1.startsWith(query)) {
+    if (hasCjk(query) && (name === query || admin1.startsWith(query))) {
+      score += 80
+    } else if (name === query || admin1.startsWith(query)) {
       score += 20
+    }
+    const population = Number(item.population)
+    if (Number.isFinite(population) && population > 1) {
+      score += Math.min(25, Math.round(Math.log10(population) * 5))
     }
     scored.push({
       score,
@@ -543,6 +583,177 @@ export function parseMetForecast(
       high: today.high,
       low: today.low,
       days,
+      updatedAt: now
+    }
+  }
+}
+
+const WMO_ZH: Record<number, string> = {
+  0: '晴',
+  1: '晴',
+  2: '少云',
+  3: '阴',
+  45: '雾',
+  48: '雾',
+  51: '毛毛雨',
+  53: '毛毛雨',
+  55: '毛毛雨',
+  61: '小雨',
+  63: '中雨',
+  65: '大雨',
+  71: '小雪',
+  73: '中雪',
+  75: '大雪',
+  80: '阵雨',
+  81: '阵雨',
+  82: '强阵雨',
+  85: '阵雪',
+  95: '雷雨',
+  96: '雷阵雨',
+  99: '雷雨'
+}
+
+export function weatherTextFromWmo(code: unknown): string {
+  const numeric = Number(code)
+  if (!Number.isFinite(numeric)) {
+    return '未知'
+  }
+  return WMO_ZH[numeric] ?? '未知'
+}
+
+export function windDirectionText(degrees: number): string {
+  const names = ['北', '东北', '东', '东南', '南', '西南', '西', '西北']
+  const index = Math.round((((degrees % 360) + 360) % 360) / 45) % 8
+  return names[index] ?? '北'
+}
+
+export function windLevelText(speedMs: number): string {
+  const bands = [0.3, 1.6, 3.4, 5.5, 8, 10.8, 13.9, 17.2, 20.8, 24.5, 28.5, 32.7]
+  let level = bands.length
+  for (let index = 0; index < bands.length; index += 1) {
+    const limit = bands[index]
+    if (limit !== undefined && speedMs < limit) {
+      level = index
+      break
+    }
+  }
+  return `${level}级`
+}
+
+export function aqiLabelFromUs(aqi: number): string {
+  if (aqi <= 50) return '优'
+  if (aqi <= 100) return '良'
+  if (aqi <= 150) return '轻度'
+  if (aqi <= 200) return '中度'
+  if (aqi <= 300) return '重度'
+  return '严重'
+}
+
+export function weatherAdvice(text: string): string {
+  if (text.includes('雾')) return '能见度较低，出门注意安全。'
+  if (text.includes('雨') || text.includes('雪')) return '路面湿滑，外出慢行。'
+  if (text.includes('晴')) return '适合短时间外出，注意防晒和补水。'
+  return '气温变化时加减衣物。'
+}
+
+function clockLabel(value: unknown): string {
+  const text = String(value ?? '')
+  const match = /T(\d{2}:\d{2})/.exec(text)
+  return match?.[1] ?? ''
+}
+
+export function parseOpenMeteoForecast(
+  raw: {
+    current?: Record<string, unknown>
+    hourly?: Record<string, unknown>
+    daily?: Record<string, unknown>
+  },
+  place: GeoPlace,
+  query: string,
+  now = Date.now(),
+  aqi?: number
+): WeatherResult {
+  const current = raw.current
+  const daily = raw.daily
+  const hourly = raw.hourly
+  if (!current || !daily || !hourly) {
+    return { ok: false, message: '天气数据不完整，请稍后再试', provider: 'open-meteo' }
+  }
+  const temp = Number(current.temperature_2m)
+  const dates = Array.isArray(daily.time) ? daily.time : []
+  const highs = Array.isArray(daily.temperature_2m_max) ? daily.temperature_2m_max : []
+  const lows = Array.isArray(daily.temperature_2m_min) ? daily.temperature_2m_min : []
+  const dailyCodes = Array.isArray(daily.weather_code) ? daily.weather_code : []
+  const sunrises = Array.isArray(daily.sunrise) ? daily.sunrise : []
+  const sunsets = Array.isArray(daily.sunset) ? daily.sunset : []
+  const days: WeatherDay[] = []
+  for (let index = 0; index < dates.length && days.length < 7; index += 1) {
+    const date = String(dates[index] ?? '')
+    const high = Number(highs[index])
+    const low = Number(lows[index])
+    if (!date || ![high, low].every(Number.isFinite)) {
+      continue
+    }
+    days.push({
+      date,
+      weekday: weekdayLabel(date),
+      text: weatherTextFromWmo(dailyCodes[index]),
+      high: Math.round(high),
+      low: Math.round(low)
+    })
+  }
+  if (!Number.isFinite(temp) || days.length === 0) {
+    return { ok: false, message: '天气数值异常，请稍后再试', provider: 'open-meteo' }
+  }
+  const hourTimes = Array.isArray(hourly.time) ? hourly.time : []
+  const hourTemps = Array.isArray(hourly.temperature_2m) ? hourly.temperature_2m : []
+  const hourCodes = Array.isArray(hourly.weather_code) ? hourly.weather_code : []
+  const currentTime = String(current.time ?? '')
+  let start = hourTimes.findIndex((item) => String(item) >= currentTime)
+  if (start < 0) start = 0
+  const hours: WeatherHour[] = []
+  for (let index = start; index < hourTimes.length && hours.length < 14; index += 1) {
+    const hourTemp = Number(hourTemps[index])
+    const label = clockLabel(hourTimes[index])
+    if (!label || !Number.isFinite(hourTemp)) {
+      continue
+    }
+    hours.push({ time: label, temp: Math.round(hourTemp), text: weatherTextFromWmo(hourCodes[index]) })
+  }
+  const text = weatherTextFromWmo(current.weather_code)
+  const speed = Number(current.wind_speed_10m)
+  const direction = Number(current.wind_direction_10m)
+  const windText =
+    Number.isFinite(speed) && Number.isFinite(direction)
+      ? `${windDirectionText(direction)}风 ${windLevelText(speed)}`
+      : undefined
+  const humidity = Number(current.relative_humidity_2m)
+  const pressure = Number(current.pressure_msl)
+  const precip = Number(current.precipitation)
+  const today = days[0]!
+  const finiteAqi = Number.isFinite(aqi) ? Math.round(Number(aqi)) : undefined
+  return {
+    ok: true,
+    provider: 'open-meteo',
+    data: {
+      city: place.name,
+      query,
+      region: place.admin1 || undefined,
+      temp: Math.round(temp),
+      text: text === '未知' ? today.text : text,
+      high: today.high,
+      low: today.low,
+      days,
+      hours,
+      humidity: Number.isFinite(humidity) ? Math.round(humidity) : undefined,
+      pressureHpa: Number.isFinite(pressure) ? Math.round(pressure) : undefined,
+      precipMm: Number.isFinite(precip) ? Math.round(precip * 10) / 10 : undefined,
+      windText,
+      sunrise: clockLabel(sunrises[0]),
+      sunset: clockLabel(sunsets[0]),
+      aqi: finiteAqi,
+      aqiLabel: finiteAqi === undefined ? undefined : aqiLabelFromUs(finiteAqi),
+      advice: weatherAdvice(text === '未知' ? today.text : text),
       updatedAt: now
     }
   }
