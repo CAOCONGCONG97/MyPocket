@@ -24,10 +24,10 @@ export function toolHeroHtml(options: {
         <p class="food-kicker">${options.kicker}</p>
         <h1>${options.title}</h1>
         ${hint}
-        ${pop}
       </div>
       <div class="tool-hero-actions">
         ${options.actionsHtml ?? ''}
+        ${pop}
         <button type="button" class="tool-back" id="tool-back">返回</button>
       </div>
     </header>

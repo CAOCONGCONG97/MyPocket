@@ -167,10 +167,8 @@ describe('pocket home entries', () => {
     expect(html).toContain('id="popMortgage"')
     expect(html).toContain('id="popDecide"')
     expect(html).toContain('id="popCalendar"')
-    expect(html).toMatch(/class="tool-pop" id="popFood">弹出窗口/)
-    expect(html).toMatch(/class="tool-back" id="backHomeFromFood">返回/)
-    expect(html).not.toMatch(
-      /id="popFood">弹出窗口<\/button>\s*<button type="button" class="tool-back" id="backHomeFromFood">/
+    expect(html).toMatch(
+      /class="tool-pop" id="popFood">弹出窗口<\/button>\s*<button type="button" class="tool-back" id="backHomeFromFood">返回/
     )
   })
 })

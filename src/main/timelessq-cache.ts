@@ -20,7 +20,7 @@ import {
   type TimelessqPage
 } from '../shared/timelessq'
 
-const UA = 'MyPocket/0.1.91 (+https://github.com/CAOCONGCONG97/MyPocket)'
+const UA = 'MyPocket/0.1.93 (+https://github.com/CAOCONGCONG97/MyPocket)'
 const YEAR_TTL_MS = 7 * 86400000
 const DAY_TTL_MS = 2 * 86400000
 const QUERY_TTL_MS = 6 * 3600000
