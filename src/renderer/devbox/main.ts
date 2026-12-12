@@ -58,7 +58,7 @@ function render(): void {
       kicker: '开发工具',
       title: '开发',
       hint: 'JSON / JWT / Diff / 编解码等本地小工具',
-      actionsHtml: '<button type="button" class="tool-back" id="clear-all">清空全部</button>'
+      actionsHtml: '<button type="button" class="tool-back danger" id="clear-all">清空全部</button>'
     })}
     <div class="tabs">
       ${(['json', 'jwt', 'diff', 'codec', 'secret', 'time', 'stack'] as DevboxTab[])

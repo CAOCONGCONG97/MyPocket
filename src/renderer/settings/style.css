@@ -132,18 +132,44 @@ body {
 }
 
 .home-aside-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
   margin: 0;
-  padding: 0;
+  padding: 0 2px;
   border: 0;
   background: transparent;
   color: #5d7a94;
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 650;
   cursor: pointer;
+  box-shadow: none;
 }
 
 .home-aside-link:hover {
   color: #3e5c76;
+  background: transparent;
+}
+
+.home-aside-action {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  margin: 0;
+  padding: 0 12px;
+  border: 1px solid #d0dae4;
+  border-radius: 8px;
+  background: #fff;
+  color: #3e5c76;
+  font-size: 12px;
+  font-weight: 650;
+  cursor: pointer;
+  box-shadow: none;
+}
+
+.home-aside-action:hover {
+  border-color: #b7c6d4;
+  background: #f4f7fa;
 }
 
 .home-aside-list {
@@ -391,28 +417,7 @@ dialog.pocket-dialog::backdrop,
 }
 
 #toolsManageDialog .cloud-actions {
-  margin-top: 0;
-  gap: 8px;
-}
-
-#toolsManageDialog .cloud-actions button {
-  padding: 8px 14px;
-  border-radius: 10px;
-}
-
-#toolsManageDialog .cloud-actions button:not(.primary) {
-  color: #3e5c76;
-  background: #eef3f7;
-  border: 1px solid #d0dae4;
-}
-
-#toolsManageDialog .cloud-actions button.primary {
-  background: #3e5c76;
-  box-shadow: 0 8px 16px rgba(62, 92, 118, 0.22);
-}
-
-#toolsManageDialog .cloud-actions button.primary:hover {
-  background: #334d66;
+  margin-top: 12px;
 }
 
 .home-feed-foot {
@@ -505,13 +510,17 @@ dialog.pocket-dialog::backdrop,
 }
 
 .home-tools-manage {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
   border: 0;
   background: transparent;
   color: #5d7a94;
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 650;
   cursor: pointer;
-  padding: 4px 6px;
+  padding: 0 2px;
+  box-shadow: none;
 }
 
 .home-tools-manage:hover {
@@ -1098,14 +1107,8 @@ button.home-widget:hover {
   color: #1d2b3a;
 }
 
-.home-hot-manage {
-  margin: 0;
-  padding: 3px 8px;
-  font-size: 11px;
-  color: #3e5c76;
-  background: #eef3f7;
-  border: 1px solid #d0dae4;
-  border-radius: 999px;
+.home-hot-actions .home-aside-link {
+  font-size: 12px;
 }
 
 .home-hot-tabs {
@@ -1259,12 +1262,6 @@ button.home-widget:hover {
 
 .countdown-form select {
   width: 100%;
-  height: var(--control-h);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  padding: 0 12px;
-  background: #fff;
-  color: #243140;
 }
 
 .countdown-kind-tag {
@@ -2139,11 +2136,27 @@ form.tool-panel {
 }
 
 .kinship-ops button {
-  padding: 6px 10px;
-  border: 1px solid #d5dee8;
+  min-height: 32px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #5d7a94;
+  font-size: 13px;
+  font-weight: 650;
+  box-shadow: none;
+}
+
+.kinship-ops button.danger {
+  padding: 0 12px;
+  border: 1px solid #f0b4ae;
   border-radius: 10px;
   background: #fff;
-  color: #3e5c76;
+  color: #b42318;
+}
+
+.kinship-ops button.danger:hover {
+  background: #fff5f4;
 }
 
 .kinship-check {
@@ -2458,8 +2471,61 @@ button.entry-card:hover .entry-icon {
   display: none;
 }
 
+#settingsView form label,
+#settingsView form .label-text,
+#settingsView .section-title {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  color: #66788a;
+}
+
+#settingsView form input[type='text'],
+#settingsView form input[type='password'],
+#settingsView form input[type='number'],
+#settingsView form input[type='url'],
+#settingsView form input[type='email'] {
+  height: 34px;
+  border-radius: 8px;
+  font-size: 13px;
+}
+
+#settingsView .field {
+  margin-bottom: 12px;
+}
+
+#settingsView .segmented label {
+  min-height: 32px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+#settingsView .switch-row {
+  padding: 10px 12px;
+}
+
+#settingsView .switch-row .copy strong {
+  font-size: 13px;
+  font-weight: 600;
+}
+
 #form > button.primary {
-  margin-top: 8px;
+  display: flex;
+  width: fit-content;
+  margin-top: 12px;
+  margin-left: auto;
+}
+
+#decideAddBtn {
+  min-height: 36px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #3e5c76;
+  font-weight: 650;
+  box-shadow: none;
 }
 
 .weather-detail {
@@ -2687,7 +2753,7 @@ button.entry-card:hover .entry-icon {
 }
 
 .weather-city em {
-  grid-column: 1 / -1;
+  grid-column: 1 / span 2;
   font-style: normal;
   font-size: 12px;
   opacity: 0.8;

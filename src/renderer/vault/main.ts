@@ -446,10 +446,10 @@ function renderUnlocked(): void {
             <span>打开时验证密码</span>
           </label>
           <button type="button" class="tool-back" id="manage-groups">分组</button>
-          <button type="button" class="tool-back primary" id="add-entry">添加</button>
           <button type="button" class="tool-back" id="export-vault" ${state.entryCount ? '' : 'disabled'}>导出备份</button>
           <button type="button" class="tool-back" id="import-vault">导入备份</button>
           <button type="button" class="tool-back" id="lock-now">立即锁定</button>
+          <button type="button" class="tool-back primary" id="add-entry">添加</button>
         `
       })}
       ${warningHtml()}

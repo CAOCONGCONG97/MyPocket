@@ -167,9 +167,8 @@ describe('pocket home entries', () => {
     expect(html).toContain('id="popMortgage"')
     expect(html).toContain('id="popDecide"')
     expect(html).toContain('id="popCalendar"')
-    // 食谱顶栏：分段与弹出在左、返回在右
     expect(html).toMatch(
-      /id="popFood">弹出窗口<\/button>\s*<button type="button" class="tool-back" id="backHomeFromFood">返回<\/button>/
+      /class="tool-pop" id="popFood">弹出窗口<\/button>\s*<button type="button" class="tool-back" id="backHomeFromFood">返回/
     )
   })
 })

@@ -7,7 +7,7 @@ export function goHome(): void {
   window.location.href = new URL('../settings/index.html', window.location.href).href
 }
 
-/** 与食谱同款的工具顶栏：操作与「返回」放在右侧，「返回」永远最右。嵌入态额外提供「弹出窗口」。 */
+/** 工具顶栏只留「返回」。嵌入态的「弹出窗口」放在标题下方，不和返回并排。 */
 export function toolHeroHtml(options: {
   kicker: string
   title: string
@@ -16,7 +16,7 @@ export function toolHeroHtml(options: {
 }): string {
   const hint = options.hint ? `<p class="hint tool-hero-hint">${options.hint}</p>` : ''
   const pop = isEmbedded()
-    ? `<button type="button" class="tool-back" id="tool-pop">弹出窗口</button>`
+    ? `<button type="button" class="tool-pop" id="tool-pop">弹出窗口</button>`
     : ''
   return `
     <header class="food-hero tool-hero">
