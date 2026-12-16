@@ -107,22 +107,12 @@ function visibleEntries(): VaultEntry[] {
   return filterVaultEntries(state.entries, state.query, state.groupFilter)
 }
 
-function groupName(groupId: string): string {
-  if (!groupId) {
-    return '未分组'
-  }
-  return state.groups.find((group) => group.id === groupId)?.name ?? '未分组'
-}
-
 function renderRow(entry: VaultEntry): string {
   const open = state.revealed.has(entry.id)
   const secretText = open ? entry.password || '（未填写）' : maskPassword(entry.password)
   return `
     <article class="row">
-      <div class="title-line">
-        <div class="title">${escapeHtml(entry.siteName)}</div>
-        <span class="group-tag">${escapeHtml(groupName(entry.groupId))}</span>
-      </div>
+      <div class="title">${escapeHtml(entry.siteName)}</div>
       ${entry.url ? `<button type="button" class="url-link" data-action="open-url" data-id="${entry.id}">${escapeHtml(entry.url)}</button>` : ''}
       ${entry.port ? `<div class="port">端口 ${escapeHtml(entry.port)}</div>` : ''}
       ${entry.account ? `<div class="account">账号 ${escapeHtml(entry.account)}</div>` : ''}
