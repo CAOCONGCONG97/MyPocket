@@ -189,6 +189,13 @@ main {
   min-height: 0;
   padding: 12px 18px 18px;
   overflow: auto;
+  scrollbar-width: none;
+}
+
+main::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+  display: none;
 }
 
 .empty {
@@ -210,9 +217,25 @@ main {
   border-radius: 12px;
 }
 
+.title-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
 .row .title {
   font-weight: 650;
   font-size: 14px;
+}
+
+.group-tag {
+  flex: none;
+  font-size: 11px;
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-radius: 999px;
+  padding: 2px 8px;
 }
 
 .filters {
