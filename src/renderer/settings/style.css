@@ -2596,11 +2596,14 @@ button.entry-card:hover .entry-icon {
   font-weight: 600;
 }
 
-#form > button.primary {
+#form {
   display: flex;
-  width: fit-content;
-  margin-top: 12px;
-  margin-left: auto;
+  flex-direction: column;
+  align-items: stretch;
+}
+
+#form > button.primary {
+  align-self: flex-end;
 }
 
 #decideAddBtn {
