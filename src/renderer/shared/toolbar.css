@@ -82,8 +82,7 @@ header .toolbar button.primary {
   color: #fff;
 }
 
-.cloud-actions button,
-#form > button.primary {
+.cloud-actions button {
   appearance: none;
   height: auto;
   min-height: 36px;
@@ -101,8 +100,7 @@ header .toolbar button.primary {
   white-space: nowrap;
 }
 
-.cloud-actions button.primary,
-#form > button.primary {
+.cloud-actions button.primary {
   min-height: 32px;
   height: 32px;
   padding: 0 12px;
@@ -113,9 +111,28 @@ header .toolbar button.primary {
   font-weight: 600;
 }
 
+#form > button.primary {
+  appearance: none;
+  align-self: flex-end;
+  width: fit-content;
+  height: 32px;
+  min-height: 32px;
+  margin: 12px 0 0 auto;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 8px;
+  background: #3e5c76;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 32px;
+  box-shadow: none;
+}
+
 .cloud-actions button.primary:hover,
 #form > button.primary:hover {
   background: #334d66;
+  box-shadow: none;
 }
 
 .cloud-actions button.danger {
