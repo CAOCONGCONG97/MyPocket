@@ -7,15 +7,69 @@ body {
   overflow-x: hidden;
 }
 
-/* 首页默认靠窗口增高一次展全；仅小屏不够时才出现纵向滚动 */
+html,
 body {
-  overflow-y: auto;
+  height: 100%;
+  overflow: hidden;
 }
 
 .page {
   max-width: min(1100px, 100%);
+  height: 100%;
+  min-height: 0;
   margin: 0 auto;
   padding: 12px 16px 16px;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+}
+
+.page > section:not([hidden]) {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.page > section:not([hidden]) > .food-hero,
+.food-shell > .food-hero,
+.tool-shell > .food-hero,
+.tool-shell > .tool-hero {
+  flex-shrink: 0;
+}
+
+#homeView {
+  overflow: auto;
+  scrollbar-width: none;
+}
+
+#homeView::-webkit-scrollbar,
+.tool-scroll::-webkit-scrollbar,
+.home-aside-history-list::-webkit-scrollbar,
+.countdown-list::-webkit-scrollbar,
+.almanac-layout::-webkit-scrollbar,
+.almanac-detail-pane::-webkit-scrollbar,
+.almanac-history-list::-webkit-scrollbar,
+.food-layout::-webkit-scrollbar,
+.food-results::-webkit-scrollbar,
+.food-detail::-webkit-scrollbar,
+.tool-layout::-webkit-scrollbar,
+.tool-result-panel::-webkit-scrollbar,
+.decide-layout::-webkit-scrollbar,
+.decide-option-list::-webkit-scrollbar,
+.tools-manage-list::-webkit-scrollbar,
+.weather-detail-main::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+  display: none;
+}
+
+.tool-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  scrollbar-width: none;
 }
 
 .home-body {
@@ -225,6 +279,7 @@ body {
   min-height: 0;
   flex: 1 1 auto;
   overflow: auto;
+  scrollbar-width: none;
 }
 
 .home-aside-history-list li {
@@ -325,7 +380,8 @@ dialog.pocket-dialog::backdrop,
   margin: 0 0 10px;
   max-height: min(360px, 56vh);
   overflow: auto;
-  padding-right: 2px;
+  scrollbar-width: none;
+  padding-right: 0;
 }
 
 .tools-manage-row {
@@ -1282,6 +1338,7 @@ button.home-widget:hover {
   gap: 8px;
   max-height: 220px;
   overflow: auto;
+  scrollbar-width: none;
   margin-bottom: 14px;
 }
 
@@ -1354,6 +1411,10 @@ button.home-widget:hover {
   grid-template-columns: minmax(0, 1fr);
   gap: 12px;
   align-items: start;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  scrollbar-width: none;
 }
 
 @media (min-width: 820px) {
@@ -1494,6 +1555,7 @@ button.home-widget:hover {
   min-height: 280px;
   max-height: min(78vh, 720px);
   overflow: auto;
+  scrollbar-width: none;
 }
 
 .almanac-detail-head {
@@ -1691,6 +1753,7 @@ button.home-widget:hover {
   gap: 6px;
   max-height: 180px;
   overflow: auto;
+  scrollbar-width: none;
 }
 
 .almanac-history-list li {
@@ -1714,8 +1777,12 @@ button.home-widget:hover {
 }
 
 .food-shell {
-  display: grid;
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
   gap: 14px;
+  overflow: hidden;
 }
 
 .food-kicker {
@@ -1759,6 +1826,10 @@ button.home-widget:hover {
   grid-template-columns: minmax(0, 1fr);
   gap: 12px;
   align-items: start;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  scrollbar-width: none;
 }
 
 @media (min-width: 880px) {
@@ -1906,8 +1977,9 @@ button.home-widget:hover {
   gap: 10px;
   padding: 14px;
   align-content: start;
-  max-height: min(68vh, 640px);
+  min-height: 0;
   overflow: auto;
+  scrollbar-width: none;
 }
 
 .food-results.is-recipe {
@@ -1974,7 +2046,8 @@ button.home-widget:hover {
   padding: 14px 16px;
   background: linear-gradient(180deg, #f8fbfd 0%, #f2f6fa 100%);
   overflow: auto;
-  max-height: min(68vh, 640px);
+  min-height: 0;
+  scrollbar-width: none;
 }
 
 .food-detail-kicker {
@@ -2051,8 +2124,12 @@ button.home-widget:hover {
 }
 
 .tool-shell {
-  display: grid;
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
   gap: 14px;
+  overflow: hidden;
 }
 
 .tool-hero {
@@ -2077,6 +2154,10 @@ button.home-widget:hover {
   grid-template-columns: minmax(0, 1fr);
   gap: 12px;
   align-items: start;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  scrollbar-width: none;
 }
 
 @media (min-width: 880px) {
@@ -2105,9 +2186,9 @@ form.tool-panel {
 }
 
 .tool-result-panel {
-  min-height: 280px;
-  max-height: min(70vh, 640px);
+  min-height: 0;
   overflow: auto;
+  scrollbar-width: none;
 }
 
 .kinship-chips {
@@ -2234,6 +2315,10 @@ form.tool-panel {
   grid-template-columns: minmax(0, 1fr);
   gap: 12px;
   align-items: start;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  scrollbar-width: none;
 }
 
 @media (min-width: 880px) {
@@ -2259,8 +2344,9 @@ form.tool-panel {
   list-style: none;
   display: grid;
   gap: 8px;
-  max-height: min(42vh, 360px);
+  min-height: 0;
   overflow: auto;
+  scrollbar-width: none;
 }
 
 .decide-option-list li {
@@ -2556,6 +2642,7 @@ button.entry-card:hover .entry-icon {
   background: #fff;
   overflow-x: hidden;
   overflow-y: auto;
+  scrollbar-width: none;
 }
 
 .weather-detail-head {

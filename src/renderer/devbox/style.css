@@ -22,7 +22,28 @@ html, body, #app { margin: 0; height: 100%; background: #eef2f6; }
 }
 .tabs button.active, button.primary { background: #3e5c76; border-color: #3e5c76; color: #fff; }
 .panel { display: none; padding: 0 14px 16px; min-height: 0; }
-.panel.active { display: block; flex: 1; overflow: auto; }
+.panel.active {
+  display: block;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  scrollbar-width: none;
+}
+.panel.active::-webkit-scrollbar,
+.editor .gutter::-webkit-scrollbar,
+.editor textarea::-webkit-scrollbar,
+.result::-webkit-scrollbar,
+.tree::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+  display: none;
+}
+.editor .gutter,
+.editor textarea,
+.result,
+.tree {
+  scrollbar-width: none;
+}
 .editor {
   display: grid;
   grid-template-columns: 42px 1fr;

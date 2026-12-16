@@ -375,10 +375,17 @@ main::-webkit-scrollbar {
   flex: 1 1 auto;
   min-height: 0;
   overflow: auto;
+  scrollbar-width: none;
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 24px 18px 32px;
+}
+
+.lock-wrap::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+  display: none;
 }
 
 .lock-card {

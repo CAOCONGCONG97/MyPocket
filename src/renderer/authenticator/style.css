@@ -23,13 +23,22 @@ html,
 body {
   margin: 0;
   height: 100%;
+  overflow: hidden;
   background: var(--bg);
 }
 
 #app {
-  min-height: 100%;
+  height: 100%;
+  min-height: 0;
   display: flex;
   flex-direction: column;
+  overflow: hidden;
+}
+
+#app > .food-hero,
+#app > .note,
+#app > .meta {
+  flex-shrink: 0;
 }
 
 header:not(.food-hero):not(.tool-hero) {
@@ -106,9 +115,17 @@ button:disabled {
 }
 
 main {
-  flex: 1;
+  flex: 1 1 auto;
+  min-height: 0;
   padding: 12px 18px 18px;
   overflow: auto;
+  scrollbar-width: none;
+}
+
+main::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+  display: none;
 }
 
 .empty {

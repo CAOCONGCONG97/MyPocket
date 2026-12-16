@@ -559,6 +559,7 @@
             <button type="button" class="tool-back" id="backHomeFromBackup">返回</button>
           </div>
         </header>
+        <div class="tool-scroll">
         <div class="field">
           <label for="cloudServer">服务器地址（HTTPS）</label>
           <input id="cloudServer" type="url" placeholder="https://backup.example.com" autocomplete="off" />
@@ -578,6 +579,7 @@
           <button type="button" class="danger" id="restoreCloud">从云端恢复</button>
           <button type="button" class="primary" id="backupNow">立即备份</button>
         </div>
+        </div>
       </section>
 
       <section id="haxunView" hidden>
@@ -594,6 +596,7 @@
             <button type="button" class="tool-back" id="backHomeFromHaxun">返回</button>
           </div>
         </header>
+        <div class="tool-scroll">
         <div class="switch-row">
           <div class="copy">
             <strong>允许快捷键填写</strong>
@@ -637,6 +640,7 @@
           <button type="button" class="danger" id="forgetHaxun">删除已保存的登录</button>
           <button type="button" class="primary" id="saveHaxun">保存并允许快捷键</button>
         </div>
+        </div>
       </section>
 
       <section id="settingsView" hidden>
@@ -651,7 +655,7 @@
             <button type="button" class="tool-back" id="backHome">返回</button>
           </div>
         </header>
-
+        <div class="tool-scroll">
         <form id="form">
           <div class="switch-row">
             <div class="copy">
@@ -751,6 +755,7 @@
         <p class="hint limits">
           Win11 限制：遮罩无法盖住 UAC / 安全桌面；部分独占全屏游戏也可能压过遮罩。紧急密码仅本地校验。认证器密钥仅本机加密存储。
         </p>
+        </div>
       </section>
     </main>
     <script type="module" src="./main.ts"></script>

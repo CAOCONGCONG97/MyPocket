@@ -12,8 +12,19 @@
 }
 
 * { box-sizing: border-box; }
-html, body, #app { margin: 0; min-height: 100%; }
-#app { display: flex; flex-direction: column; min-height: 100vh; }
+html, body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+}
+#app {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+#app > .food-hero { flex-shrink: 0; }
 
 header:not(.food-hero):not(.tool-hero) {
   display: flex;
@@ -40,7 +51,18 @@ button {
 
 button.danger { color: var(--danger); border-color: #f0b4ae; }
 
-main { flex: 1; padding: 12px 18px 18px; overflow: auto; }
+main {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 12px 18px 18px;
+  overflow: auto;
+  scrollbar-width: none;
+}
+main::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+  display: none;
+}
 .empty { margin-top: 48px; text-align: center; color: var(--muted); }
 .list { display: flex; flex-direction: column; gap: 8px; }
 
