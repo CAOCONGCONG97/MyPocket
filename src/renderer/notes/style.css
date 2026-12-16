@@ -14,9 +14,27 @@
 
 * { box-sizing: border-box; }
 
-html, body, #app { margin: 0; min-height: 100%; }
+html, body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+}
 
-#app { display: flex; flex-direction: column; min-height: 100vh; }
+#app {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+
+#app > .food-hero,
+#app > .filters,
+#app > .search-row,
+#app > .lock-hint,
+#app > .error {
+  flex-shrink: 0;
+}
 
 header:not(.food-hero):not(.tool-hero) {
   display: flex;
@@ -119,6 +137,12 @@ button.chip.active { background: var(--accent-soft); border-color: #9dcfbd; colo
   box-shadow: 0 12px 28px rgba(36, 49, 64, 0.12);
   max-height: 220px;
   overflow: auto;
+  scrollbar-width: none;
+}
+.pocket-select-menu::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+  display: none;
 }
 .pocket-select-menu li { margin: 0; }
 .pocket-select-option {
@@ -138,7 +162,18 @@ button.chip.active { background: var(--accent-soft); border-color: #9dcfbd; colo
   background: #eef3f7;
   color: #1d2b3a;
 }
-main { flex: 1; padding: 12px 18px 18px; overflow: auto; }
+main {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 12px 18px 18px;
+  overflow: auto;
+  scrollbar-width: none;
+}
+main::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+  display: none;
+}
 .empty { margin-top: 48px; text-align: center; color: var(--muted); }
 .list { display: flex; flex-direction: column; gap: 10px; }
 
@@ -265,7 +300,16 @@ dialog#editor { width: min(760px, calc(100vw - 32px)); }
 .rt-link-row input { flex: 1; border: 1px solid var(--border); border-radius: 7px; padding: 5px 8px; font-size: 13px; }
 .rt-link-row button { padding: 4px 10px; font-size: 12px; }
 
-.rt-mount { max-height: min(52vh, 460px); overflow: auto; }
+.rt-mount {
+  max-height: min(52vh, 460px);
+  overflow: auto;
+  scrollbar-width: none;
+}
+.rt-mount::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+  display: none;
+}
 .rt-content {
   min-height: 200px;
   padding: 10px 12px;
