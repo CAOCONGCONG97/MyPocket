@@ -40,8 +40,8 @@ body {
 }
 
 #homeView {
-  overflow: auto;
-  scrollbar-width: none;
+  overflow: hidden;
+  overscroll-behavior: none;
 }
 
 #homeView::-webkit-scrollbar,
