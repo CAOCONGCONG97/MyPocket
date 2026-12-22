@@ -24,3 +24,6 @@ coverage/
 
 # Electron
 *.asar
+
+# Native host
+native-host/target/
