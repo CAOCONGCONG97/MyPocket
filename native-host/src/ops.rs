@@ -531,7 +531,50 @@ pub fn cloud_restore(data: &mut HostData) -> Result<Value, String> {
             write_json(&data.data_dir.join("settings.json"), settings)?;
         }
     }
+    if bundle.pointer("/present/vault").and_then(|value| value.as_bool()) == Some(true) {
+        install_portable_cipher(data, bundle.get("vault").cloned().unwrap_or(Value::Null))?;
+    }
     Ok(json!({ "ok": true }))
+}
+
+fn install_portable_cipher(data: &mut HostData, cipher: Value) -> Result<(), String> {
+    data.lock_vault();
+    let key = data.os_key.ok_or_else(|| "本机加密不可用".to_string())?;
+    let disk = read_vault_disk(data);
+    if cipher.is_null() {
+        data.vault_sealed = None;
+        return write_json(
+            &data.data_dir.join("vault").join("vault.enc.json"),
+            &json!({
+                "version": 1,
+                "dpapi": true,
+                "idleLockMinutes": disk.0,
+                "warningSeen": disk.1,
+                "entryCount": 0,
+                "payload": null
+            }),
+        );
+    }
+    data.vault_sealed = Some(cipher.clone());
+    let outer = encrypt_safe_storage_b64(&key, &cipher.to_string())?;
+    write_json(
+        &data.data_dir.join("vault").join("vault.enc.json"),
+        &json!({
+            "version": 1,
+            "dpapi": true,
+            "idleLockMinutes": disk.0,
+            "warningSeen": disk.1,
+            "entryCount": disk_entry_count(data),
+            "payload": outer
+        }),
+    )
+}
+
+fn disk_entry_count(data: &HostData) -> u64 {
+    crate::data::read_json(&data.data_dir.join("vault").join("vault.enc.json"))
+        .ok()
+        .and_then(|parsed| parsed.get("entryCount").and_then(|value| value.as_u64()))
+        .unwrap_or(0)
 }
 
 pub fn md5_hex(text: &str) -> String {

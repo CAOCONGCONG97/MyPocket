@@ -258,13 +258,7 @@ pub fn handle_ipc(
             }
             let scope = args.get(1).and_then(|value| value.as_str()).unwrap_or("once");
             let mut settings = data.settings();
-            if let Some(object) = settings.as_object_mut() {
-                if scope == "today" {
-                    object.insert("shutdownCancelledDate".to_string(), json!(local_date_key()));
-                } else {
-                    object.insert("shutdownSkipNext".to_string(), json!(true));
-                }
-            }
+            crate::shutdown::apply_cancel(&mut settings, scope);
             crate::data::write_json(&data.data_dir.join("settings.json"), &settings)?;
             let _ = commands.send(HostCommand::HideShutdown);
             Ok(json!({ "ok": true }))
@@ -282,6 +276,10 @@ pub fn handle_ipc(
             if ![15, 30].contains(&minutes) {
                 return Ok(json!({ "ok": false, "message": "仅支持推迟 15 或 30 分钟" }));
             }
+            let mut settings = data.settings();
+            crate::shutdown::apply_defer(&mut settings, minutes);
+            crate::data::write_json(&data.data_dir.join("settings.json"), &settings)?;
+            let _ = commands.send(HostCommand::HideShutdown);
             Ok(json!({ "ok": true }))
         }
         ("notes", "list") => {
@@ -565,30 +563,100 @@ pub fn tick_runtime(data: &HostData, engine: &mut RestEngine, commands: &Sender<
     } else {
         let _ = commands.send(HostCommand::HidePreRest);
     }
-    maybe_shutdown_toast(data, commands);
+    let _ = commands;
+}
+
+pub fn tick_shutdown(
+    data: &HostData,
+    runtime: &mut crate::shutdown::ShutdownRuntime,
+    commands: &Sender<HostCommand>,
+    events: &crate::http::EventHub,
+) {
+    let mut settings = data.settings();
+    match crate::shutdown::evaluate(&settings, runtime) {
+        crate::shutdown::ShutdownDecision::Noop | crate::shutdown::ShutdownDecision::HideWarn => {
+            runtime.warning_shown_for_key.clear();
+            let _ = commands.send(HostCommand::HideShutdown);
+        }
+        crate::shutdown::ShutdownDecision::Warn {
+            remaining_ms,
+            shutdown_at_label,
+            slot_key,
+            deferred,
+            silent,
+        } => {
+            if !deferred {
+                runtime.armed_slot_key = slot_key.clone();
+                if let Some(object) = settings.as_object_mut() {
+                    object.insert("shutdownArmedSlot".to_string(), json!(slot_key.clone()));
+                }
+                let _ = crate::data::write_json(&data.data_dir.join("settings.json"), &settings);
+            }
+            if silent {
+                let _ = commands.send(HostCommand::HideShutdown);
+                return;
+            }
+            runtime.warning_shown_for_key = slot_key;
+            events.broadcast(
+                "shutdown:state",
+                json!({
+                    "shutdownAtLabel": shutdown_at_label,
+                    "remainingMs": remaining_ms,
+                    "deferred": deferred
+                }),
+            );
+            let _ = commands.send(HostCommand::ShowShutdown {
+                label: shutdown_at_label,
+                remaining_ms,
+            });
+        }
+        crate::shutdown::ShutdownDecision::ConsumeSkipNext | crate::shutdown::ShutdownDecision::MissedSlot { .. } => {
+            runtime.armed_slot_key.clear();
+            if let Some(object) = settings.as_object_mut() {
+                object.insert("shutdownSkipNext".to_string(), json!(false));
+                object.insert("shutdownSkippedSlot".to_string(), json!(""));
+                object.insert("shutdownArmedSlot".to_string(), json!(""));
+            }
+            let _ = crate::data::write_json(&data.data_dir.join("settings.json"), &settings);
+            let _ = commands.send(HostCommand::HideShutdown);
+        }
+        crate::shutdown::ShutdownDecision::Shutdown => {
+            let _ = commands.send(HostCommand::HideShutdown);
+            let _ = std::process::Command::new("shutdown").args(["/s", "/t", "0"]).spawn();
+        }
+    }
 }
 
 pub fn poll_clipboard(data: &mut HostData) {
-    let Some(text) = crate::clipboard_win::read_text() else {
-        return;
-    };
-    if text.is_empty() || text == data.last_clipboard_text {
-        return;
+    let mut changed = false;
+    if let Some((id, png_base64)) = crate::clipboard_win::read_image_png() {
+        if id != data.last_clipboard_image {
+            data.last_clipboard_image = id.clone();
+            data.clipboard_items.retain(|item| {
+                !(item.get("kind").and_then(|value| value.as_str()) == Some("image")
+                    && item.get("id").and_then(|value| value.as_str()) == Some(id.as_str()))
+            });
+            data.clipboard_items.insert(0, json!({ "kind": "image", "id": id, "pngBase64": png_base64 }));
+            changed = true;
+        }
     }
-    data.last_clipboard_text = text.clone();
-    let already = data.clipboard_items.iter().any(|item| {
-        item.get("kind").and_then(|value| value.as_str()) == Some("text")
-            && item.get("text").and_then(|value| value.as_str()) == Some(text.as_str())
-    });
-    if already {
-        data.clipboard_items.retain(|item| {
-            !(item.get("kind").and_then(|value| value.as_str()) == Some("text")
-                && item.get("text").and_then(|value| value.as_str()) == Some(text.as_str()))
-        });
+    if let Some(text) = crate::clipboard_win::read_text() {
+        if !text.is_empty() && text != data.last_clipboard_text {
+            data.last_clipboard_text = text.clone();
+            data.clipboard_items.retain(|item| {
+                !(item.get("kind").and_then(|value| value.as_str()) == Some("text")
+                    && item.get("text").and_then(|value| value.as_str()) == Some(text.as_str()))
+            });
+            data.clipboard_items.insert(0, json!({ "kind": "text", "text": text }));
+            changed = true;
+        } else if !text.is_empty() {
+            data.last_clipboard_text = text;
+        }
     }
-    data.clipboard_items.insert(0, json!({ "kind": "text", "text": text }));
-    data.clipboard_items.truncate(50);
-    let _ = data.persist_clipboard();
+    if changed {
+        data.clipboard_items.truncate(50);
+        let _ = data.persist_clipboard();
+    }
 }
 
 fn confirm_yes(message: &str, detail: &str) -> bool {

@@ -16,6 +16,7 @@ pub struct SharedHost {
     pub prerest_remaining_ms: Option<u64>,
     pub shutdown_label: Option<String>,
     pub shutdown_remaining_ms: Option<u64>,
+    pub shutdown_runtime: crate::shutdown::ShutdownRuntime,
 }
 
 pub struct EventHub {

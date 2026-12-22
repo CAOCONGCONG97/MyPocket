@@ -7,6 +7,7 @@ mod ops;
 mod oscrypt;
 mod overlay;
 mod scan;
+mod shutdown;
 mod toast;
 mod totp;
 
@@ -14,7 +15,6 @@ use crate::data::HostData;
 use crate::engine::RestEngine;
 use crate::http::{start_http, SharedHost};
 use crate::ipc::{tick_runtime, HostCommand};
-use crate::overlay::NativeOverlay;
 use std::collections::HashMap;
 use std::env;
 use std::fs;
@@ -58,6 +58,7 @@ fn main() {
         prerest_remaining_ms: None,
         shutdown_label: None,
         shutdown_remaining_ms: None,
+        shutdown_runtime: crate::shutdown::ShutdownRuntime::from_settings(&HostData::open(data_dir.clone()).settings()),
     }));
     let events = Arc::new(crate::http::EventHub::new());
 
@@ -67,7 +68,6 @@ fn main() {
     println!("mypocket-host listening on 127.0.0.1:{port}");
     println!("data dir {}", data_dir.display());
 
-    let overlay = NativeOverlay::start(repo_root.join("resources").join("rest-scenes"), command_tx.clone());
     if std::env::var("MYPOCKET_START_REST").ok().as_deref() == Some("1") {
         let _ = command_tx.send(HostCommand::StartRest);
     }
@@ -91,28 +91,15 @@ fn main() {
             thread::sleep(Duration::from_secs(1));
             if let Ok(mut host) = shared.lock() {
                 crate::ipc::poll_clipboard(&mut host.data);
-                let crate::http::SharedHost { data, engine, prerest_remaining_ms, shutdown_label, shutdown_remaining_ms } = &mut *host;
+                let crate::http::SharedHost { data, engine, prerest_remaining_ms, shutdown_runtime, .. } = &mut *host;
                 tick_runtime(data, engine, &command_tx);
+                crate::ipc::tick_shutdown(data, shutdown_runtime, &command_tx, &events);
                 let snapshot = engine.snapshot();
                 *prerest_remaining_ms = if snapshot.pre_rest_warning { Some(snapshot.work_remaining_ms) } else { None };
                 if let Some(remaining) = *prerest_remaining_ms {
                     events.broadcast("prerest:state", serde_json::json!({ "remainingMs": remaining }));
                 }
-                if data.settings().get("dailyShutdownEnabled").and_then(|value| value.as_bool()) == Some(true) {
-                    let label = data.settings().get("shutdownTime").and_then(|value| value.as_str()).unwrap_or("23:30").to_string();
-                    *shutdown_label = Some(label.clone());
-                    *shutdown_remaining_ms = Some(snapshot.work_remaining_ms);
-                    events.broadcast("shutdown:state", serde_json::json!({
-                        "shutdownAtLabel": label,
-                        "remainingMs": snapshot.work_remaining_ms,
-                        "deferred": false
-                    }));
-                }
-                events.broadcast("overlay:state", serde_json::json!({
-                    "phase": snapshot.phase,
-                    "restRemainingMs": snapshot.rest_remaining_ms,
-                    "workRemainingMs": snapshot.work_remaining_ms
-                }));
+                events.broadcast("overlay:state", serde_json::to_value(&snapshot).unwrap_or(serde_json::json!({})));
             }
         }
     });
@@ -156,6 +143,7 @@ fn main() {
     let mut home_id: Option<WindowId> = None;
     let mut prerest_id: Option<WindowId> = None;
     let mut shutdown_id: Option<WindowId> = None;
+    let mut overlay_ids: Vec<WindowId> = Vec::new();
 
     let _ = proxy.send_event(HostCommand::OpenHome);
 
@@ -227,17 +215,39 @@ fn main() {
                 if let Ok(mut host) = shared.lock() {
                     let snapshot = host.engine.snapshot();
                     if snapshot.phase == crate::engine::EnginePhase::Working {
-                        overlay.show(host.engine.start_rest_now());
+                        let _ = host.engine.start_rest_now();
                     } else {
-                        overlay.show(host.engine.tick());
+                        let _ = host.engine.tick();
                     }
                 }
-                for live in windows.values() {
-                    live.window.set_visible(false);
+                for (id, live) in windows.iter() {
+                    if !overlay_ids.contains(id) && Some(*id) != shutdown_id {
+                        live.window.set_visible(false);
+                    }
+                }
+                if overlay_ids.is_empty() {
+                    if web_context.is_none() {
+                        web_context = Some(WebContext::new(Some(local_app_data().join("mypocket-native-webview"))));
+                    }
+                    if let Some(context) = web_context.as_mut() {
+                        for live in create_rest_overlay_windows(target, context, port) {
+                            overlay_ids.push(live.window.id());
+                            windows.insert(live.window.id(), live);
+                        }
+                    }
+                } else {
+                    for id in &overlay_ids {
+                        if let Some(live) = windows.get(id) {
+                            live.window.set_visible(true);
+                            live.window.set_always_on_top(true);
+                        }
+                    }
                 }
             }
             Event::UserEvent(HostCommand::HideRest) => {
-                overlay.hide();
+                for id in overlay_ids.drain(..) {
+                    windows.remove(&id);
+                }
                 for live in windows.values() {
                     live.window.set_visible(true);
                 }
@@ -281,28 +291,10 @@ fn main() {
                 resize_toast(&windows, shutdown_id, 380, if layout == "form" { 320 } else { 198 }, 0);
             }
             Event::UserEvent(HostCommand::TryEmergencySkip { password }) => {
-                if let Ok(mut host) = shared.lock() {
-                    if host.data.verify_emergency_password(&password) {
-                        host.engine.emergency_skip();
-                        overlay.hide();
-                        for live in windows.values() {
-                            live.window.set_visible(true);
-                        }
-                    } else {
-                        overlay.emergency_failed();
-                    }
-                }
+                let _ = password;
             }
-            Event::UserEvent(HostCommand::EmergencyFailed) => overlay.emergency_failed(),
-            Event::UserEvent(HostCommand::ContinueWork) => {
-                if let Ok(mut host) = shared.lock() {
-                    host.engine.continue_work();
-                }
-                overlay.hide();
-                for live in windows.values() {
-                    live.window.set_visible(true);
-                }
-            }
+            Event::UserEvent(HostCommand::EmergencyFailed) => {}
+            Event::UserEvent(HostCommand::ContinueWork) => {}
             Event::UserEvent(HostCommand::Quit) => {
                 windows.clear();
                 web_context = None;
@@ -333,6 +325,65 @@ fn main() {
             _ => {}
         }
     });
+}
+
+fn create_rest_overlay_windows(
+    target: &tao::event_loop::EventLoopWindowTarget<HostCommand>,
+    context: &mut WebContext,
+    port: u16,
+) -> Vec<LiveWindow> {
+    let mut monitors = Vec::new();
+    unsafe {
+        let _ = windows::Win32::Graphics::Gdi::EnumDisplayMonitors(
+            None,
+            None,
+            Some(enum_monitor),
+            windows::Win32::Foundation::LPARAM(&mut monitors as *mut _ as isize),
+        );
+    }
+    if monitors.is_empty() {
+        monitors.push((0, 0, 1920, 1080));
+    }
+    let mut created = Vec::new();
+    for (x, y, width, height) in monitors {
+        if let Ok(window) = WindowBuilder::new()
+            .with_title("强制休息")
+            .with_inner_size(LogicalSize::new(width as f64, height as f64))
+            .with_position(PhysicalPosition::new(x, y))
+            .with_decorations(false)
+            .with_always_on_top(true)
+            .with_resizable(false)
+            .with_skip_taskbar(true)
+            .build(target)
+        {
+            if let Ok(webview) = WebViewBuilder::new_with_web_context(context)
+                .with_url(format!("http://127.0.0.1:{port}/overlay/index.html"))
+                .build(&window)
+            {
+                created.push(LiveWindow {
+                    window,
+                    webview,
+                    kind: "overlay".to_string(),
+                });
+            }
+        }
+    }
+    created
+}
+
+unsafe extern "system" fn enum_monitor(
+    _monitor: windows::Win32::Graphics::Gdi::HMONITOR,
+    _hdc: windows::Win32::Graphics::Gdi::HDC,
+    rect: *mut windows::Win32::Foundation::RECT,
+    data: windows::Win32::Foundation::LPARAM,
+) -> windows::core::BOOL {
+    if rect.is_null() {
+        return true.into();
+    }
+    let monitors = unsafe { &mut *(data.0 as *mut Vec<(i32, i32, i32, i32)>) };
+    let area = unsafe { *rect };
+    monitors.push((area.left, area.top, area.right - area.left, area.bottom - area.top));
+    true.into()
 }
 
 fn show_or_create_toast(
