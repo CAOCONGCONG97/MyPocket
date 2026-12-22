@@ -24,13 +24,21 @@ const HOME_TOOL_IDS: [&str; 12] = [
 
 pub struct HostData {
     pub data_dir: PathBuf,
-    os_key: Option<[u8; 32]>,
+    pub(crate) os_key: Option<[u8; 32]>,
     pub vault_unlocked: bool,
-    vault_entries: Vec<Value>,
-    vault_groups: Vec<Value>,
+    pub(crate) vault_entries: Vec<Value>,
+    pub(crate) vault_groups: Vec<Value>,
     vault_load_error: Option<String>,
-    authenticator_accounts: Vec<Value>,
+    pub(crate) vault_sealed: Option<Value>,
+    pub(crate) session_password: Option<String>,
+    pub(crate) authenticator_accounts: Vec<Value>,
     authenticator_load_error: Option<String>,
+    pub(crate) notes: Vec<Value>,
+    pub(crate) clipboard_items: Vec<Value>,
+    pub(crate) last_clipboard_text: String,
+    pub(crate) devbox_drafts: Value,
+    pub(crate) devbox_undo: Option<Value>,
+    pub(crate) cloud_config: Value,
 }
 
 impl HostData {
@@ -42,8 +50,16 @@ impl HostData {
             vault_entries: Vec::new(),
             vault_groups: Vec::new(),
             vault_load_error: None,
+            vault_sealed: None,
+            session_password: None,
             authenticator_accounts: Vec::new(),
             authenticator_load_error: None,
+            notes: Vec::new(),
+            clipboard_items: Vec::new(),
+            last_clipboard_text: String::new(),
+            devbox_drafts: default_devbox_drafts(),
+            devbox_undo: None,
+            cloud_config: json!({ "serverUrl": "", "accessToken": "", "backupPassword": "" }),
         };
         match load_os_crypt_key(&host.data_dir) {
             Ok(key) => host.os_key = Some(key),
@@ -55,6 +71,10 @@ impl HostData {
         host.reload_authenticator();
         host.reload_vault_outer();
         host.try_auto_unlock_vault();
+        host.reload_notes();
+        host.reload_clipboard();
+        host.reload_cloud();
+        host.load_devbox_prefs();
         host
     }
 
@@ -304,41 +324,37 @@ impl HostData {
     }
 
     pub fn notes_list(&self) -> Value {
-        match read_json(&self.data_dir.join("notes").join("notes.json")) {
-            Ok(parsed) => {
-                let notes = parsed
-                    .get("notes")
-                    .and_then(|value| value.as_array())
-                    .cloned()
-                    .unwrap_or_default()
-                    .into_iter()
-                    .map(|mut note| {
-                        if let Some(object) = note.as_object_mut() {
-                            object.remove("doc");
-                        }
-                        note
-                    })
-                    .collect::<Vec<_>>();
-                json!({ "notes": notes, "loadError": null })
-            }
-            Err(_) => json!({ "notes": [], "loadError": null }),
-        }
+        self.notes_list_filtered("all")
+    }
+
+    pub fn notes_list_filtered(&self, filter: &str) -> Value {
+        let notes = self
+            .notes
+            .iter()
+            .filter(|note| {
+                if filter == "todo" || filter == "done" {
+                    note.get("status").and_then(|value| value.as_str()) == Some(filter)
+                } else {
+                    true
+                }
+            })
+            .cloned()
+            .map(|mut note| {
+                if let Some(object) = note.as_object_mut() {
+                    object.remove("doc");
+                }
+                note
+            })
+            .collect::<Vec<_>>();
+        json!({ "notes": notes, "loadError": null })
     }
 
     pub fn note_get(&self, id: &str) -> Value {
-        match read_json(&self.data_dir.join("notes").join("notes.json")) {
-            Ok(parsed) => parsed
-                .get("notes")
-                .and_then(|value| value.as_array())
-                .and_then(|notes| {
-                    notes
-                        .iter()
-                        .find(|note| note.get("id").and_then(|value| value.as_str()) == Some(id))
-                        .cloned()
-                })
-                .unwrap_or(Value::Null),
-            Err(_) => Value::Null,
-        }
+        self.notes
+            .iter()
+            .find(|note| note.get("id").and_then(|value| value.as_str()) == Some(id))
+            .cloned()
+            .unwrap_or(Value::Null)
     }
 
     pub fn clipboard_list(&self) -> Value {
@@ -465,6 +481,7 @@ impl HostData {
         self.vault_unlocked = false;
         self.vault_entries.clear();
         self.vault_groups.clear();
+        self.session_password = None;
         self.vault_status()
     }
 
@@ -532,7 +549,7 @@ impl HostData {
         ))
     }
 
-    fn reload_authenticator(&mut self) {
+    pub(crate) fn reload_authenticator(&mut self) {
         self.authenticator_accounts.clear();
         let Some(key) = self.os_key else {
             return;
@@ -565,6 +582,30 @@ impl HostData {
 
     fn reload_vault_outer(&mut self) {
         self.vault_load_error = None;
+        let Some(key) = self.os_key else {
+            return;
+        };
+        let Ok(parsed) = read_json(&self.data_dir.join("vault").join("vault.enc.json")) else {
+            return;
+        };
+        let payload = parsed.get("payload").and_then(|value| value.as_str()).unwrap_or("");
+        if payload.is_empty() {
+            return;
+        }
+        let outer = if parsed.get("dpapi").and_then(|value| value.as_bool()).unwrap_or(false) {
+            match decrypt_safe_storage_b64(&key, payload) {
+                Ok(text) => text,
+                Err(error) => {
+                    self.vault_load_error = Some(error);
+                    return;
+                }
+            }
+        } else {
+            payload.to_string()
+        };
+        if let Ok(cipher) = serde_json::from_str::<Value>(&outer) {
+            self.vault_sealed = Some(cipher);
+        }
     }
 
     fn try_auto_unlock_vault(&mut self) {
@@ -611,9 +652,68 @@ impl HostData {
             .and_then(|value| value.as_array())
             .cloned()
             .unwrap_or_default();
+        self.vault_sealed = Some(cipher);
+        self.session_password = Some(password.to_string());
         self.vault_unlocked = true;
         self.vault_load_error = None;
         Ok(())
+    }
+
+    pub(crate) fn reload_notes(&mut self) {
+        self.notes = read_json(&self.data_dir.join("notes").join("notes.json"))
+            .ok()
+            .and_then(|parsed| parsed.get("notes").and_then(|value| value.as_array()).cloned())
+            .unwrap_or_default();
+    }
+
+    pub(crate) fn persist_notes(&self) -> Result<(), String> {
+        write_json(
+            &self.data_dir.join("notes").join("notes.json"),
+            &json!({ "version": 1, "notes": self.notes }),
+        )
+    }
+
+    pub(crate) fn reload_clipboard(&mut self) {
+        self.clipboard_items = read_json(&self.data_dir.join("clipboard").join("history.json"))
+            .ok()
+            .and_then(|parsed| parsed.get("items").and_then(|value| value.as_array()).cloned())
+            .unwrap_or_default();
+    }
+
+    pub(crate) fn persist_clipboard(&self) -> Result<(), String> {
+        write_json(
+            &self.data_dir.join("clipboard").join("history.json"),
+            &json!({ "version": 2, "items": self.clipboard_items }),
+        )
+    }
+
+    pub(crate) fn reload_cloud(&mut self) {
+        let Some(key) = self.os_key else {
+            return;
+        };
+        let path = self.data_dir.join("cloud").join("config.enc.json");
+        let Ok(parsed) = read_json(&path) else {
+            return;
+        };
+        let payload = parsed.get("payload").and_then(|value| value.as_str()).unwrap_or("");
+        let json_text = if parsed.get("dpapi").and_then(|value| value.as_bool()).unwrap_or(false) {
+            decrypt_safe_storage_b64(&key, payload).unwrap_or_default()
+        } else {
+            payload.to_string()
+        };
+        if let Ok(config) = serde_json::from_str::<Value>(&json_text) {
+            self.cloud_config = config;
+        }
+    }
+
+    pub(crate) fn load_devbox_prefs(&mut self) {
+        let prefs = self.wrapped_data("devbox/prefs.json");
+        if prefs.get("timeZone").is_some() {
+            self.devbox_drafts
+                .as_object_mut()
+                .map(|object| object.insert("prefsLoaded".to_string(), json!(true)));
+        }
+        let _ = prefs;
     }
 
     fn vault_disk_count(&self) -> usize {
@@ -635,6 +735,27 @@ pub fn write_json(path: &Path, value: &Value) -> Result<(), String> {
     }
     fs::write(path, serde_json::to_vec_pretty(value).map_err(|error| error.to_string())?)
         .map_err(|error| error.to_string())
+}
+
+pub(crate) fn default_devbox_drafts() -> Value {
+    json!({
+        "tab": "json",
+        "jsonTool": "parse",
+        "jsonInput": "",
+        "jsonOriginal": "",
+        "jwtInput": "",
+        "diffLeft": "",
+        "diffRight": "",
+        "diffMode": "text",
+        "diffIgnore": "",
+        "ignoreWhitespace": false,
+        "onlyChanges": false,
+        "stackInput": "",
+        "timeInput": "",
+        "timeUnit": "auto",
+        "codecInput": "",
+        "codecKind": "url"
+    })
 }
 
 fn default_settings() -> Value {
@@ -683,7 +804,7 @@ fn verify_password(plain: &str, stored: &str) -> bool {
     output == expected
 }
 
-fn open_vault_cipher(cipher: &Value, password: &str) -> Result<String, String> {
+pub(crate) fn open_vault_cipher(cipher: &Value, password: &str) -> Result<String, String> {
     let salt = hex_to_bytes(cipher.get("salt").and_then(|value| value.as_str()).unwrap_or(""))?;
     let iv = hex_to_bytes(cipher.get("iv").and_then(|value| value.as_str()).unwrap_or(""))?;
     let tag = hex_to_bytes(cipher.get("tag").and_then(|value| value.as_str()).unwrap_or(""))?;
@@ -706,7 +827,7 @@ fn open_vault_cipher(cipher: &Value, password: &str) -> Result<String, String> {
     String::from_utf8(plain).map_err(|_| "密码库明文不是 UTF-8".to_string())
 }
 
-fn hex_to_bytes(hex: &str) -> Result<Vec<u8>, String> {
+pub(crate) fn hex_to_bytes(hex: &str) -> Result<Vec<u8>, String> {
     if hex.len() % 2 != 0 {
         return Err("十六进制长度无效".to_string());
     }

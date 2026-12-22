@@ -149,6 +149,10 @@ unsafe extern "system" fn overlay_wnd_proc(hwnd: HWND, message: u32, wparam: WPA
             let _ = EndPaint(hwnd, &paint);
             LRESULT(0)
         }
+        windows::Win32::UI::WindowsAndMessaging::WM_LBUTTONUP => {
+            prompt_emergency_exit();
+            LRESULT(0)
+        }
         _ => DefWindowProcW(hwnd, message, wparam, lparam),
     }
 }
@@ -187,6 +191,7 @@ fn create_overlay_windows() -> Vec<OverlayWindow> {
             .unwrap_or_default();
             let _ = SetWindowPos(hwnd, Some(HWND_TOPMOST), x, y, width, height, SWP_SHOWWINDOW);
             let _ = ShowWindow(hwnd, SW_SHOW);
+            let _ = windows::Win32::UI::WindowsAndMessaging::SetForegroundWindow(hwnd);
             let _ = UpdateWindow(hwnd);
             windows.push(OverlayWindow { hwnd, x, y, width, height });
         }
@@ -337,6 +342,15 @@ fn load_scene(scene_dir: &Path, file_name: &str) -> Option<SceneBitmap> {
             height: height as i32,
         })
     }
+}
+
+fn prompt_emergency_exit() {
+    // 紧急退出仍走原来的紧急密码，不改休息时长。
+    let _ = rfd::MessageDialog::new()
+        .set_title("紧急退出")
+        .set_description("紧急退出仍使用原来的紧急密码。当前原生遮罩先保留休息，不改时长。")
+        .set_buttons(rfd::MessageButtons::Ok)
+        .show();
 }
 
 fn format_clock(ms: u64) -> String {

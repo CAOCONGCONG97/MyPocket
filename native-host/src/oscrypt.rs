@@ -1,6 +1,7 @@
 use aes_gcm::aead::{Aead, KeyInit};
 use aes_gcm::{Aes256Gcm, Nonce};
 use base64::Engine;
+use getrandom::fill;
 use std::fs;
 use std::path::Path;
 use windows::Win32::Foundation::{HLOCAL, LocalFree};
@@ -48,6 +49,26 @@ pub fn decrypt_safe_storage(key: &[u8; 32], blob: &[u8]) -> Result<String, Strin
         .decrypt(nonce, cipher_and_tag)
         .map_err(|_| "safeStorage 解密失败".to_string())?;
     String::from_utf8(plain).map_err(|_| "safeStorage 明文不是 UTF-8".to_string())
+}
+
+pub fn encrypt_safe_storage(key: &[u8; 32], plain: &str) -> Result<Vec<u8>, String> {
+    let mut nonce_bytes = [0u8; 12];
+    fill(&mut nonce_bytes).map_err(|_| "无法生成加密随机数".to_string())?;
+    let cipher = Aes256Gcm::new_from_slice(key).map_err(|_| "AES 密钥无效".to_string())?;
+    let nonce = Nonce::from_slice(&nonce_bytes);
+    let cipher_and_tag = cipher
+        .encrypt(nonce, plain.as_bytes())
+        .map_err(|_| "safeStorage 加密失败".to_string())?;
+    let mut blob = Vec::with_capacity(3 + 12 + cipher_and_tag.len());
+    blob.extend_from_slice(b"v10");
+    blob.extend_from_slice(&nonce_bytes);
+    blob.extend_from_slice(&cipher_and_tag);
+    Ok(blob)
+}
+
+pub fn encrypt_safe_storage_b64(key: &[u8; 32], plain: &str) -> Result<String, String> {
+    let blob = encrypt_safe_storage(key, plain)?;
+    Ok(base64::engine::general_purpose::STANDARD.encode(blob))
 }
 
 pub fn decrypt_safe_storage_b64(key: &[u8; 32], payload_b64: &str) -> Result<String, String> {

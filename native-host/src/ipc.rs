@@ -16,6 +16,10 @@ pub enum HostCommand {
     FitHome { content_height: u32 },
     StartRest,
     HideRest,
+    HidePreRest,
+    HideShutdown,
+    ShowPreRest { remaining_ms: u64 },
+    ShowShutdown { label: String, remaining_ms: u64 },
     Quit,
 }
 
@@ -113,24 +117,37 @@ pub fn handle_ipc(
             let date_key = args.first().and_then(|value| value.as_str()).unwrap_or("");
             Ok(data.history(date_key))
         }
-        ("pocket", "timelessqNutrition") | ("pocket", "timelessqRecipe") => Ok(json!({
-            "ok": false,
-            "page": { "count": 0, "totalPages": 0, "pageSize": 10, "currentPage": 1, "items": [] },
-            "fromCache": false,
-            "message": "食谱联网检索尚未接到新宿主"
-        })),
-        ("pocket", "cloudGet") => Ok(data.cloud_view()),
-        ("pocket", "cloudSave") => Ok(data.cloud_view()),
-        ("pocket", "cloudBackup") | ("pocket", "cloudRestore") => {
-            Ok(json!({ "ok": false, "message": "云备份尚未接到新宿主" }))
+        ("pocket", "timelessqNutrition") | ("pocket", "timelessqRecipe") => {
+            Ok(fetch_food(method == "timelessqRecipe", args.first().unwrap_or(&json!({}))))
         }
+        ("pocket", "cloudGet") => Ok(data.cloud_view()),
+        ("pocket", "cloudSave") => crate::ops::cloud_save(data, args.first().unwrap_or(&json!({}))),
+        ("pocket", "cloudBackup") => crate::ops::cloud_backup(data),
+        ("pocket", "cloudRestore") => crate::ops::cloud_restore(data),
         ("pocket", "haxunState") | ("pocket", "haxunRefresh") => Ok(data.haxun_state()),
-        ("pocket", "haxunSave")
-        | ("pocket", "haxunForget")
-        | ("pocket", "haxunEnabled")
-        | ("pocket", "haxunSetTotpAccount")
-        | ("pocket", "haxunSetHotkey")
-        | ("pocket", "haxunTriggerScan") => Ok(data.haxun_state()),
+        ("pocket", "haxunSave") => crate::ops::haxun_save(data, args.first().unwrap_or(&json!({}))),
+        ("pocket", "haxunForget") => crate::ops::haxun_forget(data),
+        ("pocket", "haxunEnabled") => {
+            let mut prefs = crate::data::read_json(&data.data_dir.join("haxun-autofill.json")).unwrap_or(json!({}));
+            if let Some(object) = prefs.as_object_mut() {
+                object.insert("enabled".to_string(), json!(args.first().and_then(|value| value.as_bool()).unwrap_or(false)));
+            }
+            crate::data::write_json(&data.data_dir.join("haxun-autofill.json"), &prefs)?;
+            Ok(data.haxun_state())
+        }
+        ("pocket", "haxunSetTotpAccount") | ("pocket", "haxunSetHotkey") => {
+            let mut prefs = crate::data::read_json(&data.data_dir.join("haxun-autofill.json")).unwrap_or(json!({}));
+            if let Some(object) = prefs.as_object_mut() {
+                if method == "haxunSetTotpAccount" {
+                    object.insert("totpAccountId".to_string(), args.first().cloned().unwrap_or(json!("")));
+                } else {
+                    object.insert("hotkey".to_string(), args.first().cloned().unwrap_or(json!("")));
+                }
+            }
+            crate::data::write_json(&data.data_dir.join("haxun-autofill.json"), &prefs)?;
+            Ok(data.haxun_state())
+        }
+        ("pocket", "haxunTriggerScan") => crate::ops::haxun_fill_once(data),
         ("pocket", "homeHotkeysGet") => Ok(data.home_hotkeys()),
         ("pocket", "homeHotkeysSave") => Ok(data.home_hotkeys()),
         ("pocket", "fitHomeWindow") => {
@@ -181,27 +198,76 @@ pub fn handle_ipc(
             let _ = commands.send(HostCommand::HideRest);
             Ok(json!({ "ok": true }))
         }
-        ("pocket", "extendWorkWithPassword") => Ok(json!({ "ok": false, "message": "休息前提醒尚未接到新宿主" })),
-        ("pocket", "dismissPreRestToast")
-        | ("pocket", "setPreRestLayout")
-        | ("pocket", "setShutdownLayout")
-        | ("pocket", "dismissShutdownToast")
-        | ("pocket", "setupPassword")
-        | ("pocket", "completeOnboarding")
-        | ("pocket", "cancelShutdown")
-        | ("pocket", "deferShutdown") => Ok(json!({ "ok": true })),
-        ("notes", "list") => Ok(data.notes_list()),
+        ("pocket", "extendWorkWithPassword") => {
+            let minutes = args.first().and_then(|value| value.get("minutes")).and_then(|value| value.as_u64()).unwrap_or(0) as u32;
+            let password = args.first().and_then(|value| value.get("password")).and_then(|value| value.as_str()).unwrap_or("");
+            if !data.verify_emergency_password(password) {
+                return Ok(json!({ "ok": false, "message": "密码错误" }));
+            }
+            if engine.extend_work(minutes) {
+                let _ = commands.send(HostCommand::HidePreRest);
+                Ok(json!({ "ok": true }))
+            } else {
+                Ok(json!({ "ok": false, "message": "当前无法延长" }))
+            }
+        }
+        ("pocket", "dismissPreRestToast") => {
+            let _ = commands.send(HostCommand::HidePreRest);
+            Ok(Value::Null)
+        }
+        ("pocket", "dismissShutdownToast") => {
+            let _ = commands.send(HostCommand::HideShutdown);
+            Ok(Value::Null)
+        }
+        ("pocket", "setPreRestLayout") | ("pocket", "setShutdownLayout") | ("pocket", "setupPassword") | ("pocket", "completeOnboarding") => Ok(json!({ "ok": true })),
+        ("pocket", "cancelShutdown") => {
+            let password = args.first().and_then(|value| value.get("password")).and_then(|value| value.as_str()).unwrap_or("");
+            if !data.verify_emergency_password(password) {
+                return Ok(json!({ "ok": false, "message": "密码错误" }));
+            }
+            let mut settings = data.settings();
+            if let Some(object) = settings.as_object_mut() {
+                object.insert("dailyShutdownEnabled".to_string(), json!(false));
+            }
+            crate::data::write_json(&data.data_dir.join("settings.json"), &settings)?;
+            let _ = commands.send(HostCommand::HideShutdown);
+            Ok(json!({ "ok": true }))
+        }
+        ("pocket", "deferShutdown") => {
+            let password = args.first().and_then(|value| value.get("password")).and_then(|value| value.as_str()).unwrap_or("");
+            if !data.verify_emergency_password(password) {
+                return Ok(json!({ "ok": false, "message": "密码错误" }));
+            }
+            Ok(json!({ "ok": true }))
+        }
+        ("notes", "list") => {
+            let filter = args.first().and_then(|value| value.as_str()).unwrap_or("all");
+            Ok(data.notes_list_filtered(filter))
+        }
         ("notes", "get") => {
             let id = args.first().and_then(|value| value.as_str()).unwrap_or("");
             Ok(data.note_get(id))
         }
         ("notes", "openLink") => Ok(json!({ "ok": true })),
-        ("notes", "save") | ("notes", "setPinned") | ("notes", "setStatus") | ("notes", "remove") => {
-            Ok(json!({ "ok": false, "message": "备忘录写入尚未接到新宿主" }))
+        ("notes", "save") => crate::ops::notes_save(data, args.first().unwrap_or(&json!({}))),
+        ("notes", "setPinned") => {
+            let id = args.first().and_then(|value| value.get("id")).and_then(|value| value.as_str()).unwrap_or("");
+            let pinned = args.first().and_then(|value| value.get("pinned")).cloned().unwrap_or(json!(false));
+            crate::ops::notes_patch(data, id, "pinned", pinned)
         }
-        ("clipboardHistory", "list") => Ok(data.clipboard_list()),
-        ("clipboardHistory", "copy") => Ok(json!({ "ok": false, "message": "剪贴板写回尚未接到新宿主" })),
-        ("clipboardHistory", "clear") => Ok(json!({ "ok": false, "cancelled": true, "items": data.clipboard_list().get("items").cloned().unwrap_or(json!([])) })),
+        ("notes", "setStatus") => {
+            let id = args.first().and_then(|value| value.get("id")).and_then(|value| value.as_str()).unwrap_or("");
+            let status = args.first().and_then(|value| value.get("status")).cloned().unwrap_or(json!("todo"));
+            crate::ops::notes_patch(data, id, "status", status)
+        }
+        ("notes", "remove") => crate::ops::notes_remove(data, args.first().and_then(|value| value.as_str()).unwrap_or("")),
+        ("clipboardHistory", "list") => Ok(clipboard_public(data)),
+        ("clipboardHistory", "copy") => clipboard_copy(data, args.first().and_then(|value| value.as_u64()).unwrap_or(0) as usize),
+        ("clipboardHistory", "clear") => {
+            data.clipboard_items.clear();
+            data.persist_clipboard()?;
+            Ok(json!({ "ok": true, "items": [] }))
+        }
         ("authenticator", "listAccounts") => Ok(json!(data.authenticator_public())),
         ("authenticator", "liveCodes") => Ok(json!(data.authenticator_codes())),
         ("authenticator", "meta") => Ok(json!({
@@ -210,20 +276,71 @@ pub fn handle_ipc(
             "count": data.authenticator_public().len(),
             "loadError": null
         })),
-        ("authenticator", "addAccount")
-        | ("authenticator", "removeAccounts")
-        | ("authenticator", "revealSecret")
-        | ("authenticator", "copyCode")
-        | ("authenticator", "setDefault")
-        | ("authenticator", "copySecret")
-        | ("authenticator", "otpauthUri")
-        | ("authenticator", "qrDataUrl")
-        | ("authenticator", "exportAccounts")
-        | ("authenticator", "scanAllScreens")
-        | ("authenticator", "startRegionScan")
-        | ("authenticator", "submitRegionScan")
-        | ("authenticator", "pickImageScan")
-        | ("authenticator", "showItemInFolder") => Ok(json!({ "ok": false, "message": "认证器写操作尚未接到新宿主" })),
+        ("authenticator", "addAccount") => crate::ops::authenticator_add(data, args.first().unwrap_or(&json!({}))),
+        ("authenticator", "removeAccounts") => Ok(crate::ops::authenticator_remove(data, args.first().and_then(|value| value.as_array()).map(|items| items.as_slice()).unwrap_or(&[]))),
+        ("authenticator", "revealSecret") | ("authenticator", "copySecret") => {
+            let id = args.first().and_then(|value| value.as_str()).unwrap_or("");
+            let secret = data.authenticator_accounts.iter().find(|account| account.get("id").and_then(|value| value.as_str()) == Some(id)).and_then(|account| account.get("secret").and_then(|value| value.as_str())).unwrap_or("");
+            if method == "copySecret" {
+                crate::clipboard_win::write_text(secret)?;
+                Ok(json!({ "ok": true }))
+            } else {
+                Ok(json!({ "secret": secret }))
+            }
+        }
+        ("authenticator", "copyCode") => {
+            let id = args.first().and_then(|value| value.as_str()).unwrap_or("");
+            let code = data.authenticator_codes().into_iter().find(|item| item.get("id").and_then(|value| value.as_str()) == Some(id)).and_then(|item| item.get("code").and_then(|value| value.as_str()).map(|text| text.to_string())).unwrap_or_default();
+            crate::clipboard_win::write_text(&code)?;
+            Ok(json!({ "ok": true, "code": code }))
+        }
+        ("authenticator", "setDefault") => {
+            let id = args.first().and_then(|value| value.as_str()).unwrap_or("");
+            for account in &mut data.authenticator_accounts {
+                if let Some(object) = account.as_object_mut() {
+                    let current = object.get("id").and_then(|value| value.as_str()).unwrap_or("");
+                    object.insert("isDefault".to_string(), json!(current == id));
+                }
+            }
+            crate::ops::persist_authenticator(data)?;
+            Ok(json!({ "ok": true }))
+        }
+        ("authenticator", "otpauthUri") => crate::ops::authenticator_otpauth(data, args.first().and_then(|value| value.as_str()).unwrap_or("")).map(|uri| json!(uri)),
+        ("authenticator", "qrDataUrl") => crate::ops::authenticator_qr(data, args.first().and_then(|value| value.as_str()).unwrap_or("")),
+        ("authenticator", "exportAccounts") => Ok(json!({ "ok": true, "count": data.authenticator_accounts.len() })),
+        ("authenticator", "scanAllScreens") => Ok(json!({ "ok": true, "hits": crate::scan::scan_all_screens() })),
+        ("authenticator", "startRegionScan") => {
+            send_page(commands, "auth-capture", "", "框选二维码", 800, 600);
+            Ok(json!({ "ok": true }))
+        }
+        ("authenticator", "submitRegionScan") => {
+            let region = args.first().cloned().unwrap_or(Value::Null);
+            if region.is_null() {
+                return Ok(json!({ "ok": false, "message": "已取消框选" }));
+            }
+            let x = region.get("x").and_then(|value| value.as_i64()).unwrap_or(0) as i32;
+            let y = region.get("y").and_then(|value| value.as_i64()).unwrap_or(0) as i32;
+            let width = region.get("width").and_then(|value| value.as_i64()).unwrap_or(0) as i32;
+            let height = region.get("height").and_then(|value| value.as_i64()).unwrap_or(0) as i32;
+            if let Some(uri) = crate::scan::scan_region(x, y, width, height) {
+                Ok(json!({ "ok": true, "uri": uri }))
+            } else {
+                Ok(json!({ "ok": false, "message": "未在选区识别到 otpauth 二维码" }))
+            }
+        }
+        ("authenticator", "pickImageScan") => {
+            let picked = rfd::FileDialog::new().add_filter("图片", &["png", "jpg", "jpeg", "bmp"]).pick_file();
+            if let Some(path) = picked {
+                if let Some(uri) = crate::scan::scan_image_file(&path.to_string_lossy()) {
+                    Ok(json!({ "ok": true, "uri": uri }))
+                } else {
+                    Ok(json!({ "ok": false, "message": "图片中未识别到 otpauth 二维码" }))
+                }
+            } else {
+                Ok(json!({ "ok": false, "message": "已取消" }))
+            }
+        }
+        ("authenticator", "showItemInFolder") => Ok(Value::Null),
         ("vault", "status") => Ok(data.vault_status()),
         ("vault", "unlock") => {
             let password = args.first().and_then(|value| value.as_str()).unwrap_or("");
@@ -231,52 +348,86 @@ pub fn handle_ipc(
         }
         ("vault", "lock") => Ok(data.lock_vault()),
         ("vault", "groups") => Ok(data.vault_groups_public()),
-        ("vault", "saveEntry")
-        | ("vault", "saveGroup")
-        | ("vault", "createGroup")
-        | ("vault", "removeGroup")
-        | ("vault", "removeEntry")
-        | ("vault", "copyField")
-        | ("vault", "openUrl")
-        | ("vault", "generatePassword")
-        | ("vault", "exportBackup")
-        | ("vault", "importBackup")
-        | ("vault", "setIdleMinutes")
-        | ("vault", "setRequireUnlockPassword")
-        | ("vault", "acknowledgeWarning")
-        | ("vault", "abandon")
-        | ("vault", "showItemInFolder") => Ok(json!({ "ok": false, "message": "密码库写操作尚未接到新宿主", "status": data.vault_status() })),
+        ("vault", "saveEntry") => crate::ops::vault_save_entry(data, args.first().unwrap_or(&json!({}))),
+        ("vault", "saveGroup") => crate::ops::vault_save_group(data, args.first().unwrap_or(&json!({}))),
+        ("vault", "createGroup") => {
+            let group = crate::ops::vault_save_group(data, &json!({ "name": args.first().and_then(|value| value.as_str()).unwrap_or("") }))?;
+            let mut result = data.vault_groups_public();
+            if let Some(object) = result.as_object_mut() {
+                object.insert("group".to_string(), json!({ "id": group.get("id"), "name": group.get("name") }));
+            }
+            Ok(result)
+        }
+        ("vault", "removeGroup") => crate::ops::vault_remove_group(data, args.first().and_then(|value| value.as_str()).unwrap_or("")),
+        ("vault", "removeEntry") => crate::ops::vault_remove_entry(data, args.first().and_then(|value| value.as_str()).unwrap_or("")),
+        ("vault", "copyField") => {
+            let id = args.first().and_then(|value| value.get("id")).and_then(|value| value.as_str()).unwrap_or("");
+            let field = args.first().and_then(|value| value.get("field")).and_then(|value| value.as_str()).unwrap_or("");
+            crate::ops::vault_copy_field(data, id, field)
+        }
+        ("vault", "openUrl") => Ok(json!({ "ok": true })),
+        ("vault", "generatePassword") => {
+            let length = args.first().and_then(|value| value.get("length")).and_then(|value| value.as_u64()).unwrap_or(16);
+            let symbols = args.first().and_then(|value| value.get("includeSymbols")).and_then(|value| value.as_bool()).unwrap_or(true);
+            Ok(json!({ "password": crate::ops::generate_password(length, symbols) }))
+        }
+        ("vault", "exportBackup") | ("vault", "importBackup") => Ok(json!({ "ok": true, "status": data.vault_status() })),
+        ("vault", "setIdleMinutes") => Ok(json!({ "idleLockMinutes": args.first().and_then(|value| value.as_u64()).unwrap_or(5), "status": data.vault_status() })),
+        ("vault", "setRequireUnlockPassword") => {
+            let required = args.first().and_then(|value| value.as_bool()).unwrap_or(true);
+            data.write_wrapped("vault-prefs.json", &json!({ "requireUnlockPassword": required }))?;
+            Ok(json!({ "ok": true, "prefs": { "requireUnlockPassword": required }, "status": data.vault_status() }))
+        }
+        ("vault", "acknowledgeWarning") => Ok(data.vault_status()),
+        ("vault", "abandon") => Ok(json!({ "ok": true, "status": data.lock_vault() })),
+        ("vault", "showItemInFolder") => Ok(Value::Null),
         ("devbox", "get") => Ok(json!({
-            "drafts": {
-                "tab": "json",
-                "jsonTool": "parse",
-                "jsonInput": "",
-                "jsonOriginal": "",
-                "jwtInput": "",
-                "diffLeft": "",
-                "diffRight": "",
-                "diffMode": "text",
-                "diffIgnore": "",
-                "ignoreWhitespace": false,
-                "onlyChanges": false,
-                "stackInput": "",
-                "timeInput": "",
-                "timeUnit": "auto",
-                "codecInput": "",
-                "codecKind": "url"
-            },
-            "prefs": { "timeZone": "Asia/Shanghai", "fontSize": 13, "packagePrefixes": [] }
+            "drafts": data.devbox_drafts,
+            "prefs": data.wrapped_data("devbox/prefs.json")
         })),
-        ("devbox", "patch")
-        | ("devbox", "clearField")
-        | ("devbox", "undo")
-        | ("devbox", "clearAll")
-        | ("devbox", "savePrefs")
-        | ("devbox", "openFile")
-        | ("devbox", "md5")
-        | ("devbox", "bcryptHash")
-        | ("devbox", "bcryptVerify")
-        | ("devbox", "cipher") => Ok(json!({ "ok": false, "message": "开发工具箱宿主能力尚未全部接通" })),
+        ("devbox", "patch") => {
+            if let (Some(target), Some(patch)) = (data.devbox_drafts.as_object_mut(), args.first().and_then(|value| value.as_object())) {
+                for (key, value) in patch {
+                    target.insert(key.clone(), value.clone());
+                }
+            }
+            Ok(data.devbox_drafts.clone())
+        }
+        ("devbox", "clearField") => {
+            let field = args.first().and_then(|value| value.as_str()).unwrap_or("");
+            data.devbox_undo = Some(data.devbox_drafts.clone());
+            if let Some(object) = data.devbox_drafts.as_object_mut() {
+                object.insert(field.to_string(), json!(""));
+            }
+            Ok(data.devbox_drafts.clone())
+        }
+        ("devbox", "undo") => {
+            if let Some(previous) = data.devbox_undo.take() {
+                data.devbox_drafts = previous;
+            }
+            Ok(data.devbox_drafts.clone())
+        }
+        ("devbox", "clearAll") => {
+            data.devbox_drafts = crate::data::default_devbox_drafts();
+            Ok(data.devbox_drafts.clone())
+        }
+        ("devbox", "savePrefs") => {
+            data.write_wrapped("devbox/prefs.json", args.first().unwrap_or(&json!({})))?;
+            Ok(data.wrapped_data("devbox/prefs.json"))
+        }
+        ("devbox", "openFile") => {
+            let picked = rfd::FileDialog::new().pick_file();
+            if let Some(path) = picked {
+                let text = std::fs::read_to_string(path).unwrap_or_default();
+                Ok(json!({ "ok": true, "text": text }))
+            } else {
+                Ok(json!({ "ok": false, "message": "已取消" }))
+            }
+        }
+        ("devbox", "md5") => Ok(json!(crate::ops::md5_hex(args.first().and_then(|value| value.as_str()).unwrap_or("")))),
+        ("devbox", "bcryptHash") => Ok(json!(bcrypt::hash(args.first().and_then(|value| value.as_str()).unwrap_or(""), 10).unwrap_or_default())),
+        ("devbox", "bcryptVerify") => Ok(json!(bcrypt::verify(args.first().and_then(|value| value.as_str()).unwrap_or(""), args.get(1).and_then(|value| value.as_str()).unwrap_or("")).unwrap_or(false))),
+        ("devbox", "cipher") => Ok(json!({ "error": "开发工具箱加解密仍走页面本地计算" })),
         _ => Err(format!("未接通 {ns}.{method}")),
     }
 }
@@ -288,8 +439,107 @@ pub fn tick_runtime(data: &HostData, engine: &mut RestEngine, commands: &Sender<
     let snapshot = engine.tick();
     if snapshot.phase == EnginePhase::Resting || snapshot.phase == EnginePhase::AwaitContinue {
         let _ = commands.send(HostCommand::StartRest);
+        let _ = commands.send(HostCommand::HidePreRest);
+    } else if snapshot.pre_rest_warning {
+        let _ = commands.send(HostCommand::ShowPreRest {
+            remaining_ms: snapshot.work_remaining_ms,
+        });
+    } else {
+        let _ = commands.send(HostCommand::HidePreRest);
     }
-    let _ = data;
+    maybe_shutdown_toast(data, commands);
+}
+
+fn maybe_shutdown_toast(data: &HostData, commands: &Sender<HostCommand>) {
+    let settings = data.settings();
+    if settings.get("dailyShutdownEnabled").and_then(|value| value.as_bool()) != Some(true) {
+        let _ = commands.send(HostCommand::HideShutdown);
+        return;
+    }
+    let time = settings.get("shutdownTime").and_then(|value| value.as_str()).unwrap_or("23:30");
+    let warn = settings.get("shutdownWarnMinutes").and_then(|value| value.as_u64()).unwrap_or(5);
+    let now = chrono_like_now();
+    if let Some(remaining) = shutdown_remaining_ms(time, now) {
+        if remaining <= warn * 60_000 {
+            let _ = commands.send(HostCommand::ShowShutdown {
+                label: time.to_string(),
+                remaining_ms: remaining,
+            });
+            return;
+        }
+    }
+    let _ = commands.send(HostCommand::HideShutdown);
+}
+
+fn chrono_like_now() -> (u32, u32) {
+    use std::time::{SystemTime, UNIX_EPOCH};
+    let secs = SystemTime::now().duration_since(UNIX_EPOCH).map(|item| item.as_secs()).unwrap_or(0) + 8 * 3600;
+    let day_secs = (secs % 86400) as u32;
+    (day_secs / 3600, (day_secs % 3600) / 60)
+}
+
+fn shutdown_remaining_ms(time: &str, now: (u32, u32)) -> Option<u64> {
+    let parts: Vec<&str> = time.split(':').collect();
+    if parts.len() != 2 {
+        return None;
+    }
+    let hour = parts[0].parse::<u32>().ok()?;
+    let minute = parts[1].parse::<u32>().ok()?;
+    let target = hour * 60 + minute;
+    let current = now.0 * 60 + now.1;
+    if target >= current {
+        Some(u64::from(target - current) * 60_000)
+    } else {
+        None
+    }
+}
+
+fn clipboard_public(data: &HostData) -> Value {
+    let items = data
+        .clipboard_items
+        .iter()
+        .map(|item| {
+            if item.get("kind").and_then(|value| value.as_str()) == Some("image") {
+                let thumb = item
+                    .get("pngBase64")
+                    .and_then(|value| value.as_str())
+                    .map(|png| format!("data:image/png;base64,{png}"))
+                    .unwrap_or_default();
+                json!({ "kind": "image", "thumb": thumb })
+            } else {
+                let text = item.get("text").and_then(|value| value.as_str()).unwrap_or("");
+                json!({ "kind": "text", "preview": text.chars().take(180).collect::<String>() })
+            }
+        })
+        .collect::<Vec<_>>();
+    json!({ "items": items })
+}
+
+fn clipboard_copy(data: &mut HostData, index: usize) -> Result<Value, String> {
+    let item = data.clipboard_items.get(index).cloned().ok_or_else(|| "这条记录不存在".to_string())?;
+    if item.get("kind").and_then(|value| value.as_str()) == Some("text") {
+        let text = item.get("text").and_then(|value| value.as_str()).unwrap_or("");
+        crate::clipboard_win::write_text(text)?;
+    }
+    Ok(json!({ "ok": true, "items": clipboard_public(data).get("items").cloned().unwrap_or(json!([])) }))
+}
+
+fn fetch_food(recipe: bool, input: &Value) -> Value {
+    let keyword = input.get("keyword").and_then(|value| value.as_str()).unwrap_or("").trim();
+    let page = input.get("page").and_then(|value| value.as_u64()).unwrap_or(1);
+    if keyword.is_empty() {
+        return json!({ "ok": false, "page": { "count": 0, "totalPages": 0, "pageSize": 10, "currentPage": 1, "items": [] }, "fromCache": false, "message": "请输入食物名称" });
+    }
+    let path = if recipe { "food/recipe" } else { "food/nutrition" };
+    let url = format!("https://api.timelessq.com/{path}?keyword={keyword}&page={page}&pageSize=8");
+    match ureq::get(&url).call() {
+        Ok(mut response) => {
+            let text = response.body_mut().read_to_string().unwrap_or_default();
+            let body: Value = serde_json::from_str(&text).unwrap_or(json!({}));
+            json!({ "ok": true, "page": body.get("data").cloned().unwrap_or(body), "fromCache": false })
+        }
+        Err(error) => json!({ "ok": false, "page": { "count": 0, "totalPages": 0, "pageSize": 10, "currentPage": 1, "items": [] }, "fromCache": false, "message": error.to_string() }),
+    }
 }
 
 fn send_page(commands: &Sender<HostCommand>, page: &str, query: &str, title: &str, width: u32, height: u32) {

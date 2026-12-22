@@ -1,9 +1,13 @@
+mod clipboard_win;
 mod data;
 mod engine;
 mod http;
 mod ipc;
+mod ops;
 mod oscrypt;
 mod overlay;
+mod scan;
+mod toast;
 mod totp;
 
 use crate::data::HostData;
@@ -11,6 +15,7 @@ use crate::engine::RestEngine;
 use crate::http::{start_http, SharedHost};
 use crate::ipc::{tick_runtime, HostCommand};
 use crate::overlay::NativeOverlay;
+use crate::toast::NativeToasts;
 use std::collections::HashMap;
 use std::env;
 use std::fs;
@@ -59,6 +64,10 @@ fn main() {
     println!("data dir {}", data_dir.display());
 
     let overlay = NativeOverlay::start(repo_root.join("resources").join("rest-scenes"), command_tx.clone());
+    let toasts = NativeToasts::start(command_tx.clone());
+    if std::env::var("MYPOCKET_START_REST").ok().as_deref() == Some("1") {
+        let _ = command_tx.send(HostCommand::StartRest);
+    }
 
     let event_loop = EventLoopBuilder::<HostCommand>::with_user_event().build();
     let proxy = event_loop.create_proxy();
@@ -196,8 +205,20 @@ fn main() {
                         overlay.show(host.engine.tick());
                     }
                 }
+                for live in windows.values() {
+                    live.window.set_visible(false);
+                }
             }
-            Event::UserEvent(HostCommand::HideRest) => overlay.hide(),
+            Event::UserEvent(HostCommand::HideRest) => {
+                overlay.hide();
+                for live in windows.values() {
+                    live.window.set_visible(true);
+                }
+            }
+            Event::UserEvent(HostCommand::ShowPreRest { remaining_ms }) => toasts.show_prerest(remaining_ms),
+            Event::UserEvent(HostCommand::HidePreRest) => toasts.hide_prerest(),
+            Event::UserEvent(HostCommand::ShowShutdown { label, remaining_ms }) => toasts.show_shutdown(label, remaining_ms),
+            Event::UserEvent(HostCommand::HideShutdown) => toasts.hide_shutdown(),
             Event::UserEvent(HostCommand::Quit) => {
                 windows.clear();
                 web_context = None;
@@ -319,6 +340,10 @@ fn resolve_renderer_dir(repo_root: &Path) -> PathBuf {
     if let Ok(custom) = env::var("MYPOCKET_RENDERER_DIR") {
         return PathBuf::from(custom);
     }
+    let installed = repo_root.join("renderer");
+    if installed.exists() {
+        return installed;
+    }
     let built = repo_root.join("out").join("renderer");
     if built.exists() {
         built
@@ -328,6 +353,10 @@ fn resolve_renderer_dir(repo_root: &Path) -> PathBuf {
 }
 
 fn load_bridge_js(repo_root: &Path) -> String {
+    let installed = repo_root.join("native-bridge.js");
+    if installed.exists() {
+        return fs::read_to_string(installed).unwrap_or_else(|_| "window.pocket = window.pocket || {};".to_string());
+    }
     let path = repo_root.join("native-host").join("web").join("native-bridge.js");
     fs::read_to_string(path).unwrap_or_else(|_| "window.pocket = window.pocket || {};".to_string())
 }
@@ -335,6 +364,13 @@ fn load_bridge_js(repo_root: &Path) -> String {
 fn find_repo_root() -> PathBuf {
     if let Ok(custom) = env::var("MYPOCKET_REPO_ROOT") {
         return PathBuf::from(custom);
+    }
+    if let Ok(exe) = env::current_exe() {
+        if let Some(dir) = exe.parent() {
+            if dir.join("renderer").exists() || dir.join("resources").exists() {
+                return dir.to_path_buf();
+            }
+        }
     }
     let mut current = env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
     for _ in 0..6 {
