@@ -37,6 +37,7 @@ pub fn handle_ipc(
     args: &[Value],
 ) -> Result<Value, String> {
     match (ns, method) {
+        ("pocket", "overlayState") => Ok(serde_json::to_value(engine.snapshot()).unwrap_or(json!({}))),
         ("pocket", "getSettings") => Ok(data.public_settings()),
         ("pocket", "saveSettings") => data.save_settings_patch(args.first().unwrap_or(&json!({}))),
         ("pocket", "pocketSummary") => {

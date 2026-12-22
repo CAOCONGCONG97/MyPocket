@@ -16,14 +16,28 @@
     })
   }
 
+  function emit(channel, data) {
+    const list = listeners.get(channel) || []
+    list.forEach(function (handler) { handler(data) })
+  }
+
   function on(channel, handler) {
     const list = listeners.get(channel) || []
     list.push(handler)
     listeners.set(channel, list)
+    if (channel === 'overlay:state') {
+      invoke('pocket', 'overlayState', []).then(function (snapshot) { handler(snapshot) }).catch(function () {})
+    }
     return function () {
       listeners.set(channel, (listeners.get(channel) || []).filter(function (item) { return item !== handler }))
     }
   }
+
+  setInterval(function () {
+    if ((listeners.get('overlay:state') || []).length) {
+      invoke('pocket', 'overlayState', []).then(function (snapshot) { emit('overlay:state', snapshot) }).catch(function () {})
+    }
+  }, 500)
 
   try {
     const source = new EventSource('/events')
