@@ -20,6 +20,11 @@ pub enum HostCommand {
     HideShutdown,
     ShowPreRest { remaining_ms: u64 },
     ShowShutdown { label: String, remaining_ms: u64 },
+    SetPreRestLayout { layout: String },
+    SetShutdownLayout { layout: String },
+    TryEmergencySkip { password: String },
+    EmergencyFailed,
+    ContinueWork,
     Quit,
 }
 
@@ -123,7 +128,12 @@ pub fn handle_ipc(
         ("pocket", "cloudGet") => Ok(data.cloud_view()),
         ("pocket", "cloudSave") => crate::ops::cloud_save(data, args.first().unwrap_or(&json!({}))),
         ("pocket", "cloudBackup") => crate::ops::cloud_backup(data),
-        ("pocket", "cloudRestore") => crate::ops::cloud_restore(data),
+        ("pocket", "cloudRestore") => {
+            if !confirm_yes("用备份密码解密云端备份，并覆盖本机数据？", "只覆盖这份备份里有的类别。此操作不能撤销。") {
+                return Ok(json!({ "ok": false, "cancelled": true }));
+            }
+            crate::ops::cloud_restore(data)
+        }
         ("pocket", "haxunState") | ("pocket", "haxunRefresh") => Ok(data.haxun_state()),
         ("pocket", "haxunSave") => crate::ops::haxun_save(data, args.first().unwrap_or(&json!({}))),
         ("pocket", "haxunForget") => crate::ops::haxun_forget(data),
@@ -199,8 +209,15 @@ pub fn handle_ipc(
             Ok(json!({ "ok": true }))
         }
         ("pocket", "extendWorkWithPassword") => {
-            let minutes = args.first().and_then(|value| value.get("minutes")).and_then(|value| value.as_u64()).unwrap_or(0) as u32;
-            let password = args.first().and_then(|value| value.get("password")).and_then(|value| value.as_str()).unwrap_or("");
+            let minutes = args
+                .first()
+                .and_then(|value| value.as_u64().or_else(|| value.get("minutes").and_then(|item| item.as_u64())))
+                .unwrap_or(0) as u32;
+            let password = args
+                .get(1)
+                .and_then(|value| value.as_str())
+                .or_else(|| args.first().and_then(|value| value.get("password")).and_then(|value| value.as_str()))
+                .unwrap_or("");
             if !data.verify_emergency_password(password) {
                 return Ok(json!({ "ok": false, "message": "密码错误" }));
             }
@@ -219,24 +236,51 @@ pub fn handle_ipc(
             let _ = commands.send(HostCommand::HideShutdown);
             Ok(Value::Null)
         }
-        ("pocket", "setPreRestLayout") | ("pocket", "setShutdownLayout") | ("pocket", "setupPassword") | ("pocket", "completeOnboarding") => Ok(json!({ "ok": true })),
+        ("pocket", "setPreRestLayout") => {
+            let layout = args.first().and_then(|value| value.as_str()).unwrap_or("main");
+            let _ = commands.send(HostCommand::SetPreRestLayout { layout: layout.to_string() });
+            Ok(json!({ "ok": true }))
+        }
+        ("pocket", "setShutdownLayout") => {
+            let layout = args.first().and_then(|value| value.as_str()).unwrap_or("main");
+            let _ = commands.send(HostCommand::SetShutdownLayout { layout: layout.to_string() });
+            Ok(json!({ "ok": true }))
+        }
+        ("pocket", "setupPassword") | ("pocket", "completeOnboarding") => Ok(json!({ "ok": true })),
         ("pocket", "cancelShutdown") => {
-            let password = args.first().and_then(|value| value.get("password")).and_then(|value| value.as_str()).unwrap_or("");
+            let password = args
+                .first()
+                .and_then(|value| value.as_str())
+                .or_else(|| args.first().and_then(|value| value.get("password")).and_then(|value| value.as_str()))
+                .unwrap_or("");
             if !data.verify_emergency_password(password) {
                 return Ok(json!({ "ok": false, "message": "密码错误" }));
             }
+            let scope = args.get(1).and_then(|value| value.as_str()).unwrap_or("once");
             let mut settings = data.settings();
             if let Some(object) = settings.as_object_mut() {
-                object.insert("dailyShutdownEnabled".to_string(), json!(false));
+                if scope == "today" {
+                    object.insert("shutdownCancelledDate".to_string(), json!(local_date_key()));
+                } else {
+                    object.insert("shutdownSkipNext".to_string(), json!(true));
+                }
             }
             crate::data::write_json(&data.data_dir.join("settings.json"), &settings)?;
             let _ = commands.send(HostCommand::HideShutdown);
             Ok(json!({ "ok": true }))
         }
         ("pocket", "deferShutdown") => {
-            let password = args.first().and_then(|value| value.get("password")).and_then(|value| value.as_str()).unwrap_or("");
+            let password = args
+                .first()
+                .and_then(|value| value.as_str())
+                .or_else(|| args.first().and_then(|value| value.get("password")).and_then(|value| value.as_str()))
+                .unwrap_or("");
             if !data.verify_emergency_password(password) {
                 return Ok(json!({ "ok": false, "message": "密码错误" }));
+            }
+            let minutes = args.get(1).and_then(|value| value.as_u64()).unwrap_or(0);
+            if ![15, 30].contains(&minutes) {
+                return Ok(json!({ "ok": false, "message": "仅支持推迟 15 或 30 分钟" }));
             }
             Ok(json!({ "ok": true }))
         }
@@ -260,10 +304,26 @@ pub fn handle_ipc(
             let status = args.first().and_then(|value| value.get("status")).cloned().unwrap_or(json!("todo"));
             crate::ops::notes_patch(data, id, "status", status)
         }
-        ("notes", "remove") => crate::ops::notes_remove(data, args.first().and_then(|value| value.as_str()).unwrap_or("")),
+        ("notes", "remove") => {
+            let id = args.first().and_then(|value| value.as_str()).unwrap_or("");
+            let title = data
+                .note_get(id)
+                .get("title")
+                .and_then(|value| value.as_str())
+                .unwrap_or("这条备忘录")
+                .to_string();
+            if !confirm_yes(&format!("确定删除「{title}」？"), "删除后无法恢复。") {
+                let listed = data.notes_list();
+                return Ok(json!({ "ok": false, "cancelled": true, "notes": listed.get("notes").cloned().unwrap_or(json!([])), "loadError": null }));
+            }
+            crate::ops::notes_remove(data, id)
+        }
         ("clipboardHistory", "list") => Ok(clipboard_public(data)),
         ("clipboardHistory", "copy") => clipboard_copy(data, args.first().and_then(|value| value.as_u64()).unwrap_or(0) as usize),
         ("clipboardHistory", "clear") => {
+            if !confirm_yes("确定清空本机保存的复制记录？", "文字和图片都会删掉。只删除私人口袋里的列表。") {
+                return Ok(json!({ "ok": false, "cancelled": true, "items": clipboard_public(data).get("items").cloned().unwrap_or(json!([])) }));
+            }
             data.clipboard_items.clear();
             data.persist_clipboard()?;
             Ok(json!({ "ok": true, "items": [] }))
@@ -277,14 +337,29 @@ pub fn handle_ipc(
             "loadError": null
         })),
         ("authenticator", "addAccount") => crate::ops::authenticator_add(data, args.first().unwrap_or(&json!({}))),
-        ("authenticator", "removeAccounts") => Ok(crate::ops::authenticator_remove(data, args.first().and_then(|value| value.as_array()).map(|items| items.as_slice()).unwrap_or(&[]))),
+        ("authenticator", "removeAccounts") => {
+            let ids = args.first().and_then(|value| value.as_array()).cloned().unwrap_or_default();
+            if ids.is_empty() {
+                return Ok(json!({ "removed": 0 }));
+            }
+            if !confirm_yes(&format!("确定删除选中的 {} 个账号？", ids.len()), "删除后无法恢复。若其它设备仍需该码，请先导出备份。") {
+                return Ok(json!({ "removed": 0, "cancelled": true }));
+            }
+            Ok(crate::ops::authenticator_remove(data, &ids))
+        }
         ("authenticator", "revealSecret") | ("authenticator", "copySecret") => {
             let id = args.first().and_then(|value| value.as_str()).unwrap_or("");
             let secret = data.authenticator_accounts.iter().find(|account| account.get("id").and_then(|value| value.as_str()) == Some(id)).and_then(|account| account.get("secret").and_then(|value| value.as_str())).unwrap_or("");
             if method == "copySecret" {
+                if !confirm_yes("即将把 Base32 密钥复制到剪贴板", "复制后请尽快粘贴并清空剪贴板。") {
+                    return Ok(json!({ "cancelled": true }));
+                }
                 crate::clipboard_win::write_text(secret)?;
                 Ok(json!({ "ok": true }))
             } else {
+                if !confirm_yes("即将显示 Base32 密钥", "请确保周围无人窥视。密钥等同于账号第二因素。") {
+                    return Ok(json!({ "cancelled": true }));
+                }
                 Ok(json!({ "secret": secret }))
             }
         }
@@ -307,7 +382,24 @@ pub fn handle_ipc(
         }
         ("authenticator", "otpauthUri") => crate::ops::authenticator_otpauth(data, args.first().and_then(|value| value.as_str()).unwrap_or("")).map(|uri| json!(uri)),
         ("authenticator", "qrDataUrl") => crate::ops::authenticator_qr(data, args.first().and_then(|value| value.as_str()).unwrap_or("")),
-        ("authenticator", "exportAccounts") => Ok(json!({ "ok": true, "count": data.authenticator_accounts.len() })),
+        ("authenticator", "exportAccounts") => {
+            if !confirm_yes("即将导出账号的明文密钥", "导出文件含完整 otpauth URI 与 Base32 密钥，等同于二因素凭据。") {
+                return Ok(json!({ "cancelled": true }));
+            }
+            let picked = rfd::FileDialog::new().set_file_name("私人口袋-认证器.json").save_file();
+            if let Some(path) = picked {
+                let payload = json!({
+                    "exportedAt": "",
+                    "app": "mypocket-authenticator",
+                    "warning": "含明文 TOTP 密钥，请妥善保管。",
+                    "accounts": data.authenticator_accounts
+                });
+                std::fs::write(&path, serde_json::to_string_pretty(&payload).unwrap_or_default()).map_err(|error| error.to_string())?;
+                Ok(json!({ "ok": true, "path": path.to_string_lossy(), "count": data.authenticator_accounts.len() }))
+            } else {
+                Ok(json!({ "cancelled": true }))
+            }
+        }
         ("authenticator", "scanAllScreens") => Ok(json!({ "ok": true, "hits": crate::scan::scan_all_screens() })),
         ("authenticator", "startRegionScan") => {
             send_page(commands, "auth-capture", "", "框选二维码", 800, 600);
@@ -358,8 +450,34 @@ pub fn handle_ipc(
             }
             Ok(result)
         }
-        ("vault", "removeGroup") => crate::ops::vault_remove_group(data, args.first().and_then(|value| value.as_str()).unwrap_or("")),
-        ("vault", "removeEntry") => crate::ops::vault_remove_entry(data, args.first().and_then(|value| value.as_str()).unwrap_or("")),
+        ("vault", "removeGroup") => {
+            let id = args.first().and_then(|value| value.as_str()).unwrap_or("");
+            let name = data
+                .vault_groups
+                .iter()
+                .find(|group| group.get("id").and_then(|value| value.as_str()) == Some(id))
+                .and_then(|group| group.get("name").and_then(|value| value.as_str()))
+                .unwrap_or("这个分组")
+                .to_string();
+            if !confirm_yes(&format!("确定删除分组「{name}」？"), "分组里的密码会改为未分组，不会被删除。") {
+                return Ok(json!({ "ok": false, "cancelled": true, "status": data.vault_status() }));
+            }
+            crate::ops::vault_remove_group(data, id)
+        }
+        ("vault", "removeEntry") => {
+            let id = args.first().and_then(|value| value.as_str()).unwrap_or("");
+            let name = data
+                .vault_entries
+                .iter()
+                .find(|entry| entry.get("id").and_then(|value| value.as_str()) == Some(id))
+                .and_then(|entry| entry.get("siteName").and_then(|value| value.as_str()))
+                .unwrap_or("这条密码")
+                .to_string();
+            if !confirm_yes(&format!("确定删除「{name}」？"), "删除后无法恢复。若还需要这份密码，请先导出加密备份。") {
+                return Ok(json!({ "ok": false, "cancelled": true, "status": data.vault_status() }));
+            }
+            crate::ops::vault_remove_entry(data, id)
+        }
         ("vault", "copyField") => {
             let id = args.first().and_then(|value| value.get("id")).and_then(|value| value.as_str()).unwrap_or("");
             let field = args.first().and_then(|value| value.get("field")).and_then(|value| value.as_str()).unwrap_or("");
@@ -448,6 +566,67 @@ pub fn tick_runtime(data: &HostData, engine: &mut RestEngine, commands: &Sender<
         let _ = commands.send(HostCommand::HidePreRest);
     }
     maybe_shutdown_toast(data, commands);
+}
+
+pub fn poll_clipboard(data: &mut HostData) {
+    let Some(text) = crate::clipboard_win::read_text() else {
+        return;
+    };
+    if text.is_empty() || text == data.last_clipboard_text {
+        return;
+    }
+    data.last_clipboard_text = text.clone();
+    let already = data.clipboard_items.iter().any(|item| {
+        item.get("kind").and_then(|value| value.as_str()) == Some("text")
+            && item.get("text").and_then(|value| value.as_str()) == Some(text.as_str())
+    });
+    if already {
+        data.clipboard_items.retain(|item| {
+            !(item.get("kind").and_then(|value| value.as_str()) == Some("text")
+                && item.get("text").and_then(|value| value.as_str()) == Some(text.as_str()))
+        });
+    }
+    data.clipboard_items.insert(0, json!({ "kind": "text", "text": text }));
+    data.clipboard_items.truncate(50);
+    let _ = data.persist_clipboard();
+}
+
+fn confirm_yes(message: &str, detail: &str) -> bool {
+    rfd::MessageDialog::new()
+        .set_title("私人口袋")
+        .set_description(&format!("{message}\n\n{detail}"))
+        .set_buttons(rfd::MessageButtons::YesNo)
+        .show()
+        == rfd::MessageDialogResult::Yes
+}
+
+fn local_date_key() -> String {
+    use std::time::{SystemTime, UNIX_EPOCH};
+    let secs = SystemTime::now().duration_since(UNIX_EPOCH).map(|item| item.as_secs()).unwrap_or(0) + 8 * 3600;
+    let days = secs / 86400;
+    // 1970-01-01 起算，只给关机「当天取消」用。
+    let mut year = 1970i32;
+    let mut remain = days as i64;
+    loop {
+        let leap = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0);
+        let year_days = if leap { 366 } else { 365 };
+        if remain < year_days {
+            break;
+        }
+        remain -= year_days;
+        year += 1;
+    }
+    let leap = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0);
+    let month_days = [31, if leap { 29 } else { 28 }, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+    let mut month = 1;
+    for days_in_month in month_days {
+        if remain < days_in_month {
+            break;
+        }
+        remain -= days_in_month;
+        month += 1;
+    }
+    format!("{year:04}-{month:02}-{:02}", remain + 1)
 }
 
 fn maybe_shutdown_toast(data: &HostData, commands: &Sender<HostCommand>) {

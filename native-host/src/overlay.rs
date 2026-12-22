@@ -26,6 +26,7 @@ const SCENE_FILES: [&str; 4] = ["rest-lake.jpg", "rest-coast.jpg", "rest-forest.
 enum OverlayCommand {
     Show(EngineSnapshot),
     Hide,
+    EmergencyFailed,
 }
 
 struct OverlayWindow {
@@ -62,9 +63,14 @@ impl NativeOverlay {
     pub fn hide(&self) {
         let _ = self.sender.send(OverlayCommand::Hide);
     }
+
+    pub fn emergency_failed(&self) {
+        let _ = self.sender.send(OverlayCommand::EmergencyFailed);
+    }
 }
 
 fn overlay_thread(scene_dir: PathBuf, receiver: Receiver<OverlayCommand>, commands: Sender<HostCommand>) {
+    let _ = OVERLAY_COMMANDS.set(commands.clone());
     let class_name = wide("MyPocketNativeRestOverlay");
     unsafe {
         let instance = GetModuleHandleW(None).unwrap_or_default();
@@ -112,12 +118,16 @@ fn overlay_thread(scene_dir: PathBuf, receiver: Receiver<OverlayCommand>, comman
                     }
                 }
                 OverlayCommand::Hide => {
+                    hide_password_window();
                     for window in windows.drain(..) {
                         unsafe {
                             let _ = ShowWindow(window.hwnd, SW_HIDE);
                         }
                     }
                     visible = false;
+                }
+                OverlayCommand::EmergencyFailed => {
+                    set_password_error("密码错误");
                 }
             }
         }
@@ -131,6 +141,9 @@ fn overlay_thread(scene_dir: PathBuf, receiver: Receiver<OverlayCommand>, comman
         }
 
         if visible {
+            unsafe {
+                LAST_PHASE_CONTINUE = snapshot.phase == EnginePhase::AwaitContinue;
+            }
             paint_all(&windows, scene.as_ref(), &snapshot);
             thread::sleep(std::time::Duration::from_millis(250));
         } else {
@@ -150,7 +163,9 @@ unsafe extern "system" fn overlay_wnd_proc(hwnd: HWND, message: u32, wparam: WPA
             LRESULT(0)
         }
         windows::Win32::UI::WindowsAndMessaging::WM_LBUTTONUP => {
-            prompt_emergency_exit();
+            let x = (lparam.0 & 0xFFFF) as i16 as i32;
+            let y = ((lparam.0 >> 16) & 0xFFFF) as i16 as i32;
+            handle_overlay_click(hwnd, x, y);
             LRESULT(0)
         }
         _ => DefWindowProcW(hwnd, message, wparam, lparam),
@@ -312,8 +327,12 @@ unsafe fn paint_overlay(window: &OverlayWindow, scene: Option<&SceneBitmap>, sna
     let _ = TextOutW(hdc, card_left + 80, card_top + 230, &status_wide[..status_wide.len() - 1]);
     let tip = wide("站起来走走，看看远处 6 米外的景物");
     let _ = TextOutW(hdc, card_left + 140, card_top + 270, &tip[..tip.len() - 1]);
-    let hint = wide("紧急退出仍用原来的紧急密码，休息时长未改");
-    let _ = TextOutW(hdc, card_left + 120, card_top + 310, &hint[..hint.len() - 1]);
+    let hint = if snapshot.phase == EnginePhase::AwaitContinue {
+        wide("继续工作")
+    } else {
+        wide("紧急退出…")
+    };
+    let _ = TextOutW(hdc, card_left + 250, card_top + 310, &hint[..hint.len() - 1]);
     let _ = ReleaseDC(Some(window.hwnd), hdc);
 }
 
@@ -344,13 +363,187 @@ fn load_scene(scene_dir: &Path, file_name: &str) -> Option<SceneBitmap> {
     }
 }
 
-fn prompt_emergency_exit() {
-    // 紧急退出仍走原来的紧急密码，不改休息时长。
-    let _ = rfd::MessageDialog::new()
-        .set_title("紧急退出")
-        .set_description("紧急退出仍使用原来的紧急密码。当前原生遮罩先保留休息，不改时长。")
-        .set_buttons(rfd::MessageButtons::Ok)
-        .show();
+static OVERLAY_COMMANDS: std::sync::OnceLock<Sender<HostCommand>> = std::sync::OnceLock::new();
+static mut PASSWORD_HWND: HWND = HWND(std::ptr::null_mut());
+static mut PASSWORD_EDIT: HWND = HWND(std::ptr::null_mut());
+static mut PASSWORD_ERROR: HWND = HWND(std::ptr::null_mut());
+static mut LAST_PHASE_CONTINUE: bool = false;
+
+fn handle_overlay_click(_hwnd: HWND, _x: i32, y: i32) {
+    unsafe {
+        if LAST_PHASE_CONTINUE {
+            if let Some(commands) = OVERLAY_COMMANDS.get() {
+                let _ = commands.send(HostCommand::ContinueWork);
+            }
+            return;
+        }
+        if y > 200 {
+            show_password_window();
+        }
+    }
+}
+
+fn show_password_window() {
+    unsafe {
+        if !PASSWORD_HWND.0.is_null() {
+            let _ = ShowWindow(PASSWORD_HWND, SW_SHOW);
+            return;
+        }
+        register_password_class();
+        let class_name = wide("MyPocketEmergencyPassword");
+        let title = wide("紧急退出");
+        let hwnd = CreateWindowExW(
+            WS_EX_TOPMOST | WS_EX_TOOLWINDOW,
+            PCWSTR(class_name.as_ptr()),
+            PCWSTR(title.as_ptr()),
+            windows::Win32::UI::WindowsAndMessaging::WS_OVERLAPPED | windows::Win32::UI::WindowsAndMessaging::WS_CAPTION | windows::Win32::UI::WindowsAndMessaging::WS_SYSMENU,
+            640,
+            320,
+            360,
+            200,
+            None,
+            None,
+            Some(windows::Win32::Foundation::HINSTANCE(GetModuleHandleW(None).unwrap_or_default().0)),
+            None,
+        )
+        .unwrap_or_default();
+        let edit_class = wide("EDIT");
+        let edit = CreateWindowExW(
+            Default::default(),
+            PCWSTR(edit_class.as_ptr()),
+            PCWSTR(wide("").as_ptr()),
+            windows::Win32::UI::WindowsAndMessaging::WS_CHILD
+                | windows::Win32::UI::WindowsAndMessaging::WS_VISIBLE
+                | windows::Win32::UI::WindowsAndMessaging::WS_BORDER
+                | windows::Win32::UI::WindowsAndMessaging::WINDOW_STYLE(0x0020),
+            24,
+            48,
+            300,
+            28,
+            Some(hwnd),
+            Some(windows::Win32::UI::WindowsAndMessaging::HMENU(1001 as *mut _)),
+            Some(windows::Win32::Foundation::HINSTANCE(GetModuleHandleW(None).unwrap_or_default().0)),
+            None,
+        )
+        .unwrap_or_default();
+        let button_class = wide("BUTTON");
+        let _ = CreateWindowExW(
+            Default::default(),
+            PCWSTR(button_class.as_ptr()),
+            PCWSTR(wide("确认跳过").as_ptr()),
+            windows::Win32::UI::WindowsAndMessaging::WS_CHILD | windows::Win32::UI::WindowsAndMessaging::WS_VISIBLE,
+            24,
+            96,
+            120,
+            32,
+            Some(hwnd),
+            Some(windows::Win32::UI::WindowsAndMessaging::HMENU(1002 as *mut _)),
+            Some(windows::Win32::Foundation::HINSTANCE(GetModuleHandleW(None).unwrap_or_default().0)),
+            None,
+        );
+        let _ = CreateWindowExW(
+            Default::default(),
+            PCWSTR(button_class.as_ptr()),
+            PCWSTR(wide("取消").as_ptr()),
+            windows::Win32::UI::WindowsAndMessaging::WS_CHILD | windows::Win32::UI::WindowsAndMessaging::WS_VISIBLE,
+            160,
+            96,
+            80,
+            32,
+            Some(hwnd),
+            Some(windows::Win32::UI::WindowsAndMessaging::HMENU(1003 as *mut _)),
+            Some(windows::Win32::Foundation::HINSTANCE(GetModuleHandleW(None).unwrap_or_default().0)),
+            None,
+        );
+        let static_class = wide("STATIC");
+        let error = CreateWindowExW(
+            Default::default(),
+            PCWSTR(static_class.as_ptr()),
+            PCWSTR(wide("").as_ptr()),
+            windows::Win32::UI::WindowsAndMessaging::WS_CHILD | windows::Win32::UI::WindowsAndMessaging::WS_VISIBLE,
+            24,
+            136,
+            300,
+            24,
+            Some(hwnd),
+            None,
+            Some(windows::Win32::Foundation::HINSTANCE(GetModuleHandleW(None).unwrap_or_default().0)),
+            None,
+        )
+        .unwrap_or_default();
+        PASSWORD_HWND = hwnd;
+        PASSWORD_EDIT = edit;
+        PASSWORD_ERROR = error;
+        let _ = ShowWindow(hwnd, SW_SHOW);
+        let _ = windows::Win32::UI::WindowsAndMessaging::SetForegroundWindow(hwnd);
+        let _ = windows::Win32::UI::Input::KeyboardAndMouse::SetFocus(Some(edit));
+    }
+}
+
+fn hide_password_window() {
+    unsafe {
+        if !PASSWORD_HWND.0.is_null() {
+            let _ = ShowWindow(PASSWORD_HWND, SW_HIDE);
+        }
+    }
+}
+
+fn set_password_error(message: &str) {
+    unsafe {
+        if !PASSWORD_ERROR.0.is_null() {
+            let text = wide(message);
+            let _ = windows::Win32::UI::WindowsAndMessaging::SetWindowTextW(PASSWORD_ERROR, PCWSTR(text.as_ptr()));
+        }
+    }
+}
+
+fn register_password_class() {
+    let class_name = wide("MyPocketEmergencyPassword");
+    unsafe {
+        let wnd_class = WNDCLASSW {
+            style: CS_HREDRAW | CS_VREDRAW,
+            lpfnWndProc: Some(password_wnd_proc),
+            hInstance: GetModuleHandleW(None).unwrap_or_default().into(),
+            lpszClassName: PCWSTR(class_name.as_ptr()),
+            hCursor: LoadCursorW(None, IDC_ARROW).unwrap_or_default(),
+            hbrBackground: CreateSolidBrush(COLORREF(0x00fcfaf8)),
+            ..Default::default()
+        };
+        RegisterClassW(&wnd_class);
+    }
+}
+
+unsafe extern "system" fn password_wnd_proc(hwnd: HWND, message: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
+    match message {
+        windows::Win32::UI::WindowsAndMessaging::WM_COMMAND => {
+            let control_id = (wparam.0 & 0xFFFF) as u16;
+            if control_id == 1002 {
+                let password = read_edit_text();
+                if let Some(commands) = OVERLAY_COMMANDS.get() {
+                    let _ = commands.send(HostCommand::TryEmergencySkip { password });
+                }
+            } else if control_id == 1003 {
+                hide_password_window();
+            }
+            LRESULT(0)
+        }
+        windows::Win32::UI::WindowsAndMessaging::WM_CLOSE => {
+            hide_password_window();
+            LRESULT(0)
+        }
+        _ => DefWindowProcW(hwnd, message, wparam, lparam),
+    }
+}
+
+fn read_edit_text() -> String {
+    unsafe {
+        if PASSWORD_EDIT.0.is_null() {
+            return String::new();
+        }
+        let mut buffer = [0u16; 128];
+        let count = windows::Win32::UI::WindowsAndMessaging::GetWindowTextW(PASSWORD_EDIT, &mut buffer);
+        String::from_utf16_lossy(&buffer[..count as usize])
+    }
 }
 
 fn format_clock(ms: u64) -> String {

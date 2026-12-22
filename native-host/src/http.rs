@@ -3,8 +3,9 @@ use crate::engine::RestEngine;
 use crate::ipc::{handle_ipc, HostCommand};
 use serde_json::{Value, json};
 use std::fs;
+use std::io::{Read, Result as IoResult};
 use std::path::{Path, PathBuf};
-use std::sync::mpsc::Sender;
+use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::{Arc, Mutex};
 use std::thread;
 use tiny_http::{Header, Method, Response, Server, StatusCode};
@@ -12,6 +13,64 @@ use tiny_http::{Header, Method, Response, Server, StatusCode};
 pub struct SharedHost {
     pub data: HostData,
     pub engine: RestEngine,
+    pub prerest_remaining_ms: Option<u64>,
+    pub shutdown_label: Option<String>,
+    pub shutdown_remaining_ms: Option<u64>,
+}
+
+pub struct EventHub {
+    clients: Mutex<Vec<Sender<String>>>,
+}
+
+impl EventHub {
+    pub fn new() -> Self {
+        Self {
+            clients: Mutex::new(Vec::new()),
+        }
+    }
+
+    pub fn subscribe(&self) -> Receiver<String> {
+        let (sender, receiver) = mpsc::channel();
+        if let Ok(mut clients) = self.clients.lock() {
+            clients.push(sender);
+        }
+        receiver
+    }
+
+    pub fn broadcast(&self, channel: &str, data: Value) {
+        let payload = format!(
+            "data: {}\n\n",
+            json!({ "channel": channel, "data": data })
+        );
+        if let Ok(mut clients) = self.clients.lock() {
+            clients.retain(|client| client.send(payload.clone()).is_ok());
+        }
+    }
+}
+
+struct EventReader {
+    receiver: Receiver<String>,
+    buffer: Vec<u8>,
+    offset: usize,
+}
+
+impl Read for EventReader {
+    fn read(&mut self, output: &mut [u8]) -> IoResult<usize> {
+        if self.offset >= self.buffer.len() {
+            match self.receiver.recv() {
+                Ok(chunk) => {
+                    self.buffer = chunk.into_bytes();
+                    self.offset = 0;
+                }
+                Err(_) => return Ok(0),
+            }
+        }
+        let remain = &self.buffer[self.offset..];
+        let count = remain.len().min(output.len());
+        output[..count].copy_from_slice(&remain[..count]);
+        self.offset += count;
+        Ok(count)
+    }
 }
 
 pub fn start_http(
@@ -19,36 +78,64 @@ pub fn start_http(
     bridge_js: String,
     shared: Arc<Mutex<SharedHost>>,
     commands: Sender<HostCommand>,
+    events: Arc<EventHub>,
 ) -> Result<u16, String> {
     let server = Server::http("127.0.0.1:0").map_err(|error| error.to_string())?;
     let port = server.server_addr().to_ip().map(|addr| addr.port()).unwrap_or(0);
     thread::spawn(move || {
-        for mut request in server.incoming_requests() {
-            let url = request.url().to_string();
-            if request.method() == &Method::Post && url.starts_with("/ipc") {
-                let mut body = String::new();
-                let _ = request.as_reader().read_to_string(&mut body);
-                let response = handle_ipc_body(&shared, &commands, &body);
-                let _ = request.respond(json_response(response));
-                continue;
-            }
-            if url.starts_with("/events") {
-                let payload = "retry: 2000\n\n";
-                let response = Response::from_string(payload).with_header(header("Content-Type", "text/event-stream"));
-                let _ = request.respond(response);
-                continue;
-            }
-            if url.starts_with("/native-bridge.js") {
-                let response = Response::from_string(bridge_js.clone())
-                    .with_header(header("Content-Type", "application/javascript; charset=utf-8"));
-                let _ = request.respond(response);
-                continue;
-            }
-            let response = serve_static(&renderer_dir, &url);
-            let _ = request.respond(response);
+        for request in server.incoming_requests() {
+            let shared = shared.clone();
+            let commands = commands.clone();
+            let events = events.clone();
+            let renderer_dir = renderer_dir.clone();
+            let bridge_js = bridge_js.clone();
+            thread::spawn(move || handle_request(request, renderer_dir, bridge_js, shared, commands, events));
         }
     });
     Ok(port)
+}
+
+fn handle_request(
+    mut request: tiny_http::Request,
+    renderer_dir: PathBuf,
+    bridge_js: String,
+    shared: Arc<Mutex<SharedHost>>,
+    commands: Sender<HostCommand>,
+    events: Arc<EventHub>,
+) {
+    let url = request.url().to_string();
+    if request.method() == &Method::Post && url.starts_with("/ipc") {
+        let mut body = String::new();
+        let _ = request.as_reader().read_to_string(&mut body);
+        let response = handle_ipc_body(&shared, &commands, &body);
+        let _ = request.respond(json_response(response));
+        return;
+    }
+    if url.starts_with("/events") {
+        let receiver = events.subscribe();
+        let reader = EventReader {
+            receiver,
+            buffer: b"retry: 1000\n\n".to_vec(),
+            offset: 0,
+        };
+        let response = Response::new(
+            StatusCode(200),
+            vec![header("Content-Type", "text/event-stream"), header("Cache-Control", "no-cache")],
+            reader,
+            None,
+            None,
+        );
+        let _ = request.respond(response);
+        return;
+    }
+    if url.starts_with("/native-bridge.js") {
+        let response = Response::from_string(bridge_js)
+            .with_header(header("Content-Type", "application/javascript; charset=utf-8"));
+        let _ = request.respond(response);
+        return;
+    }
+    let response = serve_static(&renderer_dir, &url);
+    let _ = request.respond(response);
 }
 
 fn handle_ipc_body(shared: &Arc<Mutex<SharedHost>>, commands: &Sender<HostCommand>, body: &str) -> String {
@@ -64,7 +151,7 @@ fn handle_ipc_body(shared: &Arc<Mutex<SharedHost>>, commands: &Sender<HostComman
         Ok(guard) => guard,
         Err(_) => return json!({ "error": "宿主状态锁失败" }).to_string(),
     };
-    let crate::http::SharedHost { data, engine } = &mut *host;
+    let SharedHost { data, engine, .. } = &mut *host;
     match handle_ipc(data, engine, commands, ns, method, &args) {
         Ok(result) => json!({ "result": result }).to_string(),
         Err(error) => json!({ "error": error }).to_string(),

@@ -15,7 +15,6 @@ use crate::engine::RestEngine;
 use crate::http::{start_http, SharedHost};
 use crate::ipc::{tick_runtime, HostCommand};
 use crate::overlay::NativeOverlay;
-use crate::toast::NativeToasts;
 use std::collections::HashMap;
 use std::env;
 use std::fs;
@@ -27,6 +26,7 @@ use std::time::Duration;
 use tao::dpi::{LogicalSize, PhysicalPosition};
 use tao::event::{Event, WindowEvent};
 use tao::event_loop::{ControlFlow, EventLoopBuilder};
+use tao::platform::windows::WindowBuilderExtWindows;
 use tao::window::{Window, WindowBuilder, WindowId};
 use tray_icon::menu::{Menu, MenuEvent, MenuItem, PredefinedMenuItem};
 use tray_icon::{Icon, TrayIconBuilder};
@@ -55,16 +55,19 @@ fn main() {
     let shared = Arc::new(Mutex::new(SharedHost {
         data: host_data,
         engine,
+        prerest_remaining_ms: None,
+        shutdown_label: None,
+        shutdown_remaining_ms: None,
     }));
+    let events = Arc::new(crate::http::EventHub::new());
 
     let (command_tx, command_rx) = mpsc::channel::<HostCommand>();
     let bridge_js = load_bridge_js(&repo_root);
-    let port = start_http(renderer_dir, bridge_js, shared.clone(), command_tx.clone()).expect("本地页面服务启动失败");
+    let port = start_http(renderer_dir, bridge_js, shared.clone(), command_tx.clone(), events.clone()).expect("本地页面服务启动失败");
     println!("mypocket-host listening on 127.0.0.1:{port}");
     println!("data dir {}", data_dir.display());
 
     let overlay = NativeOverlay::start(repo_root.join("resources").join("rest-scenes"), command_tx.clone());
-    let toasts = NativeToasts::start(command_tx.clone());
     if std::env::var("MYPOCKET_START_REST").ok().as_deref() == Some("1") {
         let _ = command_tx.send(HostCommand::StartRest);
     }
@@ -83,11 +86,33 @@ fn main() {
     thread::spawn({
         let shared = shared.clone();
         let command_tx = command_tx.clone();
+        let events = events.clone();
         move || loop {
             thread::sleep(Duration::from_secs(1));
             if let Ok(mut host) = shared.lock() {
-                let crate::http::SharedHost { data, engine } = &mut *host;
+                crate::ipc::poll_clipboard(&mut host.data);
+                let crate::http::SharedHost { data, engine, prerest_remaining_ms, shutdown_label, shutdown_remaining_ms } = &mut *host;
                 tick_runtime(data, engine, &command_tx);
+                let snapshot = engine.snapshot();
+                *prerest_remaining_ms = if snapshot.pre_rest_warning { Some(snapshot.work_remaining_ms) } else { None };
+                if let Some(remaining) = *prerest_remaining_ms {
+                    events.broadcast("prerest:state", serde_json::json!({ "remainingMs": remaining }));
+                }
+                if data.settings().get("dailyShutdownEnabled").and_then(|value| value.as_bool()) == Some(true) {
+                    let label = data.settings().get("shutdownTime").and_then(|value| value.as_str()).unwrap_or("23:30").to_string();
+                    *shutdown_label = Some(label.clone());
+                    *shutdown_remaining_ms = Some(snapshot.work_remaining_ms);
+                    events.broadcast("shutdown:state", serde_json::json!({
+                        "shutdownAtLabel": label,
+                        "remainingMs": snapshot.work_remaining_ms,
+                        "deferred": false
+                    }));
+                }
+                events.broadcast("overlay:state", serde_json::json!({
+                    "phase": snapshot.phase,
+                    "restRemainingMs": snapshot.rest_remaining_ms,
+                    "workRemainingMs": snapshot.work_remaining_ms
+                }));
             }
         }
     });
@@ -129,6 +154,8 @@ fn main() {
     let mut web_context = Some(WebContext::new(Some(webview_dir)));
     let mut windows: HashMap<WindowId, LiveWindow> = HashMap::new();
     let mut home_id: Option<WindowId> = None;
+    let mut prerest_id: Option<WindowId> = None;
+    let mut shutdown_id: Option<WindowId> = None;
 
     let _ = proxy.send_event(HostCommand::OpenHome);
 
@@ -215,10 +242,67 @@ fn main() {
                     live.window.set_visible(true);
                 }
             }
-            Event::UserEvent(HostCommand::ShowPreRest { remaining_ms }) => toasts.show_prerest(remaining_ms),
-            Event::UserEvent(HostCommand::HidePreRest) => toasts.hide_prerest(),
-            Event::UserEvent(HostCommand::ShowShutdown { label, remaining_ms }) => toasts.show_shutdown(label, remaining_ms),
-            Event::UserEvent(HostCommand::HideShutdown) => toasts.hide_shutdown(),
+            Event::UserEvent(HostCommand::ShowPreRest { remaining_ms }) => {
+                let _ = remaining_ms;
+                show_or_create_toast(
+                    target,
+                    &mut web_context,
+                    &mut windows,
+                    &mut prerest_id,
+                    port,
+                    "prerest",
+                    "即将休息",
+                    360,
+                    186,
+                    40,
+                );
+            }
+            Event::UserEvent(HostCommand::HidePreRest) => hide_toast(&windows, prerest_id),
+            Event::UserEvent(HostCommand::ShowShutdown { label, remaining_ms }) => {
+                let _ = (label, remaining_ms);
+                show_or_create_toast(
+                    target,
+                    &mut web_context,
+                    &mut windows,
+                    &mut shutdown_id,
+                    port,
+                    "shutdown",
+                    "即将关机",
+                    380,
+                    198,
+                    0,
+                );
+            }
+            Event::UserEvent(HostCommand::HideShutdown) => hide_toast(&windows, shutdown_id),
+            Event::UserEvent(HostCommand::SetPreRestLayout { layout }) => {
+                resize_toast(&windows, prerest_id, 360, if layout == "extend" { 300 } else { 186 }, 40);
+            }
+            Event::UserEvent(HostCommand::SetShutdownLayout { layout }) => {
+                resize_toast(&windows, shutdown_id, 380, if layout == "form" { 320 } else { 198 }, 0);
+            }
+            Event::UserEvent(HostCommand::TryEmergencySkip { password }) => {
+                if let Ok(mut host) = shared.lock() {
+                    if host.data.verify_emergency_password(&password) {
+                        host.engine.emergency_skip();
+                        overlay.hide();
+                        for live in windows.values() {
+                            live.window.set_visible(true);
+                        }
+                    } else {
+                        overlay.emergency_failed();
+                    }
+                }
+            }
+            Event::UserEvent(HostCommand::EmergencyFailed) => overlay.emergency_failed(),
+            Event::UserEvent(HostCommand::ContinueWork) => {
+                if let Ok(mut host) = shared.lock() {
+                    host.engine.continue_work();
+                }
+                overlay.hide();
+                for live in windows.values() {
+                    live.window.set_visible(true);
+                }
+            }
             Event::UserEvent(HostCommand::Quit) => {
                 windows.clear();
                 web_context = None;
@@ -249,6 +333,95 @@ fn main() {
             _ => {}
         }
     });
+}
+
+fn show_or_create_toast(
+    target: &tao::event_loop::EventLoopWindowTarget<HostCommand>,
+    web_context: &mut Option<WebContext>,
+    windows: &mut HashMap<WindowId, LiveWindow>,
+    toast_id: &mut Option<WindowId>,
+    port: u16,
+    page: &str,
+    title: &str,
+    width: u32,
+    height: u32,
+    extra_bottom: i32,
+) {
+    if let Some(id) = *toast_id {
+        if let Some(live) = windows.get(&id) {
+            live.window.set_visible(true);
+            live.window.set_always_on_top(true);
+            return;
+        }
+    }
+    if web_context.is_none() {
+        *web_context = Some(WebContext::new(Some(local_app_data().join("mypocket-native-webview"))));
+    }
+    if let Some(context) = web_context.as_mut() {
+        if let Ok(live) = create_toast_window(target, context, port, page, title, width, height, extra_bottom) {
+            *toast_id = Some(live.window.id());
+            windows.insert(live.window.id(), live);
+        }
+    }
+}
+
+fn hide_toast(windows: &HashMap<WindowId, LiveWindow>, toast_id: Option<WindowId>) {
+    if let Some(id) = toast_id {
+        if let Some(live) = windows.get(&id) {
+            live.window.set_visible(false);
+        }
+    }
+}
+
+fn resize_toast(windows: &HashMap<WindowId, LiveWindow>, toast_id: Option<WindowId>, width: u32, height: u32, extra_bottom: i32) {
+    if let Some(id) = toast_id {
+        if let Some(live) = windows.get(&id) {
+            live.window.set_inner_size(LogicalSize::new(width as f64, height as f64));
+            place_toast(&live.window, width, height, extra_bottom);
+        }
+    }
+}
+
+fn create_toast_window(
+    target: &tao::event_loop::EventLoopWindowTarget<HostCommand>,
+    context: &mut WebContext,
+    port: u16,
+    page: &str,
+    title: &str,
+    width: u32,
+    height: u32,
+    extra_bottom: i32,
+) -> Result<LiveWindow, String> {
+    let window = WindowBuilder::new()
+        .with_title(title)
+        .with_inner_size(LogicalSize::new(width as f64, height as f64))
+        .with_decorations(false)
+        .with_always_on_top(true)
+        .with_resizable(false)
+        .with_skip_taskbar(true)
+        .build(target)
+        .map_err(|error| error.to_string())?;
+    place_toast(&window, width, height, extra_bottom);
+    let webview = WebViewBuilder::new_with_web_context(context)
+        .with_url(format!("http://127.0.0.1:{port}/{page}/index.html"))
+        .build(&window)
+        .map_err(|error| error.to_string())?;
+    Ok(LiveWindow {
+        window,
+        webview,
+        kind: page.to_string(),
+    })
+}
+
+fn place_toast(window: &Window, width: u32, height: u32, extra_bottom: i32) {
+    use windows::Win32::UI::WindowsAndMessaging::{GetSystemMetrics, SM_CXSCREEN, SM_CYSCREEN};
+    unsafe {
+        let screen_w = GetSystemMetrics(SM_CXSCREEN);
+        let screen_h = GetSystemMetrics(SM_CYSCREEN);
+        let x = screen_w - width as i32 - 16;
+        let y = screen_h - height as i32 - 16 - extra_bottom - 40;
+        window.set_outer_position(PhysicalPosition::new(x, y));
+    }
 }
 
 fn create_webview_window(
