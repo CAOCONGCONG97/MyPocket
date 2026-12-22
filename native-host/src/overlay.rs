@@ -242,6 +242,17 @@ fn paint_all(windows: &[OverlayWindow], scene: Option<&SceneBitmap>, snapshot: &
                 window.height,
                 SWP_NOACTIVATE | SWP_SHOWWINDOW,
             );
+            if !PASSWORD_HWND.0.is_null() {
+                let _ = SetWindowPos(
+                    PASSWORD_HWND,
+                    Some(HWND_TOPMOST),
+                    0,
+                    0,
+                    0,
+                    0,
+                    SWP_NOACTIVATE | SWP_SHOWWINDOW | windows::Win32::UI::WindowsAndMessaging::SWP_NOMOVE | windows::Win32::UI::WindowsAndMessaging::SWP_NOSIZE,
+                );
+            }
         }
     }
 }
